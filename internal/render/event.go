@@ -1,0 +1,34 @@
+package render
+
+import (
+	"time"
+
+	"github.com/alternayte/parley/internal/disclosure"
+)
+
+// Event is a realtime event, a sync item and (later) a webhook body, as one viewer sees it (Appendix C.3).
+type Event struct {
+	Type        string                     `json:"type"`
+	CID         string                     `json:"cid,omitempty"`
+	Seq         int64                      `json:"seq,omitempty"`
+	CreatedAt   time.Time                  `json:"created_at"`
+	Message     *Message                   `json:"message,omitempty"`
+	Channel     *Channel                   `json:"channel,omitempty"`
+	Member      *Member                    `json:"member,omitempty"`
+	User        *disclosure.ParticipantRef `json:"user,omitempty"`
+	LastReadSeq int64                      `json:"last_read_seq,omitempty"`
+}
+
+func (Event) parleyPayload() {}
+
+// SeqSkip is a contentless placeholder for a seq the viewer may not see (D-08). It has no other field.
+type SeqSkip struct {
+	Type string `json:"type"`
+	CID  string `json:"cid"`
+	Seq  int64  `json:"seq"`
+}
+
+func (SeqSkip) parleyPayload() {}
+
+// NewSeqSkip builds a seq.skip frame.
+func NewSeqSkip(cid string, seq int64) SeqSkip { return SeqSkip{Type: "seq.skip", CID: cid, Seq: seq} }

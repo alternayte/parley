@@ -1,0 +1,189 @@
+package app
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/alternayte/parley/internal/apps"
+	"github.com/alternayte/parley/internal/auth"
+	"github.com/alternayte/parley/internal/channels"
+	"github.com/alternayte/parley/internal/channeltypes"
+	"github.com/alternayte/parley/internal/messages"
+	"github.com/alternayte/parley/internal/users"
+)
+
+// ProblemBase is the base of every problem type URI (REQ-AGT-007).
+const ProblemBase = "https://parley.dev/problems/"
+
+// Problem is an RFC 9457 problem details body with Parley's extensions.
+type Problem struct {
+	Type       string              `json:"type"`
+	Title      string              `json:"title"`
+	Status     int                 `json:"status"`
+	Detail     string              `json:"detail,omitempty"`
+	Code       string              `json:"code"`
+	Field      string              `json:"field,omitempty"`
+	NextAction string              `json:"next_action"`
+	Errors     []*huma.ErrorDetail `json:"errors,omitempty"`
+	RetryAfter int                 `json:"-"`
+}
+
+// Error returns the detail.
+func (p *Problem) Error() string { return p.Detail }
+
+// GetStatus returns the HTTP status.
+func (p *Problem) GetStatus() int { return p.Status }
+
+// ContentType makes Huma send application/problem+json.
+func (p *Problem) ContentType(string) string { return "application/problem+json" }
+
+// Codes lists every problem code with its status, title and next action. docs/problems.md lists the same set.
+var Codes = map[string]struct {
+	Status     int
+	Title      string
+	NextAction string
+}{
+	"validation_failed":   {400, "The request is not valid", "Fix the fields named in errors and send the request again."},
+	"unauthenticated":     {401, "Authentication failed", "Send a valid token in the Authorization header and the app API key in Parley-Api-Key."},
+	"forbidden":           {403, "The action is not allowed", "Use a token whose user or role has the grant for this action."},
+	"not_found":           {404, "The resource does not exist", "Check the ID in the path. Create the resource first if it does not exist."},
+	"conflict":            {409, "The request conflicts with the current state", "Read the resource again and send a request that fits its current state."},
+	"method_not_allowed":  {405, "The method is not allowed", "Use a method that the route lists in the API reference."},
+	"payload_too_large":   {413, "The request body is too large", "Send a smaller body."},
+	"idempotency_reuse":   {422, "The idempotency key was used with another body", "Use a new Idempotency-Key for a new request."},
+	"rate_limited":        {429, "Too many requests", "Wait for the time in Retry-After, then send the request again."},
+	"internal":            {500, "The server failed", "Send the request again. If it fails again, give the request ID to the operator."},
+	"unavailable":         {503, "The service is not ready", "Wait and send the request again. Run parley doctor to see which check fails."},
+	"channel_frozen":      {403, "The channel is frozen", "Unfreeze the channel with a server token or a user who has the freeze_channel grant."},
+	"too_many_members":    {400, "The channel has the most members its type allows", "Remove a member, or raise max_members on the channel type."},
+	"distinct_refused":    {400, "The channel type does not allow distinct channels", "Create the channel with an ID, or use a type that allows distinct channels."},
+	"message_too_long":    {400, "The message text is too long", "Shorten the text, or raise max_message_length on the channel type."},
+	"not_member":          {404, "The channel does not exist or the user is not a member", "Add the user to the channel with a server token."},
+	"too_many_secrets":    {409, "The app has two active secrets", "Revoke the older secret, then add a new one."},
+	"last_secret":         {409, "The app needs one active secret", "Add a new secret first, then revoke this one."},
+	"channel_type_exists": {409, "A channel type with this name exists", "Use another name, or update the existing type."},
+	"channel_type_in_use": {409, "The channel type has channels", "Delete the channels of this type first."},
+	"user_deactivated":    {403, "The user is deactivated", "Reactivate the user with a server token."},
+}
+
+// NewProblem builds a problem from a code.
+func NewProblem(code, detail, field string) *Problem {
+	c, ok := Codes[code]
+	if !ok {
+		c = Codes["internal"]
+		code = "internal"
+	}
+	return &Problem{Type: ProblemBase + strings.ReplaceAll(code, "_", "-"), Title: c.Title, Status: c.Status,
+		Detail: detail, Code: code, Field: field, NextAction: c.NextAction}
+}
+
+// installHumaErrors makes Huma's own errors (validation, 404 of a route) problems with codes.
+func installHumaErrors() {
+	huma.NewError = func(status int, msg string, errs ...error) huma.StatusError {
+		code := "internal"
+		switch status {
+		case http.StatusBadRequest, http.StatusUnprocessableEntity:
+			code = "validation_failed"
+			status = http.StatusBadRequest
+		case http.StatusUnauthorized:
+			code = "unauthenticated"
+		case http.StatusForbidden:
+			code = "forbidden"
+		case http.StatusNotFound:
+			code = "not_found"
+		case http.StatusMethodNotAllowed:
+			code = "method_not_allowed"
+		case http.StatusConflict:
+			code = "conflict"
+		case http.StatusRequestEntityTooLarge:
+			code = "payload_too_large"
+		case http.StatusTooManyRequests:
+			code = "rate_limited"
+		case http.StatusServiceUnavailable:
+			code = "unavailable"
+		}
+		p := NewProblem(code, msg, "")
+		p.Status = status
+		for _, e := range errs {
+			var d *huma.ErrorDetail
+			if errors.As(e, &d) {
+				p.Errors = append(p.Errors, d)
+				if p.Field == "" {
+					p.Field = strings.TrimPrefix(strings.TrimPrefix(d.Location, "body."), "query.")
+				}
+			} else if e != nil {
+				p.Errors = append(p.Errors, &huma.ErrorDetail{Message: e.Error()})
+			}
+		}
+		return p
+	}
+}
+
+// toProblem maps a domain error to a problem. It is the one place where errors become API answers.
+func toProblem(err error) error {
+	if err == nil {
+		return nil
+	}
+	var p *Problem
+	if errors.As(err, &p) {
+		return p
+	}
+	var se huma.StatusError
+	if errors.As(err, &se) {
+		return se
+	}
+	var ct *channeltypes.InvalidError
+	switch {
+	case errors.As(err, &ct):
+		pr := NewProblem("validation_failed", err.Error(), "config")
+		for _, msg := range ct.Problems {
+			pr.Errors = append(pr.Errors, &huma.ErrorDetail{Message: msg})
+		}
+		return pr
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return NewProblem("unauthenticated", "authentication failed", "")
+	case errors.Is(err, users.ErrDeactivated):
+		return NewProblem("user_deactivated", err.Error(), "")
+	case errors.Is(err, auth.ErrForbidden), errors.Is(err, messages.ErrForbidden):
+		return NewProblem("forbidden", err.Error(), "")
+	case errors.Is(err, messages.ErrFrozen), errors.Is(err, channels.ErrFrozen):
+		return NewProblem("channel_frozen", err.Error(), "")
+	case errors.Is(err, messages.ErrTooLong):
+		return NewProblem("message_too_long", err.Error(), "text")
+	case errors.Is(err, channels.ErrTooManyMembers):
+		return NewProblem("too_many_members", err.Error(), "members")
+	case errors.Is(err, channels.ErrDistinctRefused):
+		return NewProblem("distinct_refused", err.Error(), "id")
+	case errors.Is(err, channels.ErrNotMember):
+		return NewProblem("not_member", err.Error(), "")
+	case errors.Is(err, apps.ErrTooManySecrets):
+		return NewProblem("too_many_secrets", err.Error(), "")
+	case errors.Is(err, apps.ErrLastSecret):
+		return NewProblem("last_secret", err.Error(), "")
+	case errors.Is(err, channeltypes.ErrExists):
+		return NewProblem("channel_type_exists", err.Error(), "name")
+	case errors.Is(err, channeltypes.ErrInUse):
+		return NewProblem("channel_type_in_use", err.Error(), "")
+	case errors.Is(err, apps.ErrNotFound), errors.Is(err, users.ErrNotFound), errors.Is(err, channels.ErrNotFound),
+		errors.Is(err, messages.ErrNotFound), errors.Is(err, channeltypes.ErrNotFound):
+		return NewProblem("not_found", err.Error(), "")
+	case errors.Is(err, channels.ErrUnknownUser):
+		return NewProblem("validation_failed", err.Error(), "members")
+	case errors.Is(err, apps.ErrUnknownSetting), errors.Is(err, apps.ErrInvalidSetting), errors.Is(err, apps.ErrInvalidName),
+		errors.Is(err, users.ErrInvalid), errors.Is(err, users.ErrTooMany), errors.Is(err, channels.ErrInvalid),
+		errors.Is(err, messages.ErrInvalid):
+		return NewProblem("validation_failed", err.Error(), "")
+	case errors.Is(err, messages.ErrDuplicateKey):
+		return NewProblem("conflict", err.Error(), "client_msg_id")
+	}
+	return &Problem{Type: ProblemBase + "internal", Title: Codes["internal"].Title, Status: 500, Code: "internal",
+		Detail: "the server failed", NextAction: Codes["internal"].NextAction, RetryAfter: 0, Errors: nil}
+}
+
+func problemf(code, field, format string, a ...any) *Problem {
+	return NewProblem(code, fmt.Sprintf(format, a...), field)
+}

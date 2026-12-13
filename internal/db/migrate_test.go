@@ -22,7 +22,13 @@ func TestSCN_CORE_002_MigrateOnceWithGrantsAndRLS(t *testing.T) {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			_, errs[i] = db.Migrate(ctx, d.OwnerDSN, db.MigrateOptions{Sets: migrations.Sets()})
+			sets, after, done, err := migrations.All(ctx, d.OwnerDSN, "http://localhost:8080")
+			if err != nil {
+				errs[i] = err
+				return
+			}
+			defer done()
+			_, errs[i] = db.Migrate(ctx, d.OwnerDSN, db.MigrateOptions{Sets: sets, After: after})
 		}(i)
 	}
 	wg.Wait()
@@ -37,7 +43,12 @@ func TestSCN_CORE_002_MigrateOnceWithGrantsAndRLS(t *testing.T) {
 	if err := admin.QueryRow(ctx, `SELECT count(*) FROM parley.drel_migrations`).Scan(&applied); err != nil {
 		t.Fatal(err)
 	}
-	for _, set := range migrations.Sets() {
+	sets, _, done, err := migrations.All(ctx, d.OwnerDSN, "http://localhost:8080")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer done()
+	for _, set := range sets {
 		files += countUp(t, set)
 	}
 	if applied != files {

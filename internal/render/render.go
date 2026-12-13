@@ -1,0 +1,223 @@
+// Package render turns stored rows into payloads for one viewer. Every user reference goes through the resolver.
+package render
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/alternayte/parley/internal/channels"
+	"github.com/alternayte/parley/internal/disclosure"
+	"github.com/alternayte/parley/internal/ids"
+	"github.com/alternayte/parley/internal/messages"
+)
+
+// Viewer is who receives a payload. A server viewer sees every subject at full (D-20).
+type Viewer struct {
+	UserID ids.UserID
+	Server bool
+}
+
+// Message is a message as a viewer sees it.
+type Message struct {
+	ID                 string                      `json:"id"`
+	CID                string                      `json:"cid"`
+	Seq                int64                       `json:"seq"`
+	Type               string                      `json:"type"`
+	Text               string                      `json:"text"`
+	User               *disclosure.ParticipantRef  `json:"user,omitempty"`
+	Mentions           []disclosure.ParticipantRef `json:"mentioned_users"`
+	ParentID           string                      `json:"parent_id,omitempty"`
+	QuotedMessageID    string                      `json:"quoted_message_id,omitempty"`
+	ShowInChannel      bool                        `json:"show_in_channel,omitempty"`
+	Attachments        json.RawMessage             `json:"attachments" parley:"opaque"`
+	Custom             json.RawMessage             `json:"custom" parley:"opaque"`
+	Silent             bool                        `json:"silent,omitempty"`
+	ClientMsgID        string                      `json:"client_msg_id,omitempty"`
+	Revision           int                         `json:"revision"`
+	ReplyCount         int                         `json:"reply_count"`
+	ThreadParticipants []disclosure.ParticipantRef `json:"thread_participants"`
+	CreatedAt          time.Time                   `json:"created_at"`
+	UpdatedAt          time.Time                   `json:"updated_at"`
+	DeletedAt          *time.Time                  `json:"deleted_at,omitempty"`
+}
+
+func (Message) parleyPayload() {}
+
+// Set holds what rendering one channel needs: its view and the profiles of the people involved.
+type Set struct {
+	AppID    uuid.UUID
+	View     *disclosure.ChannelView
+	Profiles map[ids.UserID]disclosure.Profile
+}
+
+// Load builds a Set for a channel and the users named.
+func Load(ctx context.Context, appID uuid.UUID, ch *channels.Channel, people []ids.UserID) (*Set, error) {
+	slices.Sort(people)
+	people = slices.Compact(people)
+	profiles, err := channels.Profiles(ctx, appID, people)
+	if err != nil {
+		return nil, err
+	}
+	return &Set{AppID: appID, View: channels.View(ch), Profiles: profiles}, nil
+}
+
+// People returns the user IDs that messages refer to.
+func People(list ...*messages.Message) []ids.UserID {
+	var out []ids.UserID
+	for _, m := range list {
+		if m == nil {
+			continue
+		}
+		if m.UserID != nil {
+			out = append(out, ids.UserID(*m.UserID))
+		}
+		for _, u := range m.Mentions {
+			out = append(out, ids.UserID(u))
+		}
+		for _, u := range m.ThreadParticipants {
+			out = append(out, ids.UserID(u))
+		}
+	}
+	return out
+}
+
+// Ref resolves one user for the viewer.
+func (s *Set) Ref(v Viewer, id ids.UserID) disclosure.ParticipantRef {
+	p, ok := s.Profiles[id]
+	if !ok {
+		p = disclosure.Profile{UserID: id, Deleted: true}
+	}
+	if v.Server {
+		return disclosure.ResolveApp(p)
+	}
+	return disclosure.Resolve(v.UserID, p, s.View)
+}
+
+func (s *Set) refs(v Viewer, list []string) []disclosure.ParticipantRef {
+	out := make([]disclosure.ParticipantRef, 0, len(list))
+	for _, id := range list {
+		r := s.Ref(v, ids.UserID(id))
+		if r.Level() == disclosure.Hidden {
+			continue // hidden subjects are left out of lists (§9.5)
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+// Message renders one message for a viewer.
+func (s *Set) Message(v Viewer, m *messages.Message) Message {
+	out := Message{
+		ID: m.ID().String(), CID: m.CID, Seq: m.Seq, Type: m.Type, Text: m.Text,
+		ShowInChannel: m.ShowInChannel, Silent: m.Silent, Revision: m.Revision, ReplyCount: m.ReplyCount,
+		Attachments: m.Attachments.Raw, Custom: m.Custom.Object().Raw,
+		CreatedAt: m.CreatedAt(), UpdatedAt: m.UpdatedAt(), DeletedAt: m.DeletedAt,
+		Mentions: s.refs(v, m.Mentions), ThreadParticipants: s.refs(v, m.ThreadParticipants),
+	}
+	if len(out.Attachments) == 0 {
+		out.Attachments = json.RawMessage("[]")
+	}
+	if m.UserID != nil {
+		r := s.Ref(v, ids.UserID(*m.UserID))
+		out.User = &r
+		if m.ClientMsgID != nil && (v.Server || *m.UserID == string(v.UserID)) {
+			out.ClientMsgID = *m.ClientMsgID
+		}
+	}
+	if m.ParentID != nil {
+		out.ParentID = m.ParentID.String()
+	}
+	if m.QuotedID != nil {
+		out.QuotedMessageID = m.QuotedID.String()
+	}
+	if m.Type == messages.TypeDeleted {
+		out.Text = ""
+		out.Attachments = json.RawMessage("[]")
+		out.Custom = json.RawMessage("{}")
+		out.Mentions = []disclosure.ParticipantRef{}
+	}
+	return out
+}
+
+// Channel is a channel as a viewer sees it.
+type Channel struct {
+	CID         string                     `json:"cid"`
+	Type        string                     `json:"type"`
+	ID          string                     `json:"id"`
+	Name        string                     `json:"name"`
+	Image       string                     `json:"image,omitempty"`
+	Custom      json.RawMessage            `json:"custom" parley:"opaque"`
+	CreatedBy   *disclosure.ParticipantRef `json:"created_by,omitempty"`
+	MemberCount int                        `json:"member_count"`
+	Frozen      bool                       `json:"frozen"`
+	LastSeq     int64                      `json:"last_seq"`
+	CreatedAt   time.Time                  `json:"created_at"`
+	UpdatedAt   time.Time                  `json:"updated_at"`
+}
+
+func (Channel) parleyPayload() {}
+
+// Channel renders a channel. The channel's own last_message_at is never returned to clients (§7.4).
+func (s *Set) Channel(v Viewer, ch *channels.Channel) Channel {
+	out := Channel{CID: ch.ID().CID, Type: ch.Type, ID: ch.ChannelID, Name: ch.Name, Image: ch.Image,
+		Custom: ch.Custom.Object().Raw, MemberCount: ch.MemberCount, Frozen: ch.Frozen, LastSeq: ch.LastSeq,
+		CreatedAt: ch.CreatedAt(), UpdatedAt: ch.UpdatedAt()}
+	if ch.CreatedBy != "" {
+		r := s.Ref(v, ids.UserID(ch.CreatedBy))
+		if r.Level() != disclosure.Hidden {
+			out.CreatedBy = &r
+		}
+	}
+	return out
+}
+
+// Member is a membership as a viewer sees it.
+type Member struct {
+	User        disclosure.ParticipantRef `json:"user"`
+	ChannelRole string                    `json:"channel_role"`
+	JoinedAt    time.Time                 `json:"joined_at"`
+}
+
+func (Member) parleyPayload() {}
+
+// Members renders the members a viewer may see.
+func (s *Set) Members(v Viewer, list []*channels.Member) []Member {
+	out := make([]Member, 0, len(list))
+	for _, m := range list {
+		r := s.Ref(v, ids.UserID(m.ID().UserID))
+		if r.Level() == disclosure.Hidden {
+			continue
+		}
+		out = append(out, Member{User: r, ChannelRole: m.ChannelRole, JoinedAt: m.JoinedAt})
+	}
+	return out
+}
+
+// Membership is the viewer's own membership with read state (a self reference, always full).
+type Membership struct {
+	ChannelRole    string     `json:"channel_role"`
+	LastReadSeq    int64      `json:"last_read_seq"`
+	LastReadAt     *time.Time `json:"last_read_at,omitempty"`
+	UnreadCount    int        `json:"unread_count"`
+	UnreadMentions int        `json:"unread_mentions"`
+	NotifyLevel    string     `json:"notify_level"`
+	Muted          bool       `json:"muted"`
+	Hidden         bool       `json:"hidden"`
+}
+
+// OwnMembership renders the viewer's membership.
+func OwnMembership(m *channels.Member) *Membership {
+	if m == nil {
+		return nil
+	}
+	muted := m.MutedUntil != nil && m.MutedUntil.After(time.Now())
+	return &Membership{ChannelRole: m.ChannelRole, LastReadSeq: m.LastReadSeq, LastReadAt: m.LastReadAt,
+		UnreadCount: m.UnreadCount, UnreadMentions: m.UnreadMentions, NotifyLevel: m.NotifyLevel, Muted: muted, Hidden: m.Hidden}
+}
+
+// AppRef renders a subject at the app level (no channel policy applies).
+func AppRef(p disclosure.Profile) disclosure.ParticipantRef { return disclosure.ResolveApp(p) }

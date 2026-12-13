@@ -1,0 +1,91 @@
+package app
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+)
+
+// Config is the environment configuration of a node (Appendix A).
+type Config struct {
+	DatabaseURL        string
+	OwnerDatabaseURL   string
+	MasterKey          string
+	MasterKeyFile      string
+	PublicURL          string
+	Role               string
+	HTTPPort           int
+	InternalPort       int
+	DeliverToken       string
+	QueueBoxURL        string
+	QueueBoxAdminToken string
+	Storage            string
+	AllowPrivateNets   bool
+	BootstrapEmail     string
+	OTLPEndpoint       string
+	Telemetry          string
+	DispatchPartitions int
+	AnchorKey          string
+	AnchorKeyFile      string
+	DashboardDir       string // serve the SPA from disk instead of the embedded build (development)
+}
+
+func env(k, def string) string {
+	if v, ok := os.LookupEnv(k); ok && v != "" {
+		return v
+	}
+	return def
+}
+
+func envInt(k string, def int) (int, error) {
+	v := env(k, "")
+	if v == "" {
+		return def, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		return 0, fmt.Errorf("%s must be a number", k)
+	}
+	return n, nil
+}
+
+// LoadConfig reads the environment.
+func LoadConfig() (Config, error) {
+	c := Config{
+		DatabaseURL:        env("PARLEY_DATABASE_URL", ""),
+		OwnerDatabaseURL:   env("PARLEY_OWNER_DATABASE_URL", ""),
+		MasterKey:          env("PARLEY_MASTER_KEY", ""),
+		MasterKeyFile:      env("PARLEY_MASTER_KEY_FILE", ""),
+		PublicURL:          strings.TrimRight(env("PARLEY_PUBLIC_URL", "http://localhost:8080"), "/"),
+		Role:               env("PARLEY_ROLE", "all"),
+		DeliverToken:       env("PARLEY_DELIVER_TOKEN", ""),
+		QueueBoxURL:        strings.TrimRight(env("PARLEY_QUEUEBOX_URL", ""), "/"),
+		QueueBoxAdminToken: env("PARLEY_QUEUEBOX_ADMIN_TOKEN", ""),
+		Storage:            env("PARLEY_STORAGE", "disk:/data"),
+		AllowPrivateNets:   env("PARLEY_ALLOW_PRIVATE_NETWORKS", "false") == "true",
+		BootstrapEmail:     env("PARLEY_BOOTSTRAP_ADMIN_EMAIL", ""),
+		OTLPEndpoint:       env("PARLEY_OTLP_ENDPOINT", ""),
+		Telemetry:          env("PARLEY_TELEMETRY", "off"),
+		AnchorKey:          env("PARLEY_ANCHOR_KEY", ""),
+		AnchorKeyFile:      env("PARLEY_ANCHOR_KEY_FILE", ""),
+		DashboardDir:       env("PARLEY_DASHBOARD_DIR", ""),
+	}
+	var err error
+	if c.HTTPPort, err = envInt("PARLEY_HTTP_PORT", 8080); err != nil {
+		return c, err
+	}
+	if c.InternalPort, err = envInt("PARLEY_INTERNAL_PORT", 8081); err != nil {
+		return c, err
+	}
+	if c.DispatchPartitions, err = envInt("PARLEY_DISPATCH_PARTITIONS", 8); err != nil {
+		return c, err
+	}
+	switch c.Role {
+	case "all", "api", "worker":
+	default:
+		return c, errors.New("PARLEY_ROLE must be all, api or worker")
+	}
+	return c, nil
+}

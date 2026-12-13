@@ -185,7 +185,13 @@ func (c *cluster) buildFull(ctx context.Context) error {
 	if err := c.admin(ctx, `CREATE DATABASE tpl_full TEMPLATE tpl_base`); err != nil {
 		return fmt.Errorf("create tpl_full: %w", err)
 	}
-	if _, err := db.Migrate(ctx, c.dsn("parley_owner", "tpl_full"), db.MigrateOptions{Partitions: 4, Sets: migrations.Sets()}); err != nil {
+	owner := c.dsn("parley_owner", "tpl_full")
+	sets, after, done, err := migrations.All(ctx, owner, "http://localhost:8080")
+	if err != nil {
+		return err
+	}
+	defer done()
+	if _, err := db.Migrate(ctx, owner, db.MigrateOptions{Partitions: 4, Sets: sets, After: after}); err != nil {
 		return err
 	}
 	return nil

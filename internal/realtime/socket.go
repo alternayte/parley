@@ -1,0 +1,313 @@
+package realtime
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"github.com/alternayte/parley/internal/apps"
+	"github.com/alternayte/parley/internal/auth"
+	"github.com/alternayte/parley/internal/channels"
+	"github.com/alternayte/parley/internal/disclosure"
+	"github.com/alternayte/parley/internal/ids"
+)
+
+// Close codes of Appendix C.2.
+const (
+	CloseRestart      = 1012
+	CloseBadRequest   = 4000
+	CloseAuthFailed   = 4001
+	CloseForbidden    = 4003
+	CloseRateLimit    = 4008
+	CloseTooMany      = 4009
+	CloseSlowConsumer = 4010
+)
+
+// Protocol limits (§8.1).
+const (
+	Subprotocol     = "parley.v1"
+	AuthTimeout     = 5 * time.Second
+	IdleTimeout     = 60 * time.Second
+	HeartbeatS      = 25
+	SendBufferItems = 1000
+	SendBufferBytes = 1 << 20
+	RecheckInterval = 30 * time.Second
+)
+
+// Socket is one client connection.
+type Socket struct {
+	hub     *Hub
+	conn    *websocket.Conn
+	id      string
+	app     *apps.App
+	user    ids.UserID
+	apiKey  string
+	token   string
+	expires *time.Time
+
+	out       chan []byte
+	mu        sync.Mutex
+	queued    int
+	closeOnce sync.Once
+	done      chan struct{}
+}
+
+type clientFrame struct {
+	Type   string          `json:"type"`
+	APIKey string          `json:"api_key"`
+	Token  string          `json:"token"`
+	Client json.RawMessage `json:"client"`
+}
+
+type connectionOK struct {
+	Type         string                    `json:"type"`
+	ConnectionID string                    `json:"connection_id"`
+	User         disclosure.ParticipantRef `json:"user"`
+	ServerTime   time.Time                 `json:"server_time"`
+	HeartbeatS   int                       `json:"heartbeat_s"`
+	Cursor       string                    `json:"cursor"`
+}
+
+func (connectionOK) parleyPayload() {}
+
+func newID() string {
+	b := make([]byte, 12)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+// ServeHTTP upgrades GET /v1/connect to a WebSocket (§8.1).
+func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{Subprotocols: []string{Subprotocol}, InsecureSkipVerify: true})
+	if err != nil {
+		return
+	}
+	conn.SetReadLimit(-1) // frame size is checked below, so the close code is 4000
+	s := &Socket{hub: h, conn: conn, id: newID(), out: make(chan []byte, SendBufferItems), done: make(chan struct{})}
+	s.serve(r.Context(), r.Header.Get("Origin"))
+}
+
+func (s *Socket) serve(parent context.Context, origin string) {
+	ctx, cancel := context.WithCancel(context.WithoutCancel(parent))
+	defer cancel()
+	defer s.close(int(websocket.StatusNormalClosure), "")
+
+	first, err := s.read(ctx, AuthTimeout, 64*1024)
+	if err != nil {
+		s.close(CloseBadRequest, "no auth frame in 5 s")
+		return
+	}
+	var f clientFrame
+	if json.Unmarshal(first, &f) != nil || f.Type != "auth" {
+		s.close(CloseBadRequest, "the first frame must be auth")
+		return
+	}
+	p, err := s.hub.Auth.Authenticate(ctx, f.APIKey, f.Token)
+	if err != nil {
+		if errors.Is(err, auth.ErrForbidden) {
+			s.close(CloseForbidden, "user deactivated or app suspended")
+		} else {
+			s.close(CloseAuthFailed, "authentication failed")
+		}
+		return
+	}
+	if p.Server {
+		s.close(CloseAuthFailed, "a server token cannot open a socket")
+		return
+	}
+	if origin != "" && !slices.Contains(p.App.Settings.AllowedOrigins, origin) {
+		s.close(CloseForbidden, "origin not allowed")
+		return
+	}
+	s.app, s.user, s.apiKey, s.token, s.expires = p.App, p.UserID, f.APIKey, f.Token, p.Claims.Expires
+	limits := p.App.Settings.Limits
+	if !s.hub.register(s, limits.SocketsPerUser) {
+		s.close(CloseTooMany, "too many sockets for this user")
+		return
+	}
+	defer s.hub.unregister(s)
+
+	go s.writer(ctx)
+
+	ok := connectionOK{Type: "connection.ok", ConnectionID: s.id, User: disclosure.ResolveApp(channels.Profile(p.User)),
+		ServerTime: time.Now().UTC(), HeartbeatS: HeartbeatS}
+	if s.hub.Tailer != nil {
+		ok.Cursor = s.hub.Tailer.Cursor().Encode()
+	}
+	s.sendJSON(ok)
+
+	go s.watch(ctx)
+
+	frameLimit := limits.FrameBytes
+	perSecond := limits.FramesPerSecond
+	window, count := time.Now(), 0
+	for {
+		b, err := s.read(ctx, IdleTimeout, frameLimit)
+		if errors.Is(err, errTooLarge) {
+			s.close(CloseBadRequest, "frame too large")
+			return
+		}
+		if err != nil {
+			return
+		}
+		if time.Since(window) >= time.Second {
+			window, count = time.Now(), 0
+		}
+		count++
+		if count > perSecond {
+			s.close(CloseRateLimit, "too many frames")
+			return
+		}
+		var f clientFrame
+		if json.Unmarshal(b, &f) != nil {
+			s.close(CloseBadRequest, "bad frame")
+			return
+		}
+		switch f.Type {
+		case "ping":
+			s.sendJSON(map[string]string{"type": "health.check"})
+		case "auth.refresh":
+			np, err := s.hub.Auth.Authenticate(ctx, s.apiKey, f.Token)
+			if err != nil || np.Server || np.UserID != s.user {
+				s.close(CloseAuthFailed, "refresh failed")
+				return
+			}
+			s.mu.Lock()
+			s.token, s.expires = f.Token, np.Claims.Expires
+			s.mu.Unlock()
+		default:
+			s.close(CloseBadRequest, "unknown frame type")
+			return
+		}
+	}
+}
+
+var errTooLarge = errors.New("frame too large")
+
+func (s *Socket) read(ctx context.Context, timeout time.Duration, limit int) ([]byte, error) {
+	rctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	typ, rd, err := s.conn.Reader(rctx)
+	if err != nil {
+		return nil, err
+	}
+	if typ != websocket.MessageText {
+		return nil, errors.New("binary frame")
+	}
+	b, err := io.ReadAll(io.LimitReader(rd, int64(limit)+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > limit {
+		return nil, errTooLarge
+	}
+	return b, nil
+}
+
+// watch sends token.expiring, closes expired sockets and re-checks revocation (§8.1).
+func (s *Socket) watch(ctx context.Context) {
+	tick := time.NewTicker(time.Second)
+	defer tick.Stop()
+	warned := time.Time{}
+	lastCheck := time.Now()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-s.done:
+			return
+		case now := <-tick.C:
+			s.mu.Lock()
+			exp, token := s.expires, s.token
+			s.mu.Unlock()
+			if exp != nil {
+				if now.After(*exp) {
+					s.close(CloseAuthFailed, "token expired")
+					return
+				}
+				if exp.Sub(now) <= 60*time.Second && !warned.Equal(*exp) {
+					warned = *exp
+					s.sendJSON(map[string]any{"type": "token.expiring", "exp": exp.Unix()})
+				}
+			}
+			if now.Sub(lastCheck) >= RecheckInterval {
+				lastCheck = now
+				if _, err := s.hub.Auth.Authenticate(ctx, s.apiKey, token); err != nil {
+					if errors.Is(err, auth.ErrForbidden) {
+						s.close(CloseForbidden, "access removed")
+					} else if ctx.Err() == nil {
+						s.close(CloseAuthFailed, "token revoked")
+					}
+					return
+				}
+			}
+		}
+	}
+}
+
+func (s *Socket) sendJSON(v any) {
+	b, err := json.Marshal(v)
+	if err == nil {
+		s.send(b)
+	}
+}
+
+// send queues a frame. A full buffer closes the socket with 4010 (§8.2 slow consumers).
+func (s *Socket) send(frame []byte) {
+	s.mu.Lock()
+	if s.queued+len(frame) > SendBufferBytes {
+		s.mu.Unlock()
+		go s.close(CloseSlowConsumer, "slow consumer")
+		return
+	}
+	select {
+	case s.out <- frame:
+		s.queued += len(frame)
+		s.mu.Unlock()
+	default:
+		s.mu.Unlock()
+		go s.close(CloseSlowConsumer, "slow consumer")
+	}
+}
+
+func (s *Socket) writer(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-s.done:
+			return
+		case b := <-s.out:
+			s.mu.Lock()
+			s.queued -= len(b)
+			s.mu.Unlock()
+			wctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			err := s.conn.Write(wctx, websocket.MessageText, b)
+			cancel()
+			if err != nil {
+				s.close(int(websocket.StatusGoingAway), "write failed")
+				return
+			}
+		}
+	}
+}
+
+func (s *Socket) close(code int, reason string) {
+	s.closeOnce.Do(func() {
+		close(s.done)
+		if len(reason) > 120 {
+			reason = reason[:120]
+		}
+		_ = s.conn.Close(websocket.StatusCode(code), strings.TrimSpace(reason))
+	})
+}

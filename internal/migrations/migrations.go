@@ -2,11 +2,14 @@
 package migrations
 
 import (
+	"context"
 	"io/fs"
 
 	apps "github.com/alternayte/parley/internal/apps/migrations"
 	channels "github.com/alternayte/parley/internal/channels/migrations"
 	channeltypes "github.com/alternayte/parley/internal/channeltypes/migrations"
+	authdash "github.com/alternayte/parley/internal/dashboard"
+	dashboard "github.com/alternayte/parley/internal/dashboard/migrations"
 	events "github.com/alternayte/parley/internal/events/migrations"
 	messages "github.com/alternayte/parley/internal/messages/migrations"
 	users "github.com/alternayte/parley/internal/users/migrations"
@@ -21,5 +24,16 @@ func Sets() []fs.FS {
 		channeltypes.FS,
 		channels.FS,
 		messages.FS,
+		dashboard.FS,
 	}
+}
+
+// All returns every migration set with auth-all's units, and the statements to run after them.
+// close releases the connection that exported auth-all's units.
+func All(ctx context.Context, ownerDSN, publicURL string) (sets []fs.FS, after []string, close func(), err error) {
+	authFS, done, err := authdash.MigrationFS(ctx, authdash.Options{DSN: ownerDSN, PublicURL: publicURL, MaxConns: 2})
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return append([]fs.FS{authFS}, Sets()...), []string{authdash.GrantSQL}, done, nil
 }

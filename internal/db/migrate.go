@@ -19,8 +19,9 @@ var Roles = []string{"parley_owner", "parley_app", "queuebox"}
 
 // MigrateOptions configures Migrate.
 type MigrateOptions struct {
-	Partitions int     // dispatcher partitions at first migrate (D-24)
-	Sets       []fs.FS // migration sets of every feature, merged by version
+	Partitions int      // dispatcher partitions at first migrate (D-24)
+	Sets       []fs.FS  // migration sets of every feature, merged by version
+	After      []string // statements to run after the migrations (grants of tables that a library creates)
 	Log        *slog.Logger
 }
 
@@ -79,6 +80,12 @@ func Migrate(ctx context.Context, ownerDSN string, o MigrateOptions) (int, error
 		{`GRANT SELECT ON drel_migrations TO parley_app`, nil},
 		{`INSERT INTO dispatch_config (partitions) VALUES ($1) ON CONFLICT (id) DO NOTHING`, []any{o.Partitions}},
 		{`SELECT ensure_event_partitions()`, nil},
+	}
+	for _, a := range o.After {
+		stmts = append(stmts, struct {
+			sql  string
+			args []any
+		}{a, nil})
 	}
 	for _, s := range stmts {
 		if _, err := conn.Exec(ctx, s.sql, s.args...); err != nil {
