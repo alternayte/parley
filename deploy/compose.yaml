@@ -1,0 +1,159 @@
+# Parley with PostgreSQL and QueueBox. Start it with `docker compose up` in this folder.
+# The first start makes random passwords and keys in the `secrets` volume.
+# Node 1 serves the dashboard and the API on http://localhost:8080. Node 2 serves the API on http://localhost:8090.
+
+name: parley
+
+x-parley-env: &parley-env
+  PARLEY_PUBLIC_URL: ${PARLEY_PUBLIC_URL:-http://localhost:8080}
+  PARLEY_MASTER_KEY_FILE: /secrets/master_key
+  PARLEY_QUEUEBOX_URL: http://queuebox:9090
+  PARLEY_STORAGE: disk:/data
+  PARLEY_DISPATCH_PARTITIONS: "8"
+
+services:
+  secrets:
+    image: postgres:17-bookworm
+    volumes:
+      - secrets:/secrets
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -e
+        for name in postgres_password owner_password app_password queuebox_password deliver_token qb_admin_token ingest_token; do
+          [ -s "/secrets/$$name" ] || head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' > "/secrets/$$name"
+        done
+        [ -s /secrets/master_key ] || head -c 32 /dev/urandom | base64 > /secrets/master_key
+        chmod 0444 /secrets/postgres_password /secrets/owner_password /secrets/app_password /secrets/queuebox_password \
+          /secrets/deliver_token /secrets/qb_admin_token /secrets/ingest_token /secrets/master_key
+    restart: "no"
+
+  postgres:
+    image: postgres:17-bookworm
+    depends_on:
+      secrets:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_DB: parley
+      POSTGRES_PASSWORD_FILE: /secrets/postgres_password
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - secrets:/secrets:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "parley"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  db-init:
+    image: postgres:17-bookworm
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./sql/roles.sql:/roles.sql:ro
+      - secrets:/secrets:ro
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        PGPASSWORD="$$(cat /secrets/postgres_password)" psql -h postgres -U postgres -d parley -q
+        -v owner_password="$$(cat /secrets/owner_password)"
+        -v app_password="$$(cat /secrets/app_password)"
+        -v queuebox_password="$$(cat /secrets/queuebox_password)"
+        -f /roles.sql
+    restart: "no"
+
+  queuebox:
+    image: ghcr.io/alternayte/queuebox:0.9.2
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    environment:
+      QUEUEBOX_CONFIG_FILE: /etc/queuebox/queuebox.yml
+      QUEUEBOX_DATABASE_URL: jdbc:postgresql://postgres:5432/parley?currentSchema=queuebox
+      QUEUEBOX_DATABASE_USERNAME: queuebox
+      QUEUEBOX_DATABASE_PASSWORD: file:/secrets/queuebox_password
+      LOG_FORMAT: json
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        export QB_ADMIN_TOKEN="$$(cat /secrets/qb_admin_token)"
+        PARLEY_DELIVER_TOKEN="$$(cat /secrets/deliver_token)"
+        PARLEY_INGEST_TOKEN="$$(cat /secrets/ingest_token)" && exec ./bin/app
+    volumes:
+      - ./queuebox.yml:/etc/queuebox/queuebox.yml:ro
+      - secrets:/secrets:ro
+    expose:
+      - "8080"
+      - "9090"
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:9090/health/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    stop_grace_period: 70s
+    restart: unless-stopped
+
+  migrate:
+    image: ${PARLEY_IMAGE:-ghcr.io/alternayte/parley:latest}
+    build:
+      context: ..
+    depends_on:
+      queuebox:
+        condition: service_healthy
+    environment: *parley-env
+    volumes:
+      - secrets:/secrets:ro
+      - ./parley-env.sh:/etc/parley/env.sh:ro
+    entrypoint: ["sh", "/etc/parley/env.sh"]
+    command: ["migrate"]
+    restart: "no"
+
+  parley:
+    image: ${PARLEY_IMAGE:-ghcr.io/alternayte/parley:latest}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *parley-env
+      PARLEY_ROLE: all
+      PARLEY_BOOTSTRAP_ADMIN_EMAIL: ${PARLEY_BOOTSTRAP_ADMIN_EMAIL:-admin@example.com}
+    volumes:
+      - secrets:/secrets:ro
+      - ./parley-env.sh:/etc/parley/env.sh:ro
+      - data:/data
+    entrypoint: ["sh", "/etc/parley/env.sh"]
+    command: ["serve"]
+    ports:
+      - "8080:8080"
+    expose:
+      - "8081"
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  parley-2:
+    image: ${PARLEY_IMAGE:-ghcr.io/alternayte/parley:latest}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *parley-env
+      PARLEY_ROLE: api
+    volumes:
+      - secrets:/secrets:ro
+      - ./parley-env.sh:/etc/parley/env.sh:ro
+      - data:/data
+    entrypoint: ["sh", "/etc/parley/env.sh"]
+    command: ["serve"]
+    ports:
+      - "8090:8080"
+    expose:
+      - "8081"
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  secrets:
+  data:

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/cookiejar"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/alternayte/parley/internal/dashboard"
+	"github.com/alternayte/parley/internal/db"
 	"github.com/alternayte/parley/internal/testkit"
 )
 
@@ -417,4 +419,30 @@ func TestSCN_CORE_003_HealthReadyMetrics(t *testing.T) {
 	if r.Status != http.StatusServiceUnavailable || !strings.Contains(string(r.Body), "QueueBox") {
 		t.Fatalf("/readyz without QueueBox tables: %d %s", r.Status, r.Body)
 	}
+}
+
+func TestAdminResetPasswordLink(t *testing.T) {
+	f := testkit.NewFixture(t)
+	n := startNode(t, f.Env, "api", nil)
+	_ = dashboardClient(t, n, "ops@example.test", true)
+
+	ctx := context.Background()
+	capture := dashboard.NewLinkCapture()
+	dsn, _ := db.WithSchema(f.DBT.AppDSN)
+	acc, err := dashboard.Open(ctx, dashboard.Options{DSN: dsn, PublicURL: n.S.Config.PublicURL, Sender: capture})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer acc.Close()
+	link, err := acc.ResetLink(ctx, capture, n.S.Config.PublicURL, "ops@example.test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := url.Parse(link)
+	if err != nil || u.Path != "/reset-password" || u.Query().Get("token") == "" {
+		t.Fatalf("reset link %q", link)
+	}
+	c := &client{t: t, base: n.URL, header: http.Header{"Origin": {n.URL}}}
+	c.must(http.StatusOK, "POST", "/auth/password/reset", map[string]string{"token": u.Query().Get("token"), "password": "a brand new long password"})
+	c.must(http.StatusOK, "POST", "/auth/sign-in/email", map[string]string{"email": "ops@example.test", "password": "a brand new long password"})
 }

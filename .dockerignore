@@ -1,0 +1,8 @@
+.build
+.git
+bin
+tmp
+**/node_modules
+**/dist
+!internal/app/ui/dist/.keep
+coverage.out

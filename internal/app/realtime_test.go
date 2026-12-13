@@ -127,8 +127,8 @@ func TestSCN_RT_003_TwoNodesWithAndWithoutNotify(t *testing.T) {
 
 	n2.block.Store(true)
 	for i := range 5 {
-		start := time.Now()
 		ana.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": "polled"})
+		start := time.Now() // the send has committed
 		ben.waitFor("message.new", time.Second)
 		if took := time.Since(start); took > 100*time.Millisecond {
 			t.Fatalf("send %d with NOTIFY blocked reached node 2 after %s, want 100 ms or less", i, took)

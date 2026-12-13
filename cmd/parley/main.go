@@ -40,7 +40,7 @@ var commands = []command{
 	{"migrate", "migrate: apply migrations with the owner connection (PARLEY_OWNER_DATABASE_URL)", migrate},
 	{"openapi", "openapi [--out dir]: write the OpenAPI document and JSON Schemas, with no database", openapi},
 	{"doctor", "doctor [--json]: run the readiness checks and print pass or fail with a reason", doctor},
-	{"admin", "admin create-user <email> | grant <email> <role> [--app <id>] | setup-link <email>: dashboard accounts", admin},
+	{"admin", "admin create-user <email> | reset-password <email> | grant <email> <role> [--app <id>] | setup-link <email>: dashboard accounts", admin},
 	{"app", "app create <name> | list | rotate-secret <id>: apps", appCmd},
 	{"secrets", "secrets rotate-master --new-key <base64> | --new-key-file <path>: re-wrap all data keys", secrets},
 	{"token", "token user <app_id> <user_id> [--ttl 1h] | token server <app_id>: print a token for tests", token},
@@ -288,7 +288,7 @@ func readPassword() (string, error) {
 
 func admin(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("use admin create-user <email>, admin grant <email> <role> [--app <id>] or admin setup-link <email>")
+		return errors.New("use admin create-user <email>, admin reset-password <email>, admin grant <email> <role> [--app <id>] or admin setup-link <email>")
 	}
 	cfg, d, _, err := open(ctx)
 	if err != nil {
@@ -296,7 +296,8 @@ func admin(ctx context.Context, args []string) error {
 	}
 	defer d.Close()
 	dsn, _ := db.WithSchema(cfg.DatabaseURL)
-	acc, err := dashboard.Open(ctx, dashboard.Options{DSN: dsn, PublicURL: cfg.PublicURL, MaxConns: 2})
+	capture := dashboard.NewLinkCapture()
+	acc, err := dashboard.Open(ctx, dashboard.Options{DSN: dsn, PublicURL: cfg.PublicURL, MaxConns: 2, Sender: capture})
 	if err != nil {
 		return err
 	}
@@ -352,6 +353,16 @@ func admin(ctx context.Context, args []string) error {
 			app = &a
 		}
 		return dashboard.Grant(ctx, d, id, app, args[2], "cli")
+	case "reset-password":
+		if len(args) < 2 {
+			return errors.New("usage: parley admin reset-password <email>")
+		}
+		link, err := acc.ResetLink(ctx, capture, cfg.PublicURL, args[1])
+		if err != nil {
+			return err
+		}
+		fmt.Println(link)
+		return nil
 	case "setup-link":
 		if len(args) < 2 {
 			return errors.New("usage: parley admin setup-link <email>")

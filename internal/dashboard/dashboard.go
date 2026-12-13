@@ -12,12 +12,16 @@ import (
 	"io/fs"
 	"log/slog"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
 	authall "github.com/alternayte/auth-all"
 	"github.com/alternayte/auth-all/apierr"
+	"github.com/alternayte/auth-all/email"
 	"github.com/alternayte/auth-all/plugins/passkeys"
 	"github.com/alternayte/auth-all/ratelimit"
 	"github.com/alternayte/auth-all/ratelimit/storelimit"
@@ -58,6 +62,7 @@ type Options struct {
 	PublicURL string
 	Log       *slog.Logger
 	MaxConns  int32
+	Sender    email.Sender // nil: no email; the CLI captures reset links with one
 }
 
 // Accounts wraps auth-all and its pool.
@@ -107,7 +112,7 @@ func Open(ctx context.Context, o Options) (*Accounts, error) {
 		authall.WithSchemaCheck(authall.SchemaCheckCatalog),
 		authall.WithBaseURL(o.PublicURL),
 		authall.WithBasePath(BasePath),
-		authall.WithEmailPassword(),
+		authall.WithEmailPassword(authall.EmailPasswordOptions{ResetPasswordURL: o.PublicURL + "/reset-password"}),
 		authall.WithTOTP(authall.TOTPOptions{Issuer: "Parley"}),
 		authall.WithStrictOriginCheck(),
 		authall.WithCookie(authall.CookieOptions{Name: "parley.session", Secure: &secure}),
@@ -120,6 +125,9 @@ func Open(ctx context.Context, o Options) (*Accounts, error) {
 	}
 	if o.Log != nil {
 		opts = append(opts, authall.WithLogger(o.Log))
+	}
+	if o.Sender != nil {
+		opts = append(opts, authall.WithEmailSender(o.Sender))
 	}
 	a, err := authall.New(opts...)
 	if err != nil {
@@ -305,4 +313,47 @@ func (a *Accounts) RedeemSetupLink(ctx context.Context, d *db.DB, token, passwor
 		return uuid.Nil, err
 	}
 	return id, nil
+}
+
+// ResetLink runs auth-all's password reset flow in-process and returns the reset link instead of an email.
+// It needs Accounts opened with a capturing Sender (see NewLinkCapture).
+func (a *Accounts) ResetLink(ctx context.Context, capture *LinkCapture, publicURL, address string) (string, error) {
+	if _, err := a.Auth.GetUserByEmail(ctx, address); err != nil {
+		return "", fmt.Errorf("no account with email %s", address)
+	}
+	body := strings.NewReader(`{"email":` + strconv.Quote(address) + `}`)
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, BasePath+"/password/forgot", body)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Origin", publicURL)
+	rec := httptest.NewRecorder()
+	a.Auth.Handler().ServeHTTP(rec, req)
+	if rec.Code >= 300 {
+		return "", fmt.Errorf("password reset failed with status %d: %s", rec.Code, strings.TrimSpace(rec.Body.String()))
+	}
+	select {
+	case u := <-capture.links:
+		return u, nil
+	case <-time.After(5 * time.Second):
+		return "", errors.New("the reset flow made no link")
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+}
+
+// LinkCapture is an email sender that keeps reset links instead of sending them.
+type LinkCapture struct{ links chan string }
+
+// NewLinkCapture returns a sender for Options.Sender.
+func NewLinkCapture() *LinkCapture { return &LinkCapture{links: make(chan string, 1)} }
+
+// Send keeps the link of a reset message.
+func (c *LinkCapture) Send(_ context.Context, m email.Message) error {
+	if m.Intent != email.IntentResetPassword {
+		return nil
+	}
+	select {
+	case c.links <- m.URL:
+	default:
+	}
+	return nil
 }
