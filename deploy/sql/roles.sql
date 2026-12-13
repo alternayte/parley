@@ -33,6 +33,7 @@ CREATE SCHEMA IF NOT EXISTS parley AUTHORIZATION parley_owner;
 CREATE SCHEMA IF NOT EXISTS queuebox AUTHORIZATION queuebox;
 REVOKE ALL ON SCHEMA parley FROM PUBLIC;
 REVOKE ALL ON SCHEMA queuebox FROM PUBLIC;
+GRANT USAGE ON SCHEMA parley TO parley_app;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 
 -- Extensions that Parley needs. They need a database admin to create them.

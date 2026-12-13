@@ -1,0 +1,6 @@
+modules:
+  - name: apps
+    packages: [./internal/apps]
+output:
+  db: ./internal/app/drel_gen.go
+dialect: postgres

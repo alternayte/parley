@@ -1,0 +1,250 @@
+{
+  "tables": [
+    {
+      "name": "apps",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid PRIMARY KEY",
+          "notNull": true,
+          "pk": true
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "api_key",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "settings",
+          "type": "jsonb",
+          "notNull": true
+        },
+        {
+          "name": "settings_revision",
+          "type": "integer",
+          "notNull": true
+        },
+        {
+          "name": "tokens_revoked_at",
+          "type": "timestamptz",
+          "notNull": false
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamptz",
+          "notNull": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "uq_apps_api_key",
+          "columns": [
+            "api_key"
+          ],
+          "unique": true
+        }
+      ]
+    },
+    {
+      "name": "app_secrets",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid PRIMARY KEY",
+          "notNull": true,
+          "pk": true
+        },
+        {
+          "name": "app_id",
+          "type": "uuid",
+          "notNull": true
+        },
+        {
+          "name": "ciphertext",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "nonce",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "key_version",
+          "type": "integer",
+          "notNull": true
+        },
+        {
+          "name": "last4",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "notNull": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_app_secrets_app_id",
+          "columns": [
+            "app_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "data_keys",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid PRIMARY KEY",
+          "notNull": true,
+          "pk": true
+        },
+        {
+          "name": "app_id",
+          "type": "uuid",
+          "notNull": false
+        },
+        {
+          "name": "wrapped_key",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "nonce",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "key_version",
+          "type": "integer",
+          "notNull": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "uq_data_keys_app_id",
+          "columns": [
+            "app_id"
+          ],
+          "unique": true
+        }
+      ]
+    },
+    {
+      "name": "settings_history",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid PRIMARY KEY",
+          "notNull": true,
+          "pk": true
+        },
+        {
+          "name": "scope",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "app_id",
+          "type": "uuid",
+          "notNull": false
+        },
+        {
+          "name": "key",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "old",
+          "type": "jsonb",
+          "notNull": true
+        },
+        {
+          "name": "new",
+          "type": "jsonb",
+          "notNull": true
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "notNull": true
+        },
+        {
+          "name": "changed_by",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_settings_history_app_id",
+          "columns": [
+            "app_id"
+          ]
+        }
+      ]
+    }
+  ]
+}

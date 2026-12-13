@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
+	stdlog "log"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -22,6 +23,7 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/jackc/pgx/v5"
 	"github.com/testcontainers/testcontainers-go"
+	tclog "github.com/testcontainers/testcontainers-go/log"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"
 
@@ -56,6 +58,9 @@ var (
 func get(t testing.TB) *cluster {
 	t.Helper()
 	once.Do(func() {
+		if os.Getenv("PARLEY_TEST_VERBOSE") == "" {
+			tclog.SetDefault(stdlog.New(io.Discard, "", 0))
+		}
 		ctx := context.Background()
 		pg, err := tcpostgres.Run(ctx, PostgresImage,
 			tcpostgres.WithUsername("postgres"), tcpostgres.WithPassword(Password), tcpostgres.WithDatabase("postgres"),

@@ -4,6 +4,7 @@ package migrations
 import (
 	"io/fs"
 
+	apps "github.com/alternayte/parley/internal/apps/migrations"
 	events "github.com/alternayte/parley/internal/events/migrations"
 )
 
@@ -11,5 +12,6 @@ import (
 func Sets() []fs.FS {
 	return []fs.FS{
 		events.FS,
+		apps.FS,
 	}
 }
