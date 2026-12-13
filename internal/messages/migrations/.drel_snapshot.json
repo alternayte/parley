@@ -1,0 +1,142 @@
+{
+  "tables": [
+    {
+      "name": "messages",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid PRIMARY KEY",
+          "notNull": true,
+          "pk": true
+        },
+        {
+          "name": "app_id",
+          "type": "uuid",
+          "notNull": true
+        },
+        {
+          "name": "cid",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "record",
+          "type": "boolean",
+          "notNull": true
+        },
+        {
+          "name": "seq",
+          "type": "bigint",
+          "notNull": true
+        },
+        {
+          "name": "user_id",
+          "type": "text",
+          "notNull": false
+        },
+        {
+          "name": "subject_id",
+          "type": "text",
+          "notNull": false
+        },
+        {
+          "name": "current_revision",
+          "type": "integer",
+          "notNull": true
+        },
+        {
+          "name": "type",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "parent_id",
+          "type": "uuid",
+          "notNull": false
+        },
+        {
+          "name": "quoted_id",
+          "type": "uuid",
+          "notNull": false
+        },
+        {
+          "name": "show_in_channel",
+          "type": "boolean",
+          "notNull": true
+        },
+        {
+          "name": "text",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "attachments",
+          "type": "jsonb",
+          "notNull": true
+        },
+        {
+          "name": "mentions",
+          "type": "text[]",
+          "notNull": true
+        },
+        {
+          "name": "audience",
+          "type": "text[]",
+          "notNull": true
+        },
+        {
+          "name": "custom",
+          "type": "jsonb",
+          "notNull": true
+        },
+        {
+          "name": "silent",
+          "type": "boolean",
+          "notNull": true
+        },
+        {
+          "name": "client_msg_id",
+          "type": "text",
+          "notNull": false
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "notNull": true
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamptz",
+          "notNull": false
+        },
+        {
+          "name": "erased",
+          "type": "boolean",
+          "notNull": true
+        },
+        {
+          "name": "reply_count",
+          "type": "integer",
+          "notNull": true
+        },
+        {
+          "name": "thread_participants",
+          "type": "text[]",
+          "notNull": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        }
+      ]
+    }
+  ]
+}

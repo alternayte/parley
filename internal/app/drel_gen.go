@@ -7,6 +7,9 @@ import (
 
 	"github.com/alternayte/drel"
 	apps "github.com/alternayte/parley/internal/apps"
+	channels "github.com/alternayte/parley/internal/channels"
+	channeltypes "github.com/alternayte/parley/internal/channeltypes"
+	messages "github.com/alternayte/parley/internal/messages"
 	users "github.com/alternayte/parley/internal/users"
 )
 
@@ -16,6 +19,10 @@ type DB struct {
 	AppSecrets     *apps.AppSecretRepository
 	DataKeys       *apps.DataKeyRepository
 	SettingChanges *apps.SettingChangeRepository
+	Channels       *channels.ChannelRepository
+	Members        *channels.MemberRepository
+	ChannelTypes   *channeltypes.ChannelTypeRepository
+	Messages       *messages.MessageRepository
 	Users          *users.UserRepository
 	Modules        Modules
 }
@@ -31,6 +38,10 @@ func Open(dsn string, opts ...drel.Option) (*DB, error) {
 		AppSecrets:     &apps.AppSecretRepository{Repository: drel.NewRepository(engine, apps.AppSecretMeta)},
 		DataKeys:       &apps.DataKeyRepository{Repository: drel.NewRepository(engine, apps.DataKeyMeta)},
 		SettingChanges: &apps.SettingChangeRepository{Repository: drel.NewRepository(engine, apps.SettingChangeMeta)},
+		Channels:       &channels.ChannelRepository{Repository: drel.NewRepository(engine, channels.ChannelMeta)},
+		Members:        &channels.MemberRepository{Repository: drel.NewRepository(engine, channels.MemberMeta)},
+		ChannelTypes:   &channeltypes.ChannelTypeRepository{Repository: drel.NewRepository(engine, channeltypes.ChannelTypeMeta)},
+		Messages:       &messages.MessageRepository{Repository: drel.NewRepository(engine, messages.MessageMeta)},
 		Users:          &users.UserRepository{Repository: drel.NewRepository(engine, users.UserMeta)},
 		Modules: Modules{
 			Apps: AppsRepos{
@@ -38,6 +49,16 @@ func Open(dsn string, opts ...drel.Option) (*DB, error) {
 				AppSecrets:     &apps.AppSecretRepository{Repository: drel.NewRepository(engine, apps.AppSecretMeta)},
 				DataKeys:       &apps.DataKeyRepository{Repository: drel.NewRepository(engine, apps.DataKeyMeta)},
 				SettingChanges: &apps.SettingChangeRepository{Repository: drel.NewRepository(engine, apps.SettingChangeMeta)},
+			},
+			Channels: ChannelsRepos{
+				Channels: &channels.ChannelRepository{Repository: drel.NewRepository(engine, channels.ChannelMeta)},
+				Members:  &channels.MemberRepository{Repository: drel.NewRepository(engine, channels.MemberMeta)},
+			},
+			Channeltypes: ChanneltypesRepos{
+				ChannelTypes: &channeltypes.ChannelTypeRepository{Repository: drel.NewRepository(engine, channeltypes.ChannelTypeMeta)},
+			},
+			Messages: MessagesRepos{
+				Messages: &messages.MessageRepository{Repository: drel.NewRepository(engine, messages.MessageMeta)},
 			},
 			Users: UsersRepos{
 				Users: &users.UserRepository{Repository: drel.NewRepository(engine, users.UserMeta)},
@@ -53,6 +74,10 @@ type TxRepos struct {
 	AppSecrets     *apps.TxAppSecretRepository
 	DataKeys       *apps.TxDataKeyRepository
 	SettingChanges *apps.TxSettingChangeRepository
+	Channels       *channels.TxChannelRepository
+	Members        *channels.TxMemberRepository
+	ChannelTypes   *channeltypes.TxChannelTypeRepository
+	Messages       *messages.TxMessageRepository
 	Users          *users.TxUserRepository
 	Modules        TxModules
 }
@@ -66,6 +91,10 @@ func (db *DB) Tx(ctx context.Context) TxRepos {
 		AppSecrets:     &apps.TxAppSecretRepository{TxRepository: drel.NewTxRepository(tx, apps.AppSecretMeta)},
 		DataKeys:       &apps.TxDataKeyRepository{TxRepository: drel.NewTxRepository(tx, apps.DataKeyMeta)},
 		SettingChanges: &apps.TxSettingChangeRepository{TxRepository: drel.NewTxRepository(tx, apps.SettingChangeMeta)},
+		Channels:       &channels.TxChannelRepository{TxRepository: drel.NewTxRepository(tx, channels.ChannelMeta)},
+		Members:        &channels.TxMemberRepository{TxRepository: drel.NewTxRepository(tx, channels.MemberMeta)},
+		ChannelTypes:   &channeltypes.TxChannelTypeRepository{TxRepository: drel.NewTxRepository(tx, channeltypes.ChannelTypeMeta)},
+		Messages:       &messages.TxMessageRepository{TxRepository: drel.NewTxRepository(tx, messages.MessageMeta)},
 		Users:          &users.TxUserRepository{TxRepository: drel.NewTxRepository(tx, users.UserMeta)},
 		Modules: TxModules{
 			Apps: AppsTxRepos{
@@ -73,6 +102,16 @@ func (db *DB) Tx(ctx context.Context) TxRepos {
 				AppSecrets:     &apps.TxAppSecretRepository{TxRepository: drel.NewTxRepository(tx, apps.AppSecretMeta)},
 				DataKeys:       &apps.TxDataKeyRepository{TxRepository: drel.NewTxRepository(tx, apps.DataKeyMeta)},
 				SettingChanges: &apps.TxSettingChangeRepository{TxRepository: drel.NewTxRepository(tx, apps.SettingChangeMeta)},
+			},
+			Channels: ChannelsTxRepos{
+				Channels: &channels.TxChannelRepository{TxRepository: drel.NewTxRepository(tx, channels.ChannelMeta)},
+				Members:  &channels.TxMemberRepository{TxRepository: drel.NewTxRepository(tx, channels.MemberMeta)},
+			},
+			Channeltypes: ChanneltypesTxRepos{
+				ChannelTypes: &channeltypes.TxChannelTypeRepository{TxRepository: drel.NewTxRepository(tx, channeltypes.ChannelTypeMeta)},
+			},
+			Messages: MessagesTxRepos{
+				Messages: &messages.TxMessageRepository{TxRepository: drel.NewTxRepository(tx, messages.MessageMeta)},
 			},
 			Users: UsersTxRepos{
 				Users: &users.TxUserRepository{TxRepository: drel.NewTxRepository(tx, users.UserMeta)},
@@ -97,6 +136,38 @@ type AppsTxRepos struct {
 	SettingChanges *apps.TxSettingChangeRepository
 }
 
+// ChannelsRepos holds the untracked repositories of the "channels" module.
+type ChannelsRepos struct {
+	Channels *channels.ChannelRepository
+	Members  *channels.MemberRepository
+}
+
+// ChannelsTxRepos holds the tracked repositories of the "channels" module.
+type ChannelsTxRepos struct {
+	Channels *channels.TxChannelRepository
+	Members  *channels.TxMemberRepository
+}
+
+// ChanneltypesRepos holds the untracked repositories of the "channeltypes" module.
+type ChanneltypesRepos struct {
+	ChannelTypes *channeltypes.ChannelTypeRepository
+}
+
+// ChanneltypesTxRepos holds the tracked repositories of the "channeltypes" module.
+type ChanneltypesTxRepos struct {
+	ChannelTypes *channeltypes.TxChannelTypeRepository
+}
+
+// MessagesRepos holds the untracked repositories of the "messages" module.
+type MessagesRepos struct {
+	Messages *messages.MessageRepository
+}
+
+// MessagesTxRepos holds the tracked repositories of the "messages" module.
+type MessagesTxRepos struct {
+	Messages *messages.TxMessageRepository
+}
+
 // UsersRepos holds the untracked repositories of the "users" module.
 type UsersRepos struct {
 	Users *users.UserRepository
@@ -110,15 +181,21 @@ type UsersTxRepos struct {
 // Modules groups the untracked repositories by feature slice, so a slice
 // reaches only its own models.
 type Modules struct {
-	Apps  AppsRepos
-	Users UsersRepos
+	Apps         AppsRepos
+	Channels     ChannelsRepos
+	Channeltypes ChanneltypesRepos
+	Messages     MessagesRepos
+	Users        UsersRepos
 }
 
 // TxModules groups the tracked repositories by feature slice. Every set is
 // bound to the same transaction.
 type TxModules struct {
-	Apps  AppsTxRepos
-	Users UsersTxRepos
+	Apps         AppsTxRepos
+	Channels     ChannelsTxRepos
+	Channeltypes ChanneltypesTxRepos
+	Messages     MessagesTxRepos
+	Users        UsersTxRepos
 }
 
 // WithTx runs fn inside a transaction and puts that transaction in the

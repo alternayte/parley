@@ -3,6 +3,12 @@ modules:
     packages: [./internal/apps]
   - name: users
     packages: [./internal/users]
+  - name: channeltypes
+    packages: [./internal/channeltypes]
+  - name: channels
+    packages: [./internal/channels]
+  - name: messages
+    packages: [./internal/messages]
 output:
   db: ./internal/app/drel_gen.go
 dialect: postgres

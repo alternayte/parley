@@ -1,0 +1,595 @@
+// Package messages holds the send path, history, edits and deletes.
+package messages
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"unicode/utf8"
+
+	"github.com/alternayte/drel"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/alternayte/parley/internal/channels"
+	"github.com/alternayte/parley/internal/channeltypes"
+	"github.com/alternayte/parley/internal/db"
+	"github.com/alternayte/parley/internal/events"
+	"github.com/alternayte/parley/internal/ids"
+	"github.com/alternayte/parley/internal/users"
+)
+
+// Message types (§5).
+const (
+	TypeRegular = "regular"
+	TypeReply   = "reply"
+	TypeSystem  = "system"
+	TypeDeleted = "deleted"
+)
+
+// Limits of the send path.
+const (
+	MaxHistoryLimit = 100
+	MaxAttachments  = 30
+)
+
+// Errors of the messages feature.
+var (
+	ErrNotFound     = errors.New("message not found")
+	ErrInvalid      = errors.New("invalid message")
+	ErrForbidden    = errors.New("the action is not allowed")
+	ErrTooLong      = errors.New("the message text is too long")
+	ErrFrozen       = errors.New("the channel is frozen")
+	ErrDuplicateKey = errors.New("a message with this client_msg_id is being written")
+)
+
+func invalid(format string, a ...any) error {
+	return fmt.Errorf("%w: %s", ErrInvalid, fmt.Sprintf(format, a...))
+}
+
+// Caller is who acts: a user (with an app role), or the server.
+type Caller struct {
+	Server  bool
+	UserID  ids.UserID
+	AppRole string
+}
+
+// SendInput is a new message.
+type SendInput struct {
+	CID           ids.CID
+	UserID        ids.UserID // the sender; empty with System
+	Text          string
+	Custom        json.RawMessage
+	Mentions      []ids.UserID
+	ParentID      *uuid.UUID
+	ShowInChannel bool
+	QuotedID      *uuid.UUID
+	Silent        bool
+	System        bool
+	ClientMsgID   string
+}
+
+// Sent is the result of a send.
+type Sent struct {
+	Message *Message
+	New     bool // false when client_msg_id matched an earlier send
+}
+
+// Authorize checks a grant for a caller in a channel (§6.3).
+func Authorize(ctx context.Context, appID uuid.UUID, ch *channels.Channel, c Caller, action channeltypes.Action) (*channels.Member, error) {
+	ct, err := channeltypes.Get(ctx, appID, ch.Type)
+	if err != nil {
+		return nil, err
+	}
+	if c.Server {
+		return nil, nil
+	}
+	m, err := channels.GetMember(ctx, appID, ch.CID(), c.UserID)
+	if err != nil && !errors.Is(err, channels.ErrNotMember) {
+		return nil, err
+	}
+	role := ""
+	if m != nil {
+		role = m.ChannelRole
+	}
+	if !channeltypes.Allowed(ct.Config, false, c.AppRole, role, action) {
+		if m == nil {
+			return nil, channels.ErrNotMember
+		}
+		return m, fmt.Errorf("%w: %s", ErrForbidden, action)
+	}
+	return m, nil
+}
+
+// Send runs the checks of §4.1 step 2 and writes the message in the transaction of ctx (§4.1 step 4).
+func Send(ctx context.Context, appID uuid.UUID, c Caller, in SendInput) (*Sent, error) {
+	ch, err := channels.Get(ctx, appID, in.CID)
+	if err != nil {
+		return nil, err
+	}
+	ct, err := channeltypes.Get(ctx, appID, ch.Type)
+	if err != nil {
+		return nil, err
+	}
+	sender := in.UserID
+	if !c.Server {
+		sender = c.UserID
+		if in.System {
+			return nil, fmt.Errorf("%w: system messages need a server token", ErrForbidden)
+		}
+	}
+	if !in.System && sender == "" {
+		return nil, invalid("user_id is required unless the message is a system message")
+	}
+	if in.ClientMsgID != "" && sender != "" {
+		if prev, err := byClientMsgID(ctx, appID, in.CID, sender, in.ClientMsgID); err != nil {
+			return nil, err
+		} else if prev != nil {
+			return &Sent{Message: prev}, nil
+		}
+	}
+	if sender != "" {
+		if !c.Server {
+			if _, err := Authorize(ctx, appID, ch, c, channeltypes.SendMessage); err != nil {
+				return nil, err
+			}
+		} else if _, err := channels.GetMember(ctx, appID, in.CID, sender); err != nil {
+			if _, uerr := users.Get(ctx, appID, sender); uerr != nil {
+				return nil, invalid("user %s does not exist", sender)
+			}
+		}
+	}
+	if ch.Frozen {
+		return nil, ErrFrozen
+	}
+	if err := checkContent(ct.Config, in.Text, in.Custom); err != nil {
+		return nil, err
+	}
+	if len(in.ClientMsgID) > 255 {
+		return nil, invalid("client_msg_id is at most 255 characters")
+	}
+	mentions := make([]string, 0, len(in.Mentions))
+	for _, m := range in.Mentions {
+		if !slices.Contains(mentions, string(m)) {
+			mentions = append(mentions, string(m))
+		}
+	}
+	msgType := TypeRegular
+	if in.System {
+		msgType = TypeSystem
+	}
+	if in.ParentID != nil {
+		msgType = TypeReply
+		if !ct.Config.Features.Threads {
+			return nil, fmt.Errorf("%w: threads are off for this channel type", ErrForbidden)
+		}
+		parent, err := Get(ctx, appID, *in.ParentID)
+		if err != nil || parent.CID != string(in.CID) || parent.ParentID != nil {
+			return nil, invalid("parent_id must name a top-level message of this channel")
+		}
+	}
+	if in.QuotedID != nil {
+		q, err := Get(ctx, appID, *in.QuotedID)
+		if err != nil || q.CID != string(in.CID) {
+			return nil, invalid("quoted_message_id must name a message of this channel")
+		}
+	}
+
+	seq, ch, err := channels.NextSeq(ctx, appID, in.CID)
+	if err != nil {
+		return nil, err
+	}
+	id := uuid.New()
+	var clientMsgID *string
+	if in.ClientMsgID != "" {
+		v := in.ClientMsgID
+		clientMsgID = &v
+	}
+	var userID *string
+	if sender != "" {
+		v := string(sender)
+		userID = &v
+	}
+	tx := drel.MustFromContext(ctx)
+	_, err = tx.Exec(ctx, `
+		INSERT INTO messages (id, app_id, cid, record, seq, user_id, current_revision, type, parent_id, quoted_id,
+			show_in_channel, text, attachments, mentions, audience, custom, silent, client_msg_id, revision, erased,
+			reply_count, thread_participants)
+		VALUES ($1, $2, $3, $4, $5, $6, 1, $7, $8, $9, $10, $11, '[]'::jsonb, $12, NULL, $13, $14, $15, 1, false, 0, '{}')`,
+		id, appID, string(in.CID), ch.Record, seq, userID, msgType, in.ParentID, in.QuotedID, in.ShowInChannel,
+		in.Text, mentions, db.JSON{Raw: in.Custom}.Object().Raw, in.Silent, clientMsgID)
+	if errors.Is(err, drel.ErrUniqueViolation) {
+		return nil, ErrDuplicateKey
+	}
+	if err != nil {
+		return nil, fmt.Errorf("insert message: %w", err)
+	}
+	if in.ParentID != nil {
+		if _, err := tx.Exec(ctx, `
+			UPDATE messages SET reply_count = reply_count + 1,
+				thread_participants = CASE WHEN $3::text IS NULL OR $3 = ANY(thread_participants) THEN thread_participants
+				                           ELSE array_append(thread_participants, $3) END,
+				updated_at = now()
+			WHERE app_id = $1 AND id = $2`, appID, *in.ParentID, userID); err != nil {
+			return nil, fmt.Errorf("update thread: %w", err)
+		}
+	}
+	refs := map[string]string{"message_id": id.String()}
+	if sender != "" {
+		refs["user"] = string(sender)
+	}
+	if in.ParentID != nil {
+		refs["parent_id"] = in.ParentID.String()
+	}
+	if in.Silent {
+		refs["silent"] = "true"
+	}
+	if _, err := events.Append(ctx, events.Event{AppID: appID, CID: string(in.CID), Seq: seq, Kind: events.MessageNew,
+		Refs: refs, MembersVersion: ch.MembersVersion}); err != nil {
+		return nil, err
+	}
+	// A new message shows a hidden channel again (§7.1).
+	if _, err := tx.Exec(ctx, `UPDATE channel_members SET hidden = false WHERE app_id = $1 AND cid = $2 AND hidden AND left_at IS NULL`,
+		appID, string(in.CID)); err != nil {
+		return nil, fmt.Errorf("show hidden channel: %w", err)
+	}
+	msg, err := Get(ctx, appID, id)
+	if err != nil {
+		return nil, err
+	}
+	return &Sent{Message: msg, New: true}, nil
+}
+
+func checkContent(cfg channeltypes.Config, text string, custom json.RawMessage) error {
+	if n := utf8.RuneCountInString(text); n > cfg.MaxMessageLength {
+		return fmt.Errorf("%w: %d characters, the limit is %d", ErrTooLong, n, cfg.MaxMessageLength)
+	}
+	if err := users.ValidateCustom(custom); err != nil {
+		return invalid("custom must be a JSON object of at most 5 KB")
+	}
+	return nil
+}
+
+func byClientMsgID(ctx context.Context, appID uuid.UUID, cid ids.CID, sender ids.UserID, key string) (*Message, error) {
+	m, err := drel.NewTxRepository(drel.MustFromContext(ctx), MessageMeta).AsNoTracking().
+		Where(drel.And(Messages.AppID.Eq(appID), Messages.CID.Eq(string(cid)), Messages.UserID.Eq(ptr(string(sender))),
+			Messages.ClientMsgID.Eq(&key))).FirstOrNil(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("load message: %w", err)
+	}
+	return m, nil
+}
+
+func ptr[T any](v T) *T { return &v }
+
+// Get returns a message (deleted ones included, with type deleted).
+func Get(ctx context.Context, appID uuid.UUID, id uuid.UUID) (*Message, error) {
+	m, err := drel.NewTxRepository(drel.MustFromContext(ctx), MessageMeta).AsNoTracking().
+		Where(drel.And(Messages.AppID.Eq(appID), Messages.ID.Eq(id))).FirstOrNil(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("load message: %w", err)
+	}
+	if m == nil {
+		return nil, ErrNotFound
+	}
+	return m, nil
+}
+
+// EditInput changes a message. Nil fields stay as they are.
+type EditInput struct {
+	Text   *string
+	Custom json.RawMessage
+}
+
+// Edit changes the text or custom data of a message (§7.2) and increases its revision.
+func Edit(ctx context.Context, appID uuid.UUID, c Caller, id uuid.UUID, in EditInput) (*Message, error) {
+	m, err := Get(ctx, appID, id)
+	if err != nil {
+		return nil, err
+	}
+	if m.Type == TypeDeleted {
+		return nil, ErrNotFound
+	}
+	ch, err := channels.Get(ctx, appID, ids.CID(m.CID))
+	if err != nil {
+		return nil, err
+	}
+	ct, err := channeltypes.Get(ctx, appID, ch.Type)
+	if err != nil {
+		return nil, err
+	}
+	if !c.Server {
+		action := channeltypes.UpdateAnyMessage
+		if m.UserID != nil && *m.UserID == string(c.UserID) {
+			action = channeltypes.UpdateOwnMessage
+		}
+		if _, err := Authorize(ctx, appID, ch, c, action); err != nil {
+			if !errors.Is(err, ErrForbidden) || action == channeltypes.UpdateAnyMessage {
+				return nil, err
+			}
+			if _, err2 := Authorize(ctx, appID, ch, c, channeltypes.UpdateAnyMessage); err2 != nil {
+				return nil, err
+			}
+		}
+	}
+	if ch.Frozen {
+		return nil, ErrFrozen
+	}
+	text := m.Text
+	if in.Text != nil {
+		text = *in.Text
+	}
+	custom := m.Custom
+	if len(in.Custom) > 0 {
+		custom = db.JSON{Raw: in.Custom}.Object()
+	}
+	if err := checkContent(ct.Config, text, custom.Raw); err != nil {
+		return nil, err
+	}
+	var seq int64
+	err = drel.MustFromContext(ctx).QueryRow(ctx, `
+		UPDATE messages SET text = $3, custom = $4, revision = revision + 1, current_revision = current_revision + 1, updated_at = now()
+		WHERE app_id = $1 AND id = $2 RETURNING seq`, appID, id, text, custom.Raw).Scan(&seq)
+	if err != nil {
+		return nil, fmt.Errorf("edit message: %w", err)
+	}
+	if _, err := events.Append(ctx, events.Event{AppID: appID, CID: m.CID, Seq: seq, Kind: events.MessageUpdated,
+		Refs: map[string]string{"message_id": id.String()}, MembersVersion: ch.MembersVersion}); err != nil {
+		return nil, err
+	}
+	return Get(ctx, appID, id)
+}
+
+// Delete deletes a message: soft for clients; hard (row removed) only for a server token on a standard channel.
+func Delete(ctx context.Context, appID uuid.UUID, c Caller, id uuid.UUID, hard bool) (*Message, error) {
+	m, err := Get(ctx, appID, id)
+	if err != nil {
+		return nil, err
+	}
+	ch, err := channels.Get(ctx, appID, ids.CID(m.CID))
+	if err != nil {
+		return nil, err
+	}
+	if hard && (!c.Server || ch.Record) {
+		return nil, fmt.Errorf("%w: hard delete needs a server token and a standard channel", ErrForbidden)
+	}
+	if !c.Server {
+		action := channeltypes.DeleteAnyMessage
+		if m.UserID != nil && *m.UserID == string(c.UserID) {
+			action = channeltypes.DeleteOwnMessage
+		}
+		if _, err := Authorize(ctx, appID, ch, c, action); err != nil {
+			if action == channeltypes.DeleteAnyMessage || !errors.Is(err, ErrForbidden) {
+				return nil, err
+			}
+			if _, err2 := Authorize(ctx, appID, ch, c, channeltypes.DeleteAnyMessage); err2 != nil {
+				return nil, err
+			}
+		}
+	}
+	tx := drel.MustFromContext(ctx)
+	if hard {
+		if _, err := tx.Exec(ctx, `DELETE FROM messages WHERE app_id = $1 AND id = $2`, appID, id); err != nil {
+			return nil, fmt.Errorf("delete message: %w", err)
+		}
+	} else if m.Type != TypeDeleted {
+		if _, err := tx.Exec(ctx, `UPDATE messages SET type = 'deleted', deleted_at = now(), updated_at = now() WHERE app_id = $1 AND id = $2`,
+			appID, id); err != nil {
+			return nil, fmt.Errorf("delete message: %w", err)
+		}
+	} else {
+		return m, nil
+	}
+	refs := map[string]string{"message_id": id.String()}
+	if hard {
+		refs["hard"] = "true"
+	}
+	if _, err := events.Append(ctx, events.Event{AppID: appID, CID: m.CID, Seq: m.Seq, Kind: events.MessageDeleted,
+		Refs: refs, MembersVersion: ch.MembersVersion}); err != nil {
+		return nil, err
+	}
+	if hard {
+		m.Type = TypeDeleted
+		return m, nil
+	}
+	return Get(ctx, appID, id)
+}
+
+// Truncate removes every message of a standard channel (§7.1).
+func Truncate(ctx context.Context, appID uuid.UUID, cid ids.CID) error {
+	ch, err := channels.Get(ctx, appID, cid)
+	if err != nil {
+		return err
+	}
+	if ch.Record {
+		return fmt.Errorf("%w: record channels refuse truncate", ErrForbidden)
+	}
+	tx := drel.MustFromContext(ctx)
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM channels WHERE app_id = $1 AND cid = $2 FOR UPDATE`, appID, string(cid)); err != nil {
+		return fmt.Errorf("lock channel: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM messages WHERE app_id = $1 AND cid = $2`, appID, string(cid)); err != nil {
+		return fmt.Errorf("truncate: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE channel_members SET unread_count = 0, unread_mentions = 0, last_read_seq = $3
+		WHERE app_id = $1 AND cid = $2`, appID, string(cid), ch.LastSeq); err != nil {
+		return fmt.Errorf("truncate: %w", err)
+	}
+	_, err = events.Append(ctx, events.Event{AppID: appID, CID: string(cid), Kind: events.ChannelTruncated,
+		Refs: map[string]string{"last_seq": channels.FormatSeq(ch.LastSeq)}, MembersVersion: ch.MembersVersion})
+	return err
+}
+
+// Item is one history entry: a message, or a seq that the viewer may not see (seq.skip).
+type Item struct {
+	Seq     int64
+	Message *Message // nil for seq.skip
+}
+
+// Page selects a history range (§7.2). At most one of Before, After and Around is set.
+type Page struct {
+	Before, After, Around int64
+	Limit                 int
+}
+
+// History returns one page of channel history, newest first. Thread replies that are not shown in the channel
+// are left out; every other seq in the range without a visible row is a seq.skip item.
+func History(ctx context.Context, appID uuid.UUID, ch *channels.Channel, p Page, visible func(*Message) bool) ([]Item, error) {
+	if p.Limit == 0 {
+		p.Limit = 50
+	}
+	if p.Limit < 1 || p.Limit > MaxHistoryLimit {
+		return nil, invalid("limit must be 1 to %d", MaxHistoryLimit)
+	}
+	set := 0
+	for _, v := range []int64{p.Before, p.After, p.Around} {
+		if v != 0 {
+			set++
+		}
+	}
+	if set > 1 {
+		return nil, invalid("use only one of before, after and around")
+	}
+	last := ch.LastSeq
+	var lo, hi int64
+	switch {
+	case p.Before > 0:
+		hi = min(p.Before-1, last)
+		lo = hi - int64(p.Limit) + 1
+	case p.After > 0:
+		lo = p.After + 1
+		hi = min(lo+int64(p.Limit)-1, last)
+	case p.Around > 0:
+		lo = p.Around - int64(p.Limit)/2
+		hi = min(lo+int64(p.Limit)-1, last)
+	default:
+		hi = last
+		lo = hi - int64(p.Limit) + 1
+	}
+	lo = max(lo, 1)
+	if hi < lo {
+		return []Item{}, nil
+	}
+	rows, err := drel.NewTxRepository(drel.MustFromContext(ctx), MessageMeta).AsNoTracking().
+		Where(drel.And(Messages.AppID.Eq(appID), Messages.CID.Eq(ch.ID().CID), Messages.Seq.Between(lo, hi))).All(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("history: %w", err)
+	}
+	bySeq := make(map[int64]*Message, len(rows))
+	for _, r := range rows {
+		bySeq[r.Seq] = r
+	}
+	out := make([]Item, 0, hi-lo+1)
+	for s := hi; s >= lo; s-- {
+		m := bySeq[s]
+		switch {
+		case m != nil && m.ParentID != nil && !m.ShowInChannel && (visible == nil || visible(m)):
+			continue // a thread reply: in the thread, not in the channel
+		case m != nil && (visible == nil || visible(m)):
+			out = append(out, Item{Seq: s, Message: m})
+		default:
+			out = append(out, Item{Seq: s})
+		}
+	}
+	return out, nil
+}
+
+// Replies returns the replies of a thread in order, at most limit after the seq after.
+func Replies(ctx context.Context, appID uuid.UUID, parent *Message, after int64, limit int) ([]*Message, error) {
+	if limit < 1 || limit > MaxHistoryLimit {
+		return nil, invalid("limit must be 1 to %d", MaxHistoryLimit)
+	}
+	list, err := drel.NewTxRepository(drel.MustFromContext(ctx), MessageMeta).AsNoTracking().
+		Where(drel.And(Messages.AppID.Eq(appID), Messages.CID.Eq(parent.CID), Messages.ParentID.Eq(ptr(parent.ID())), Messages.Seq.GT(after))).
+		OrderBy(Messages.Seq.Asc()).Take(limit).All(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("replies: %w", err)
+	}
+	return list, nil
+}
+
+// LastVisible returns the newest message of a channel that the filter allows, or nil.
+func LastVisible(ctx context.Context, appID uuid.UUID, cid string, visible func(*Message) bool) (*Message, error) {
+	rows, err := drel.MustFromContext(ctx).Query(ctx, `SELECT id FROM messages WHERE app_id = $1 AND cid = $2
+		AND (parent_id IS NULL OR show_in_channel) ORDER BY seq DESC LIMIT 20`, appID, cid)
+	if err != nil {
+		return nil, fmt.Errorf("last message: %w", err)
+	}
+	var idsList []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		idsList = append(idsList, id)
+	}
+	rows.Close()
+	for _, id := range idsList {
+		m, err := Get(ctx, appID, id)
+		if err != nil {
+			return nil, err
+		}
+		if visible == nil || visible(m) {
+			return m, nil
+		}
+	}
+	return nil, nil
+}
+
+// MarkRead sets a member's read position (§7.3). seq 0 means the latest. It returns the new read seq.
+func MarkRead(ctx context.Context, appID uuid.UUID, cid ids.CID, userID ids.UserID, seq int64) (int64, error) {
+	ch, err := channels.Get(ctx, appID, cid)
+	if err != nil {
+		return 0, err
+	}
+	if _, err := channels.GetMember(ctx, appID, cid, userID); err != nil {
+		return 0, err
+	}
+	tx := drel.MustFromContext(ctx)
+	if seq <= 0 || seq >= ch.LastSeq {
+		seq = ch.LastSeq
+		if _, err := tx.Exec(ctx, `UPDATE channel_members SET last_read_seq = GREATEST(last_read_seq, $4), last_read_at = now(),
+			unread_count = 0, unread_mentions = 0, updated_at = now()
+			WHERE app_id = $1 AND cid = $2 AND user_id = $3`, appID, string(cid), string(userID), seq); err != nil {
+			return 0, fmt.Errorf("mark read: %w", err)
+		}
+	} else {
+		// A read to an earlier seq recounts the visible messages above it, capped at 1,000.
+		var unread, mentions int
+		err := tx.QueryRow(ctx, `
+			SELECT count(*), count(*) FILTER (WHERE $3 = ANY(mentions)) FROM (
+				SELECT mentions FROM messages
+				WHERE app_id = $1 AND cid = $2 AND seq > $4 AND (user_id IS NULL OR user_id <> $3) AND NOT silent
+				  AND type <> 'deleted' AND (parent_id IS NULL OR show_in_channel)
+				ORDER BY seq LIMIT 1000) m`, appID, string(cid), string(userID), seq).Scan(&unread, &mentions)
+		if err != nil {
+			return 0, fmt.Errorf("recount unread: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `UPDATE channel_members SET last_read_seq = $4, last_read_at = now(),
+			unread_count = $5, unread_mentions = $6, updated_at = now()
+			WHERE app_id = $1 AND cid = $2 AND user_id = $3`, appID, string(cid), string(userID), seq, unread, mentions); err != nil {
+			return 0, fmt.Errorf("mark read: %w", err)
+		}
+	}
+	if _, err := events.Append(ctx, events.Event{AppID: appID, CID: string(cid), Kind: events.MessageRead, MembersVersion: ch.MembersVersion,
+		Refs: map[string]string{"user": string(userID), "last_read_seq": channels.FormatSeq(seq)}}); err != nil {
+		return 0, err
+	}
+	return seq, nil
+}
+
+// UnreadTotal is the sum of unread_count over channels that are not muted, capped at 999 (§7.3).
+func UnreadTotal(ctx context.Context, appID uuid.UUID, userID ids.UserID) (total, channelsWithUnread int, err error) {
+	err = drel.MustFromContext(ctx).QueryRow(ctx, `
+		SELECT LEAST(coalesce(sum(m.unread_count), 0), 999)::int, count(*) FILTER (WHERE m.unread_count > 0)::int
+		FROM channel_members m JOIN channels c ON c.app_id = m.app_id AND c.cid = m.cid AND c.deleted_at IS NULL
+		WHERE m.app_id = $1 AND m.user_id = $2 AND m.left_at IS NULL AND (m.muted_until IS NULL OR m.muted_until < now())`,
+		appID, string(userID)).Scan(&total, &channelsWithUnread)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, 0, nil
+	}
+	return total, channelsWithUnread, err
+}

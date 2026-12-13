@@ -5,7 +5,10 @@ import (
 	"io/fs"
 
 	apps "github.com/alternayte/parley/internal/apps/migrations"
+	channels "github.com/alternayte/parley/internal/channels/migrations"
+	channeltypes "github.com/alternayte/parley/internal/channeltypes/migrations"
 	events "github.com/alternayte/parley/internal/events/migrations"
+	messages "github.com/alternayte/parley/internal/messages/migrations"
 	users "github.com/alternayte/parley/internal/users/migrations"
 )
 
@@ -15,5 +18,8 @@ func Sets() []fs.FS {
 		events.FS,
 		apps.FS,
 		users.FS,
+		channeltypes.FS,
+		channels.FS,
+		messages.FS,
 	}
 }

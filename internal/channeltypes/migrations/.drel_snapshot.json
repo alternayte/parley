@@ -1,0 +1,57 @@
+{
+  "tables": [
+    {
+      "name": "channel_types",
+      "columns": [
+        {
+          "name": "app_id",
+          "type": "uuid",
+          "notNull": true,
+          "pk": true
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "notNull": true,
+          "pk": true
+        },
+        {
+          "name": "config",
+          "type": "jsonb",
+          "notNull": true
+        },
+        {
+          "name": "policy_template_id",
+          "type": "uuid",
+          "notNull": false
+        },
+        {
+          "name": "record",
+          "type": "boolean",
+          "notNull": true
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "notNull": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        }
+      ],
+      "primaryKey": [
+        "app_id",
+        "name"
+      ]
+    }
+  ]
+}
