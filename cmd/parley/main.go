@@ -1,0 +1,513 @@
+// Command parley is the Parley server and its operator commands (§4.2).
+package main
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"sort"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/alternayte/parley/internal/app"
+	"github.com/alternayte/parley/internal/apps"
+	"github.com/alternayte/parley/internal/auth"
+	"github.com/alternayte/parley/internal/channeltypes"
+	"github.com/alternayte/parley/internal/dashboard"
+	"github.com/alternayte/parley/internal/db"
+	"github.com/alternayte/parley/internal/ids"
+	"github.com/alternayte/parley/internal/migrations"
+)
+
+type command struct {
+	name, usage string
+	run         func(ctx context.Context, args []string) error
+}
+
+var commands = []command{
+	{"serve", "serve [--role api|worker|all]: run the server", serve},
+	{"migrate", "migrate: apply migrations with the owner connection (PARLEY_OWNER_DATABASE_URL)", migrate},
+	{"openapi", "openapi [--out dir]: write the OpenAPI document and JSON Schemas, with no database", openapi},
+	{"doctor", "doctor [--json]: run the readiness checks and print pass or fail with a reason", doctor},
+	{"admin", "admin create-user <email> | grant <email> <role> [--app <id>] | setup-link <email>: dashboard accounts", admin},
+	{"app", "app create <name> | list | rotate-secret <id>: apps", appCmd},
+	{"secrets", "secrets rotate-master --new-key <base64> | --new-key-file <path>: re-wrap all data keys", secrets},
+	{"token", "token user <app_id> <user_id> [--ttl 1h] | token server <app_id>: print a token for tests", token},
+	{"version", "version: print the version", func(context.Context, []string) error { fmt.Println(app.Version); return nil }},
+}
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if len(os.Args) < 2 || os.Args[1] == "help" || os.Args[1] == "-h" || os.Args[1] == "--help" {
+		usage(os.Stdout)
+		return
+	}
+	for _, c := range commands {
+		if c.name == os.Args[1] {
+			if err := c.run(ctx, os.Args[2:]); err != nil {
+				fmt.Fprintln(os.Stderr, "parley "+c.name+": "+err.Error())
+				os.Exit(1)
+			}
+			return
+		}
+	}
+	fmt.Fprintf(os.Stderr, "parley: unknown command %q\n\n", os.Args[1])
+	usage(os.Stderr)
+	os.Exit(2)
+}
+
+func usage(w io.Writer) {
+	fmt.Fprintln(w, "Usage: parley <command> [arguments]")
+	fmt.Fprintln(w)
+	for _, c := range commands {
+		fmt.Fprintln(w, "  parley "+c.usage)
+	}
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "Configuration comes from PARLEY_* environment variables.")
+}
+
+func logger() *slog.Logger {
+	level := slog.LevelInfo
+	if os.Getenv("PARLEY_LOG_LEVEL") == "debug" {
+		level = slog.LevelDebug
+	}
+	return slog.New(slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
+}
+
+func serve(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
+	role := fs.String("role", "", "api, worker or all (default PARLEY_ROLE or all)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	cfg, err := app.LoadConfig()
+	if err != nil {
+		return err
+	}
+	if *role != "" {
+		cfg.Role = *role
+		if cfg.Role != "all" && cfg.Role != "api" && cfg.Role != "worker" {
+			return errors.New("--role must be all, api or worker")
+		}
+	}
+	log := logger()
+	slog.SetDefault(log)
+	s, err := app.New(ctx, cfg, log)
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	if cfg.BootstrapEmail != "" {
+		need, err := dashboard.NeedsBootstrap(ctx, s.DB)
+		if err != nil {
+			return fmt.Errorf("check for an instance admin: %w (run parley migrate first)", err)
+		}
+		if need {
+			link, err := dashboard.IssueSetupLink(ctx, s.DB, cfg.PublicURL, cfg.BootstrapEmail)
+			if err != nil {
+				return err
+			}
+			// The link is a one-time credential for the operator; it goes to the terminal, not to the JSON log.
+			fmt.Fprintf(os.Stderr, "\nNo instance admin exists. Open this link within 24 hours to set the password of %s:\n\n  %s\n\n", cfg.BootstrapEmail, link)
+		}
+	}
+	return s.Run(ctx)
+}
+
+func migrate(ctx context.Context, _ []string) error {
+	cfg, err := app.LoadConfig()
+	if err != nil {
+		return err
+	}
+	if cfg.OwnerDatabaseURL == "" {
+		return errors.New("PARLEY_OWNER_DATABASE_URL is not set: set it to the parley_owner connection URL")
+	}
+	owner, err := db.WithSchema(cfg.OwnerDatabaseURL)
+	if err != nil {
+		return err
+	}
+	sets, after, done, err := migrations.All(ctx, owner, cfg.PublicURL)
+	if err != nil {
+		return err
+	}
+	defer done()
+	n, err := db.Migrate(ctx, cfg.OwnerDatabaseURL, db.MigrateOptions{Partitions: cfg.DispatchPartitions, Sets: sets, After: after, Log: logger()})
+	if err != nil {
+		return err
+	}
+	fmt.Printf("applied %d migrations\n", n)
+	return nil
+}
+
+func openapi(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("openapi", flag.ContinueOnError)
+	out := fs.String("out", "", "directory for openapi.json and schemas/ (default: print the document)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	s, err := app.NewForOpenAPI(ctx)
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	doc, err := json.MarshalIndent(s.API.OpenAPI(), "", "  ")
+	if err != nil {
+		return err
+	}
+	if *out == "" {
+		_, err = os.Stdout.Write(append(doc, '\n'))
+		return err
+	}
+	if err := os.MkdirAll(filepath.Join(*out, "schemas"), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(*out, "openapi.json"), append(doc, '\n'), 0o644); err != nil {
+		return err
+	}
+	schemas := s.API.OpenAPI().Components.Schemas.Map()
+	names := make([]string, 0, len(schemas))
+	for n := range schemas {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		b, err := json.MarshalIndent(schemas[n], "", "  ")
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(*out, "schemas", n+".json"), append(b, '\n'), 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func doctor(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
+	asJSON := fs.Bool("json", false, "print JSON")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	cfg, err := app.LoadConfig()
+	if err != nil {
+		return err
+	}
+	var checks []app.Check
+	add := func(name string, err error) {
+		c := app.Check{Name: name, Pass: err == nil}
+		if err != nil {
+			c.Reason = err.Error()
+		}
+		checks = append(checks, c)
+	}
+	_, keyErr := apps.LoadMasterKey(cfg.MasterKey, cfg.MasterKeyFile)
+	add("master_key", keyErr)
+	if cfg.DatabaseURL == "" {
+		add("database", errors.New("PARLEY_DATABASE_URL is not set"))
+	} else if d, err := db.Open(ctx, cfg.DatabaseURL); err != nil {
+		add("database", err)
+	} else {
+		checks = append(checks, app.ReadyChecks(ctx, d)...)
+		d.Close()
+	}
+	failed := false
+	for _, c := range checks {
+		failed = failed || !c.Pass
+	}
+	if *asJSON {
+		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"pass": !failed, "checks": checks})
+	} else {
+		for _, c := range checks {
+			mark := "pass"
+			if !c.Pass {
+				mark = "FAIL"
+			}
+			line := fmt.Sprintf("%-4s  %s", mark, c.Name)
+			if c.Reason != "" {
+				line += ": " + c.Reason
+			}
+			fmt.Println(line)
+		}
+	}
+	if failed {
+		return errors.New("one or more checks failed")
+	}
+	return nil
+}
+
+// open connects with the app role and the master key.
+func open(ctx context.Context) (app.Config, *db.DB, *apps.Service, error) {
+	cfg, err := app.LoadConfig()
+	if err != nil {
+		return cfg, nil, nil, err
+	}
+	if cfg.DatabaseURL == "" {
+		return cfg, nil, nil, errors.New("PARLEY_DATABASE_URL is not set")
+	}
+	master, err := apps.LoadMasterKey(cfg.MasterKey, cfg.MasterKeyFile)
+	if err != nil {
+		return cfg, nil, nil, err
+	}
+	keys, err := apps.NewKeyring(master)
+	if err != nil {
+		return cfg, nil, nil, err
+	}
+	d, err := db.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return cfg, nil, nil, err
+	}
+	return cfg, d, &apps.Service{DB: d, Keys: keys}, nil
+}
+
+func readPassword() (string, error) {
+	if v := os.Getenv("PARLEY_ADMIN_PASSWORD"); v != "" {
+		return v, nil
+	}
+	b, err := io.ReadAll(io.LimitReader(os.Stdin, 4096))
+	if err != nil {
+		return "", err
+	}
+	p := strings.TrimRight(string(b), "\r\n")
+	if p == "" {
+		return "", errors.New("give the password on standard input or in PARLEY_ADMIN_PASSWORD")
+	}
+	return p, nil
+}
+
+func admin(ctx context.Context, args []string) error {
+	if len(args) == 0 {
+		return errors.New("use admin create-user <email>, admin grant <email> <role> [--app <id>] or admin setup-link <email>")
+	}
+	cfg, d, _, err := open(ctx)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	dsn, _ := db.WithSchema(cfg.DatabaseURL)
+	acc, err := dashboard.Open(ctx, dashboard.Options{DSN: dsn, PublicURL: cfg.PublicURL, MaxConns: 2})
+	if err != nil {
+		return err
+	}
+	defer acc.Close()
+	switch args[0] {
+	case "create-user":
+		fs := flag.NewFlagSet("admin create-user", flag.ContinueOnError)
+		instance := fs.Bool("instance-admin", true, "make the account an instance admin")
+		if len(args) < 2 {
+			return errors.New("usage: parley admin create-user <email> [--instance-admin=false] (password on standard input)")
+		}
+		if err := fs.Parse(args[2:]); err != nil {
+			return err
+		}
+		password, err := readPassword()
+		if err != nil {
+			return err
+		}
+		id, err := acc.CreateAccount(ctx, args[1], password)
+		if err != nil {
+			return err
+		}
+		if *instance {
+			if err := dashboard.Grant(ctx, d, id, nil, dashboard.RoleInstanceAdmin, "cli"); err != nil {
+				return err
+			}
+		}
+		fmt.Println(id)
+		return nil
+	case "grant":
+		fs := flag.NewFlagSet("admin grant", flag.ContinueOnError)
+		appID := fs.String("app", "", "app ID for an app role")
+		if len(args) < 3 {
+			return errors.New("usage: parley admin grant <email> <role> [--app <id>]")
+		}
+		if err := fs.Parse(args[3:]); err != nil {
+			return err
+		}
+		u, err := acc.Auth.GetUserByEmail(ctx, args[1])
+		if err != nil {
+			return fmt.Errorf("no account with email %s", args[1])
+		}
+		id, err := uuid.Parse(u.ID)
+		if err != nil {
+			return err
+		}
+		var app *uuid.UUID
+		if *appID != "" {
+			a, err := uuid.Parse(*appID)
+			if err != nil {
+				return errors.New("--app must be an app ID")
+			}
+			app = &a
+		}
+		return dashboard.Grant(ctx, d, id, app, args[2], "cli")
+	case "setup-link":
+		if len(args) < 2 {
+			return errors.New("usage: parley admin setup-link <email>")
+		}
+		link, err := dashboard.IssueSetupLink(ctx, d, cfg.PublicURL, args[1])
+		if err != nil {
+			return err
+		}
+		fmt.Println(link)
+		return nil
+	}
+	return fmt.Errorf("unknown admin command %q", args[0])
+}
+
+func appCmd(ctx context.Context, args []string) error {
+	if len(args) == 0 {
+		return errors.New("use app create <name>, app list or app rotate-secret <id>")
+	}
+	_, d, svc, err := open(ctx)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	switch args[0] {
+	case "create":
+		if len(args) < 2 {
+			return errors.New("usage: parley app create <name>")
+		}
+		created, err := svc.Create(ctx, strings.Join(args[1:], " "), "cli")
+		if err != nil {
+			return err
+		}
+		if err := d.InApp(ctx, created.App.ID(), func(ctx context.Context) error {
+			return channeltypes.EnsureDefault(ctx, created.App.ID())
+		}); err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(map[string]string{"id": created.App.ID().String(), "name": created.App.Name,
+			"api_key": created.App.APIKey, "secret": created.Secret})
+	case "list":
+		var list []*apps.App
+		if err := d.InInstance(ctx, func(ctx context.Context) error {
+			var err error
+			list, err = apps.List(ctx)
+			return err
+		}); err != nil {
+			return err
+		}
+		for _, a := range list {
+			fmt.Printf("%s  %-9s  %s  %s\n", a.ID(), a.Status, a.APIKey, a.Name)
+		}
+		return nil
+	case "rotate-secret":
+		if len(args) < 2 {
+			return errors.New("usage: parley app rotate-secret <id>")
+		}
+		id, err := uuid.Parse(args[1])
+		if err != nil {
+			return errors.New("the app ID is not a UUID")
+		}
+		plain, info, err := svc.AddSecret(ctx, id, "cli")
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(map[string]string{"secret_id": info.ID.String(), "secret": plain,
+			"next": "move token signing to the new secret, then revoke the old one in the dashboard"})
+	}
+	return fmt.Errorf("unknown app command %q", args[0])
+}
+
+func secrets(ctx context.Context, args []string) error {
+	if len(args) == 0 || args[0] != "rotate-master" {
+		return errors.New("use secrets rotate-master --new-key <base64> or --new-key-file <path>")
+	}
+	fs := flag.NewFlagSet("secrets rotate-master", flag.ContinueOnError)
+	newKey := fs.String("new-key", "", "new master key, base64 of 32 bytes")
+	newKeyFile := fs.String("new-key-file", "", "file that holds the new master key")
+	generate := fs.Bool("generate", false, "print a new random master key and exit")
+	if err := fs.Parse(args[1:]); err != nil {
+		return err
+	}
+	if *generate {
+		k, err := apps.NewKey()
+		if err != nil {
+			return err
+		}
+		fmt.Println(base64.StdEncoding.EncodeToString(k))
+		return nil
+	}
+	cfg, d, _, err := open(ctx)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	oldKey, err := apps.LoadMasterKey(cfg.MasterKey, cfg.MasterKeyFile)
+	if err != nil {
+		return err
+	}
+	next, err := apps.LoadMasterKey(*newKey, *newKeyFile)
+	if err != nil {
+		return fmt.Errorf("new key: %w", err)
+	}
+	n, err := apps.RotateMaster(ctx, d, oldKey, next)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("re-wrapped %d data keys; set PARLEY_MASTER_KEY to the new key and restart every node\n", n)
+	return nil
+}
+
+func token(ctx context.Context, args []string) error {
+	if len(args) < 2 || (args[0] != "user" && args[0] != "server") {
+		return errors.New("use token user <app_id> <user_id> [--ttl 1h] or token server <app_id>")
+	}
+	_, d, svc, err := open(ctx)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	appID, err := uuid.Parse(args[1])
+	if err != nil {
+		return errors.New("the app ID is not a UUID")
+	}
+	var secret [][]byte
+	if err := d.InApp(ctx, appID, func(ctx context.Context) error {
+		var err error
+		secret, err = svc.ActiveSecrets(ctx, appID)
+		return err
+	}); err != nil {
+		return err
+	}
+	if len(secret) == 0 {
+		return errors.New("the app has no active secret")
+	}
+	now := time.Now()
+	var tok string
+	if args[0] == "server" {
+		tok, err = auth.SignServerToken(secret[len(secret)-1], now)
+	} else {
+		if len(args) < 3 {
+			return errors.New("usage: parley token user <app_id> <user_id> [--ttl 1h]")
+		}
+		fs := flag.NewFlagSet("token user", flag.ContinueOnError)
+		ttl := fs.Duration("ttl", time.Hour, "token lifetime")
+		if err := fs.Parse(args[3:]); err != nil {
+			return err
+		}
+		uid, perr := ids.ParseUserID(args[2])
+		if perr != nil {
+			return perr
+		}
+		tok, err = auth.SignUserToken(secret[len(secret)-1], uid, *ttl, now)
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Println(tok)
+	return nil
+}

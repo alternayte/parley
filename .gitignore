@@ -6,3 +6,5 @@ dist/
 .DS_Store
 *.test
 coverage.out
+/internal/app/ui/dist/*
+!/internal/app/ui/dist/.keep

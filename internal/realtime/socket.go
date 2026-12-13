@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -60,6 +61,7 @@ type Socket struct {
 	queued    int
 	closeOnce sync.Once
 	done      chan struct{}
+	limit     atomic.Int64
 }
 
 type clientFrame struct {
@@ -102,8 +104,28 @@ func (s *Socket) serve(parent context.Context, origin string) {
 	defer cancel()
 	defer s.close(int(websocket.StatusNormalClosure), "")
 
-	first, err := s.read(ctx, AuthTimeout, 64*1024)
-	if err != nil {
+	authWait, idle := AuthTimeout, IdleTimeout
+	if s.hub.AuthWait > 0 {
+		authWait = s.hub.AuthWait
+	}
+	if s.hub.Idle > 0 {
+		idle = s.hub.Idle
+	}
+	s.limit.Store(64 * 1024)
+	frames := make(chan frameResult)
+	go s.reader(ctx, frames)
+
+	var first []byte
+	select {
+	case r := <-frames:
+		if r.err != nil {
+			if errors.Is(r.err, errTooLarge) {
+				s.close(CloseBadRequest, "frame too large")
+			}
+			return
+		}
+		first = r.b
+	case <-time.After(authWait):
 		s.close(CloseBadRequest, "no auth frame in 5 s")
 		return
 	}
@@ -148,18 +170,30 @@ func (s *Socket) serve(parent context.Context, origin string) {
 
 	go s.watch(ctx)
 
-	frameLimit := limits.FrameBytes
+	s.limit.Store(int64(limits.FrameBytes))
 	perSecond := limits.FramesPerSecond
 	window, count := time.Now(), 0
+	idleTimer := time.NewTimer(idle)
+	defer idleTimer.Stop()
 	for {
-		b, err := s.read(ctx, IdleTimeout, frameLimit)
-		if errors.Is(err, errTooLarge) {
-			s.close(CloseBadRequest, "frame too large")
+		var b []byte
+		select {
+		case <-s.done:
 			return
-		}
-		if err != nil {
+		case <-idleTimer.C:
+			s.close(CloseBadRequest, "no frame in 60 s")
 			return
+		case r := <-frames:
+			if errors.Is(r.err, errTooLarge) {
+				s.close(CloseBadRequest, "frame too large")
+				return
+			}
+			if r.err != nil {
+				return
+			}
+			b = r.b
 		}
+		idleTimer.Reset(idle)
 		if time.Since(window) >= time.Second {
 			window, count = time.Now(), 0
 		}
@@ -194,21 +228,41 @@ func (s *Socket) serve(parent context.Context, origin string) {
 
 var errTooLarge = errors.New("frame too large")
 
-func (s *Socket) read(ctx context.Context, timeout time.Duration, limit int) ([]byte, error) {
-	rctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	typ, rd, err := s.conn.Reader(rctx)
+type frameResult struct {
+	b   []byte
+	err error
+}
+
+// reader reads frames until the connection ends. Timeouts live in serve: a read context that ends
+// would drop the connection without a close frame, and the client would never see the close code.
+func (s *Socket) reader(ctx context.Context, out chan<- frameResult) {
+	for {
+		b, err := s.readFrame(ctx)
+		select {
+		case out <- frameResult{b, err}:
+		case <-s.done:
+			return
+		}
+		if err != nil {
+			return
+		}
+	}
+}
+
+func (s *Socket) readFrame(ctx context.Context) ([]byte, error) {
+	typ, rd, err := s.conn.Reader(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if typ != websocket.MessageText {
 		return nil, errors.New("binary frame")
 	}
-	b, err := io.ReadAll(io.LimitReader(rd, int64(limit)+1))
+	limit := s.limit.Load()
+	b, err := io.ReadAll(io.LimitReader(rd, limit+1))
 	if err != nil {
 		return nil, err
 	}
-	if len(b) > limit {
+	if int64(len(b)) > limit {
 		return nil, errTooLarge
 	}
 	return b, nil

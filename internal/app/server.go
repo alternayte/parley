@@ -1,0 +1,245 @@
+// Package app wires the server: configuration, routes, problems, health and metrics.
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/alternayte/auth-all/humaauth"
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/adapters/humachi"
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+	"golang.org/x/sync/errgroup"
+
+	"github.com/alternayte/parley/internal/apps"
+	"github.com/alternayte/parley/internal/auth"
+	"github.com/alternayte/parley/internal/dashboard"
+	"github.com/alternayte/parley/internal/db"
+	"github.com/alternayte/parley/internal/delivery"
+	"github.com/alternayte/parley/internal/realtime"
+)
+
+// Version is set at build time.
+var Version = "dev"
+
+// Server is one Parley node.
+type Server struct {
+	Config     Config
+	Log        *slog.Logger
+	DB         *db.DB
+	Keys       *apps.Keyring
+	Apps       *apps.Service
+	Auth       *auth.Authenticator
+	Accounts   *dashboard.Accounts
+	Hub        *realtime.Hub
+	Tailer     *realtime.Tailer
+	Listener   *realtime.Listener
+	Waker      *realtime.Waker
+	Dispatcher *delivery.Dispatcher
+	Metrics    *Metrics
+
+	API    huma.API
+	router chi.Router
+	once   sync.Once
+}
+
+// New opens the database and builds every component of a node.
+func New(ctx context.Context, cfg Config, log *slog.Logger) (*Server, error) {
+	if cfg.DatabaseURL == "" {
+		return nil, errors.New("PARLEY_DATABASE_URL is not set: set it to the parley_app connection URL")
+	}
+	master, err := apps.LoadMasterKey(cfg.MasterKey, cfg.MasterKeyFile)
+	if err != nil {
+		return nil, err
+	}
+	keys, err := apps.NewKeyring(master)
+	if err != nil {
+		return nil, err
+	}
+	d, err := db.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return nil, err
+	}
+	dsn, _ := db.WithSchema(cfg.DatabaseURL)
+	accounts, err := dashboard.Open(ctx, dashboard.Options{DSN: dsn, PublicURL: cfg.PublicURL, Log: log})
+	if err != nil {
+		d.Close()
+		return nil, err
+	}
+	s := &Server{Config: cfg, Log: log, DB: d, Keys: keys, Accounts: accounts, Metrics: NewMetrics()}
+	s.Apps = &apps.Service{DB: d, Keys: keys}
+	s.Auth = &auth.Authenticator{DB: d, Apps: s.Apps}
+	s.Listener = &realtime.Listener{DSN: dsn, Log: log}
+	s.Waker = &realtime.Waker{DSN: dsn, Log: log}
+	d.OnEventCommit(s.Waker.Poke)
+	s.Tailer = &realtime.Tailer{DB: d, Wake: s.Listener.Subscribe(), Log: log}
+	s.Hub = &realtime.Hub{DB: d, Auth: s.Auth, Source: s.Tailer, Tailer: s.Tailer, Log: log}
+	s.Dispatcher = &delivery.Dispatcher{DB: d, Log: log, Wake: s.Listener.Subscribe()}
+	s.build()
+	return s, nil
+}
+
+// NewForOpenAPI builds the routes with no database, for `parley openapi`.
+func NewForOpenAPI(ctx context.Context) (*Server, error) {
+	accounts, err := dashboard.Open(ctx, dashboard.Options{DSN: "postgres://openapi@127.0.0.1:1/parley", PublicURL: "http://localhost:8080"})
+	if err != nil {
+		return nil, err
+	}
+	s := &Server{Log: slog.Default(), Accounts: accounts, Metrics: NewMetrics()}
+	s.build()
+	return s, nil
+}
+
+// HumaConfig is the OpenAPI configuration of the API.
+func HumaConfig() huma.Config {
+	cfg := huma.DefaultConfig("Parley API", Version)
+	cfg.OpenAPIPath = "/v1/openapi"
+	cfg.DocsPath = "/v1/docs"
+	cfg.SchemasPath = "/v1/schemas"
+	cfg.Info.Description = "In-app messaging you can host yourself."
+	cfg.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
+		"bearer":  {Type: "http", Scheme: "bearer", BearerFormat: "JWT"},
+		"apiKey":  {Type: "apiKey", In: "header", Name: "Parley-Api-Key"},
+		"session": {Type: "apiKey", In: "cookie", Name: "parley.session"},
+	}
+	return cfg
+}
+
+func (s *Server) build() {
+	s.once.Do(func() {
+		installHumaErrors()
+		r := chi.NewRouter()
+		r.Use(middleware.RequestID, middleware.RealIP, s.recoverer, s.Metrics.middleware)
+		r.Get("/healthz", s.healthz)
+		r.Get("/readyz", s.readyz)
+		r.Handle("/metrics", s.Metrics.Handler())
+		r.Group(func(r chi.Router) {
+			r.Use(blockPublicSignUp)
+			r.Mount(dashboard.BasePath, s.Accounts.Auth.Handler())
+		})
+		if s.Hub != nil {
+			r.Handle("/v1/connect", s.Hub)
+		}
+		r.Group(func(r chi.Router) {
+			r.Use(preflight, s.identify)
+			api := humachi.New(r, HumaConfig())
+			if err := humaauth.Register(api, s.Accounts.Auth); err != nil {
+				panic(fmt.Sprintf("register auth routes: %v", err))
+			}
+			delete(api.OpenAPI().Paths, dashboard.BasePath+"/sign-up/email")
+			s.API = api
+			s.routes(api)
+		})
+		r.Handle("/*", s.dashboardHandler())
+		s.router = r
+	})
+}
+
+// blockPublicSignUp refuses public sign-up: accounts come from an admin or the setup link (auth-all issue #17).
+func blockPublicSignUp(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/sign-up/email") {
+			w.Header().Set("Content-Type", "application/problem+json")
+			w.WriteHeader(http.StatusNotFound)
+			_ = json.NewEncoder(w).Encode(NewProblem("not_found", "public sign-up is off: ask an instance admin for an account", ""))
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) recoverer(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if v := recover(); v != nil {
+				if v == http.ErrAbortHandler {
+					panic(v)
+				}
+				s.Log.Error("request panicked", "path", r.URL.Path, "panic", fmt.Sprint(v), "request_id", middleware.GetReqID(r.Context()))
+				w.Header().Set("Content-Type", "application/problem+json")
+				w.WriteHeader(http.StatusInternalServerError)
+				_ = json.NewEncoder(w).Encode(NewProblem("internal", "the server failed", ""))
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
+// Handler returns the HTTP handler of the public port.
+func (s *Server) Handler() http.Handler { return s.router }
+
+// Close releases the database connections.
+func (s *Server) Close() {
+	if s.Accounts != nil {
+		s.Accounts.Close()
+	}
+	if s.DB != nil {
+		s.DB.Close()
+	}
+}
+
+// Start runs the background work of the node's role until ctx ends. Wait returns the first error.
+func (s *Server) Start(ctx context.Context) (wait func() error, err error) {
+	if err := checkCursors(ctx, s.DB); err != nil {
+		return nil, err
+	}
+	if err := s.Tailer.Start(ctx); err != nil {
+		return nil, fmt.Errorf("start the event tailer: %w", err)
+	}
+	s.Metrics.connectionCount = func() float64 { return float64(s.Hub.Count()) }
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error { return s.Listener.Run(gctx) })
+	g.Go(func() error { return s.Waker.Run(gctx) })
+	if s.Config.Role != "worker" {
+		g.Go(func() error { return s.Hub.Run(gctx) })
+	}
+	if s.Config.Role != "api" {
+		g.Go(func() error { return s.Dispatcher.Run(gctx) })
+		g.Go(func() error { return runJobs(gctx, s) })
+	}
+	return g.Wait, nil
+}
+
+// Run serves HTTP and runs the background work of the node's role until ctx ends (REQ-CORE-006).
+func (s *Server) Run(ctx context.Context) error {
+	bg, stopBG := context.WithCancel(context.WithoutCancel(ctx))
+	defer stopBG()
+	wait, err := s.Start(bg)
+	if err != nil {
+		return err
+	}
+	srv := &http.Server{Addr: fmt.Sprintf(":%d", s.Config.HTTPPort), Handler: s.router, ReadHeaderTimeout: 10 * time.Second}
+	errs := make(chan error, 2)
+	go func() {
+		s.Log.Info("listening", "port", s.Config.HTTPPort, "role", s.Config.Role, "version", Version)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errs <- err
+		}
+	}()
+	go func() { errs <- wait() }()
+	select {
+	case <-ctx.Done():
+	case err := <-errs:
+		if err != nil {
+			s.Log.Error("node stopped", "error", err)
+		}
+	}
+	s.Log.Info("shutting down")
+	s.Hub.CloseAll(realtime.CloseRestart, "server restart")
+	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 25*time.Second)
+	defer cancel()
+	err = srv.Shutdown(sctx)
+	stopBG()
+	if werr := wait(); werr != nil && !errors.Is(werr, context.Canceled) {
+		return werr
+	}
+	return err
+}

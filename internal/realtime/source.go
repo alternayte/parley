@@ -34,13 +34,14 @@ type Tailer struct {
 	// FailedFor reports how long reads failed before the last success. The hub sends resync.required above 5 s.
 	failedSince time.Time
 	lostFor     time.Duration
+	delivered   events.Cursor // the cursor before the rows that Next returned last; the hub has handled them all
 }
 
 // Cursor returns the snapshot cursor that the tailer has fully delivered.
 func (t *Tailer) Cursor() events.Cursor {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return events.Cursor{Prev: t.cursor.Prev, At: t.cursor.At}
+	return events.Cursor{Prev: t.delivered.Prev, At: t.delivered.At}
 }
 
 // TakeOutage returns and clears the length of the last read outage.
@@ -60,7 +61,7 @@ func (t *Tailer) Start(ctx context.Context) error {
 			return err
 		}
 		t.mu.Lock()
-		t.cursor, t.ready = c, true
+		t.cursor, t.delivered, t.ready = c, c, true
 		t.mu.Unlock()
 		return nil
 	})
@@ -80,6 +81,10 @@ func (t *Tailer) Next(ctx context.Context) ([]events.Row, error) {
 			return nil, err
 		}
 	}
+	// The caller handles every row of one call before it calls again, so the last cursor is now delivered.
+	t.mu.Lock()
+	t.delivered = t.cursor
+	t.mu.Unlock()
 	for {
 		var rows []events.Row
 		t.mu.Lock()
@@ -92,9 +97,10 @@ func (t *Tailer) Next(ctx context.Context) ([]events.Row, error) {
 			return err
 		}, drel.WithReadOnly())
 		t.mu.Lock()
+		firstFailure := false
 		if err != nil {
 			if t.failedSince.IsZero() {
-				t.failedSince = time.Now()
+				t.failedSince, firstFailure = time.Now(), true
 			}
 		} else {
 			if !t.failedSince.IsZero() {
@@ -108,8 +114,8 @@ func (t *Tailer) Next(ctx context.Context) ([]events.Row, error) {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
-			if t.Log != nil {
-				t.Log.Warn("tailer read failed", "error", err)
+			if t.Log != nil && firstFailure {
+				t.Log.Warn("tailer read failed; retrying", "error", err)
 			}
 		} else if len(rows) > 0 {
 			return rows, nil
@@ -130,6 +136,16 @@ type Waker struct {
 	Log      *slog.Logger
 	poke     chan struct{}
 	once     sync.Once
+	pidMu    sync.Mutex
+	pids     []uint32
+}
+
+// PIDs returns the backend process IDs of every connection that the waker has used.
+// Every parley_wake notification must come from one of them (SCN-RT-003).
+func (w *Waker) PIDs() []uint32 {
+	w.pidMu.Lock()
+	defer w.pidMu.Unlock()
+	return append([]uint32(nil), w.pids...)
 }
 
 func (w *Waker) init() { w.once.Do(func() { w.poke = make(chan struct{}, 1) }) }
@@ -171,10 +187,15 @@ func (w *Waker) Run(ctx context.Context) error {
 				continue // readers still poll every 25 ms
 			}
 			conn = c
+			w.pidMu.Lock()
+			w.pids = append(w.pids, c.PgConn().PID())
+			w.pidMu.Unlock()
 		}
-		if _, err := conn.Exec(ctx, `NOTIFY parley_wake`); err != nil && w.Log != nil {
-			w.Log.Warn("notify failed", "error", err)
-			_ = conn.Close(ctx)
+		if _, err := conn.Exec(ctx, `NOTIFY parley_wake`); err != nil {
+			if w.Log != nil && ctx.Err() == nil {
+				w.Log.Warn("notify failed", "error", err)
+			}
+			_ = conn.Close(context.WithoutCancel(ctx))
 			conn = nil
 		}
 		select {

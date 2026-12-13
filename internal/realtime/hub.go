@@ -43,6 +43,8 @@ type Hub struct {
 	Source Source
 	Tailer *Tailer // gives connection.ok its cursor; may be nil in tests
 	Log    *slog.Logger
+	// AuthWait and Idle override AuthTimeout and IdleTimeout (tests only).
+	AuthWait, Idle time.Duration
 
 	mu      sync.RWMutex
 	sockets map[userKey]map[*Socket]struct{}

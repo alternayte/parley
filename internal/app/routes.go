@@ -1,0 +1,56 @@
+package app
+
+import (
+	"context"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/go-chi/chi/v5/middleware"
+)
+
+// handle registers one operation with a caller requirement and maps errors to problems.
+func handle[I, O any](s *Server, api huma.API, need requirement, op huma.Operation, fn func(ctx context.Context, c *Caller, in *I) (*O, error)) {
+	op.Middlewares = append(op.Middlewares, s.require(api, need))
+	if op.Security == nil {
+		switch need {
+		case needInstanceAdmin, needAccount:
+			op.Security = []map[string][]string{{"session": {}}}
+		default:
+			op.Security = []map[string][]string{{"bearer": {}, "apiKey": {}}, {"session": {}, "apiKey": {}}}
+		}
+	}
+	huma.Register(api, op, func(ctx context.Context, in *I) (*O, error) {
+		out, err := fn(ctx, CallerFrom(ctx), in)
+		if err != nil {
+			p := toProblem(err)
+			if pr, ok := p.(*Problem); ok && pr.Status >= 500 {
+				s.Log.Error("request failed", "operation", op.OperationID, "error", err, "request_id", middleware.GetReqID(ctx))
+			}
+			return nil, p
+		}
+		return out, nil
+	})
+}
+
+// handlePublic registers an operation that needs no caller.
+func handlePublic[I, O any](s *Server, api huma.API, op huma.Operation, fn func(ctx context.Context, in *I) (*O, error)) {
+	op.Security = []map[string][]string{}
+	huma.Register(api, op, func(ctx context.Context, in *I) (*O, error) {
+		out, err := fn(ctx, in)
+		if err != nil {
+			p := toProblem(err)
+			if pr, ok := p.(*Problem); ok && pr.Status >= 500 {
+				s.Log.Error("request failed", "operation", op.OperationID, "error", err)
+			}
+			return nil, p
+		}
+		return out, nil
+	})
+}
+
+func (s *Server) routes(api huma.API) {
+	s.adminRoutes(api)
+	s.userRoutes(api)
+	s.channelTypeRoutes(api)
+	s.channelRoutes(api)
+	s.messageRoutes(api)
+}

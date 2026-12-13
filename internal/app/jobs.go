@@ -1,0 +1,60 @@
+package app
+
+import (
+	"context"
+	"time"
+
+	"github.com/alternayte/drel"
+)
+
+// jobLock keys of the periodic jobs (each runs on one node at a time).
+const (
+	jobPartitions int64 = 7283420001
+	jobAuthClean  int64 = 7283420002
+)
+
+// runJobs runs the periodic jobs of the worker role under advisory locks (§17).
+func runJobs(ctx context.Context, s *Server) error {
+	tick := time.NewTicker(time.Minute)
+	defer tick.Stop()
+	last := map[int64]time.Time{}
+	for {
+		s.job(ctx, last, jobPartitions, time.Hour, "partitions", func(ctx context.Context) error {
+			tx := drel.MustFromContext(ctx)
+			if _, err := tx.Exec(ctx, `SELECT ensure_event_partitions()`); err != nil {
+				return err
+			}
+			_, err := tx.Exec(ctx, `SELECT drop_event_partitions(now() - interval '30 days')`)
+			return err
+		})
+		s.job(ctx, last, jobAuthClean, time.Hour, "auth_cleanup", func(ctx context.Context) error {
+			return s.Accounts.Auth.Cleanup(ctx)
+		})
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-tick.C:
+		}
+	}
+}
+
+func (s *Server) job(ctx context.Context, last map[int64]time.Time, key int64, every time.Duration, name string, fn func(context.Context) error) {
+	if time.Since(last[key]) < every {
+		return
+	}
+	err := s.DB.InInstance(ctx, func(ctx context.Context) error {
+		ok, err := drel.MustFromContext(ctx).TryAdvisoryLock(ctx, key)
+		if err != nil || !ok {
+			return err
+		}
+		return fn(ctx)
+	})
+	result := "ok"
+	if err != nil {
+		result = "error"
+		s.Log.Error("job failed", "job", name, "error", err)
+	} else {
+		last[key] = time.Now()
+	}
+	s.Metrics.JobRuns.WithLabelValues(name, result).Inc()
+}

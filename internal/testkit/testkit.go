@@ -13,10 +13,11 @@ import (
 
 // Env is one migrated database with the apps service.
 type Env struct {
-	DBT  *dbtest.Database
-	DB   *db.DB
-	Apps *apps.Service
-	Keys *apps.Keyring
+	Master []byte
+	DBT    *dbtest.Database
+	DB     *db.DB
+	Apps   *apps.Service
+	Keys   *apps.Keyring
 }
 
 // New returns a fresh environment.
@@ -32,7 +33,7 @@ func New(t testing.TB) *Env {
 		t.Fatal(err)
 	}
 	eng := d.Open(t)
-	return &Env{DBT: d, DB: eng, Apps: &apps.Service{DB: eng, Keys: kr}, Keys: kr}
+	return &Env{Master: master, DBT: d, DB: eng, Apps: &apps.Service{DB: eng, Keys: kr}, Keys: kr}
 }
 
 // App is a created app with its first secret.
