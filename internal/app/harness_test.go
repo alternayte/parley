@@ -41,8 +41,9 @@ func testLogger() *slog.Logger {
 func startNode(t *testing.T, env *testkit.Env, role string, tune func(*app.Server)) *node {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
+	srv := httptest.NewUnstartedServer(nil)
 	cfg := app.Config{DatabaseURL: env.DBT.AppDSN, MasterKey: base64.StdEncoding.EncodeToString(env.Master),
-		PublicURL: "http://parley.test", Role: role, DispatchPartitions: 4}
+		PublicURL: "http://" + srv.Listener.Addr().String(), Role: role, DispatchPartitions: 4}
 	s, err := app.New(ctx, cfg, testLogger())
 	if err != nil {
 		cancel()
@@ -58,7 +59,8 @@ func startNode(t *testing.T, env *testkit.Env, role string, tune func(*app.Serve
 		cancel()
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(s.Handler())
+	srv.Config.Handler = s.Handler()
+	srv.Start()
 	n.URL = srv.URL
 	t.Cleanup(func() {
 		srv.CloseClientConnections()

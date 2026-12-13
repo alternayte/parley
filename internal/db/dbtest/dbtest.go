@@ -186,7 +186,7 @@ func (c *cluster) buildFull(ctx context.Context) error {
 		return fmt.Errorf("create tpl_full: %w", err)
 	}
 	owner := c.dsn("parley_owner", "tpl_full")
-	sets, after, done, err := migrations.All(ctx, owner, "http://localhost:8080")
+	sets, after, done, err := migrations.All(ctx, owner)
 	if err != nil {
 		return err
 	}

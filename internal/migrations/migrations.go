@@ -30,8 +30,8 @@ func Sets() []fs.FS {
 
 // All returns every migration set with auth-all's units, and the statements to run after them.
 // close releases the connection that exported auth-all's units.
-func All(ctx context.Context, ownerDSN, publicURL string) (sets []fs.FS, after []string, close func(), err error) {
-	authFS, done, err := authdash.MigrationFS(ctx, authdash.Options{DSN: ownerDSN, PublicURL: publicURL, MaxConns: 2})
+func All(ctx context.Context, ownerDSN string) (sets []fs.FS, after []string, close func(), err error) {
+	authFS, done, err := authdash.MigrationFS(ctx, authdash.Options{DSN: ownerDSN, MaxConns: 2})
 	if err != nil {
 		return nil, nil, nil, err
 	}

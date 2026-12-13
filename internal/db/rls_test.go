@@ -1,0 +1,181 @@
+package db_test
+
+import (
+	"context"
+	"encoding/json"
+	"testing"
+
+	"github.com/alternayte/drel"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/alternayte/parley/internal/channels"
+	"github.com/alternayte/parley/internal/dashboard"
+	"github.com/alternayte/parley/internal/db"
+	"github.com/alternayte/parley/internal/db/dbtest"
+	"github.com/alternayte/parley/internal/messages"
+	"github.com/alternayte/parley/internal/testkit"
+)
+
+type tableInfo struct {
+	name      string
+	rls       bool
+	force     bool
+	policies  int
+	hasAppID  bool
+	populated bool
+}
+
+func parleyTables(t *testing.T, conn *pgx.Conn) []tableInfo {
+	t.Helper()
+	rows, err := conn.Query(context.Background(), `
+		SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity,
+		       (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid)::int,
+		       EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'app_id' AND NOT a.attisdropped)
+		FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+		WHERE n.nspname = 'parley' AND c.relkind IN ('r', 'p') AND NOT c.relispartition ORDER BY 1`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var out []tableInfo
+	for rows.Next() {
+		var ti tableInfo
+		if err := rows.Scan(&ti.name, &ti.rls, &ti.force, &ti.policies, &ti.hasAppID); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, ti)
+	}
+	return out
+}
+
+func TestSCN_CORE_011_RowLevelSecurityIsolatesApps(t *testing.T) {
+	f := testkit.NewFixture(t)
+	ctx := context.Background()
+
+	// Rows in acme, other and the instance, in every app table that S1 writes.
+	for _, a := range []testkit.App{f.Acme, f.Other} {
+		user := testkit.ID("ana")
+		if a.ID() == f.Other.ID() {
+			user = "mallory"
+		}
+		if _, err := f.Apps.UpdateSettings(ctx, a.ID(), map[string]json.RawMessage{"push_mode": json.RawMessage(`"off"`)}, "test"); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := f.Apps.AddSecret(ctx, a.ID(), "test"); err != nil {
+			t.Fatal(err)
+		}
+		f.InApp(t, a, func(ctx context.Context) error {
+			c, err := channels.Create(ctx, f.Keys, a.ID(), channels.CreateInput{Type: "messaging", ID: "rls",
+				Members: []channels.MemberInput{{UserID: user}}})
+			if err != nil {
+				return err
+			}
+			_, err = messages.Send(ctx, a.ID(), messages.Caller{Server: true}, messages.SendInput{CID: c.Channel.CID(), UserID: user, Text: "x"})
+			return err
+		})
+		aid := a.ID()
+		if err := dashboard.Grant(ctx, f.DB, uuid.New(), &aid, dashboard.RoleAppViewer, "test"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := dashboard.Grant(ctx, f.DB, uuid.New(), nil, dashboard.RoleInstanceAdmin, "test"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.DB.InInstance(ctx, func(ctx context.Context) error { _, err := f.Keys.DataKey(ctx, uuid.Nil); return err }); err != nil {
+		t.Fatal(err)
+	}
+
+	admin := dbtest.Conn(t, f.DBT.AdminDSN)
+	tables := parleyTables(t, admin)
+
+	t.Run("architecture: every table has a policy or is exempt", func(t *testing.T) {
+		for _, ti := range tables {
+			if db.IsExemptFromRLS(ti.name) {
+				continue
+			}
+			if !ti.rls || !ti.force || ti.policies == 0 {
+				t.Errorf("table %s has no forced row-level security policy and is not on the exempt list (internal/db/rls.go)", ti.name)
+			}
+			if !ti.hasAppID {
+				t.Errorf("table %s has a policy but no app_id column", ti.name)
+			}
+		}
+	})
+
+	app := dbtest.Conn(t, f.DBT.AppDSN)
+	count := func(t *testing.T, appID, reader, table string) (mine, foreign int) {
+		t.Helper()
+		tx, err := app.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback(ctx)
+		if _, err := tx.Exec(ctx, `SELECT set_config('parley.app_id', $1, true), set_config('parley.instance_reader', $2, true)`, appID, reader); err != nil {
+			t.Fatal(err)
+		}
+		want := any(nil)
+		if appID != "" {
+			want = appID
+		}
+		err = tx.QueryRow(ctx, `SELECT count(*) FILTER (WHERE app_id IS NOT DISTINCT FROM $1::uuid),
+			count(*) FILTER (WHERE app_id IS DISTINCT FROM $1::uuid) FROM `+pgx.Identifier{table}.Sanitize(), want).Scan(&mine, &foreign)
+		if err != nil {
+			t.Fatalf("%s: %v", table, err)
+		}
+		return mine, foreign
+	}
+	acme := f.Acme.ID().String()
+	for _, ti := range tables {
+		if !ti.hasAppID || db.IsExemptFromRLS(ti.name) {
+			continue
+		}
+		t.Run(ti.name, func(t *testing.T) {
+			if _, foreign := count(t, "", "off", ti.name); foreign != 0 {
+				t.Errorf("without parley.app_id: %d app rows visible, want only instance rows", foreign)
+			}
+			mine, foreign := count(t, acme, "off", ti.name)
+			if foreign != 0 {
+				t.Errorf("with acme set: %d rows of other apps visible", foreign)
+			}
+			if mine == 0 {
+				t.Errorf("with acme set: no acme rows; write acme rows to %s in this test, or the isolation check proves nothing", ti.name)
+			}
+		})
+	}
+
+	t.Run("event_log needs instance_reader for other apps", func(t *testing.T) {
+		if _, foreign := count(t, acme, "off", "event_log"); foreign != 0 {
+			t.Fatalf("acme sees %d event_log rows of other apps", foreign)
+		}
+		var apps int
+		tx, err := app.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback(ctx)
+		_, _ = tx.Exec(ctx, `SELECT set_config('parley.instance_reader', 'on', true)`)
+		if err := tx.QueryRow(ctx, `SELECT count(DISTINCT app_id) FROM event_log`).Scan(&apps); err != nil {
+			t.Fatal(err)
+		}
+		if apps < 2 {
+			t.Fatalf("the instance reader sees event_log rows of %d apps, want 2", apps)
+		}
+	})
+
+	t.Run("a query through the app engine without an app sees no app rows", func(t *testing.T) {
+		err := f.DB.InInstance(ctx, func(ctx context.Context) error {
+			var n int
+			if err := drel.MustFromContext(ctx).QueryRow(ctx, `SELECT count(*) FROM users`).Scan(&n); err != nil {
+				return err
+			}
+			if n != 0 {
+				t.Errorf("InInstance sees %d users", n)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	})
+}

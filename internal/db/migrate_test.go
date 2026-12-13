@@ -22,7 +22,7 @@ func TestSCN_CORE_002_MigrateOnceWithGrantsAndRLS(t *testing.T) {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			sets, after, done, err := migrations.All(ctx, d.OwnerDSN, "http://localhost:8080")
+			sets, after, done, err := migrations.All(ctx, d.OwnerDSN)
 			if err != nil {
 				errs[i] = err
 				return
@@ -43,7 +43,7 @@ func TestSCN_CORE_002_MigrateOnceWithGrantsAndRLS(t *testing.T) {
 	if err := admin.QueryRow(ctx, `SELECT count(*) FROM parley.drel_migrations`).Scan(&applied); err != nil {
 		t.Fatal(err)
 	}
-	sets, _, done, err := migrations.All(ctx, d.OwnerDSN, "http://localhost:8080")
+	sets, _, done, err := migrations.All(ctx, d.OwnerDSN)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestSCN_CORE_002_MigrateOnceWithGrantsAndRLS(t *testing.T) {
 		for rows.Next() {
 			var name string
 			_ = rows.Scan(&name)
-			if !db.ExemptFromRLS[name] {
+			if !db.IsExemptFromRLS(name) {
 				t.Errorf("table %s has app_id but no FORCE ROW LEVEL SECURITY", name)
 			}
 		}

@@ -17,7 +17,7 @@ import (
 )
 
 // ProblemBase is the base of every problem type URI (REQ-AGT-007).
-const ProblemBase = "https://parley.dev/problems/"
+const ProblemBase = "https://github.com/alternayte/parley/blob/main/docs/problems.md#"
 
 // Problem is an RFC 9457 problem details body with Parley's extensions.
 type Problem struct {
@@ -180,8 +180,7 @@ func toProblem(err error) error {
 	case errors.Is(err, messages.ErrDuplicateKey):
 		return NewProblem("conflict", err.Error(), "client_msg_id")
 	}
-	return &Problem{Type: ProblemBase + "internal", Title: Codes["internal"].Title, Status: 500, Code: "internal",
-		Detail: "the server failed", NextAction: Codes["internal"].NextAction, RetryAfter: 0, Errors: nil}
+	return NewProblem("internal", "the server failed", "")
 }
 
 func problemf(code, field, format string, a ...any) *Problem {

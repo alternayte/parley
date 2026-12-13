@@ -1,0 +1,184 @@
+# Problem types
+
+Every error of the Parley API is an RFC 9457 problem with the media type `application/problem+json`.
+
+A problem body has these members:
+
+- `type`: a URI from the sections below.
+- `title`: a short summary of the problem type.
+- `status`: the HTTP status.
+- `detail`: what went wrong in this request.
+- `code`: a stable name for the problem type. Use it in code.
+- `field`: the request field that caused the problem, when there is one.
+- `next_action`: what to do next.
+- `errors`: the validation errors, when there are some.
+
+Each code below has its own section, so the `type` URI links to it.
+
+## channel-frozen
+
+- Code: `channel_frozen`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#channel-frozen`
+- Status: 403
+- Title: The channel is frozen
+- Next action: Unfreeze the channel with a server token or a user who has the freeze_channel grant.
+
+## channel-type-exists
+
+- Code: `channel_type_exists`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#channel-type-exists`
+- Status: 409
+- Title: A channel type with this name exists
+- Next action: Use another name, or update the existing type.
+
+## channel-type-in-use
+
+- Code: `channel_type_in_use`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#channel-type-in-use`
+- Status: 409
+- Title: The channel type has channels
+- Next action: Delete the channels of this type first.
+
+## conflict
+
+- Code: `conflict`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#conflict`
+- Status: 409
+- Title: The request conflicts with the current state
+- Next action: Read the resource again and send a request that fits its current state.
+
+## distinct-refused
+
+- Code: `distinct_refused`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#distinct-refused`
+- Status: 400
+- Title: The channel type does not allow distinct channels
+- Next action: Create the channel with an ID, or use a type that allows distinct channels.
+
+## forbidden
+
+- Code: `forbidden`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#forbidden`
+- Status: 403
+- Title: The action is not allowed
+- Next action: Use a token whose user or role has the grant for this action.
+
+## idempotency-reuse
+
+- Code: `idempotency_reuse`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#idempotency-reuse`
+- Status: 422
+- Title: The idempotency key was used with another body
+- Next action: Use a new Idempotency-Key for a new request.
+
+## internal
+
+- Code: `internal`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#internal`
+- Status: 500
+- Title: The server failed
+- Next action: Send the request again. If it fails again, give the request ID to the operator.
+
+## last-secret
+
+- Code: `last_secret`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#last-secret`
+- Status: 409
+- Title: The app needs one active secret
+- Next action: Add a new secret first, then revoke this one.
+
+## message-too-long
+
+- Code: `message_too_long`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#message-too-long`
+- Status: 400
+- Title: The message text is too long
+- Next action: Shorten the text, or raise max_message_length on the channel type.
+
+## method-not-allowed
+
+- Code: `method_not_allowed`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#method-not-allowed`
+- Status: 405
+- Title: The method is not allowed
+- Next action: Use a method that the route lists in the API reference.
+
+## not-found
+
+- Code: `not_found`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#not-found`
+- Status: 404
+- Title: The resource does not exist
+- Next action: Check the ID in the path. Create the resource first if it does not exist.
+
+## not-member
+
+- Code: `not_member`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#not-member`
+- Status: 404
+- Title: The channel does not exist or the user is not a member
+- Next action: Add the user to the channel with a server token.
+
+## payload-too-large
+
+- Code: `payload_too_large`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#payload-too-large`
+- Status: 413
+- Title: The request body is too large
+- Next action: Send a smaller body.
+
+## rate-limited
+
+- Code: `rate_limited`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#rate-limited`
+- Status: 429
+- Title: Too many requests
+- Next action: Wait for the time in Retry-After, then send the request again.
+
+## too-many-members
+
+- Code: `too_many_members`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#too-many-members`
+- Status: 400
+- Title: The channel has the most members its type allows
+- Next action: Remove a member, or raise max_members on the channel type.
+
+## too-many-secrets
+
+- Code: `too_many_secrets`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#too-many-secrets`
+- Status: 409
+- Title: The app has two active secrets
+- Next action: Revoke the older secret, then add a new one.
+
+## unauthenticated
+
+- Code: `unauthenticated`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#unauthenticated`
+- Status: 401
+- Title: Authentication failed
+- Next action: Send a valid token in the Authorization header and the app API key in Parley-Api-Key.
+
+## unavailable
+
+- Code: `unavailable`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#unavailable`
+- Status: 503
+- Title: The service is not ready
+- Next action: Wait and send the request again. Run parley doctor to see which check fails.
+
+## user-deactivated
+
+- Code: `user_deactivated`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#user-deactivated`
+- Status: 403
+- Title: The user is deactivated
+- Next action: Reactivate the user with a server token.
+
+## validation-failed
+
+- Code: `validation_failed`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#validation-failed`
+- Status: 400
+- Title: The request is not valid
+- Next action: Fix the fields named in errors and send the request again.

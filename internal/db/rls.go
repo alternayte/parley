@@ -1,8 +1,30 @@
 package db
 
-// ExemptFromRLS lists the tables with an app_id column that are instance tables by design (§5).
-// docs/security.md lists the same tables.
-var ExemptFromRLS = map[string]bool{
-	"apps":     true,
-	"presence": true,
+import "strings"
+
+// ExemptFromRLS lists the tables of schema parley that are instance tables by design and have no
+// row-level security policy, with the reason. docs/security.md lists the same tables.
+var ExemptFromRLS = map[string]string{
+	"apps":                   "the app registry; the API key lookup runs before an app is known",
+	"presence":               "instance-wide presence cache keyed by app",
+	"consumer_checkpoints":   "dispatcher cursors of the instance",
+	"dispatch_config":        "the dispatcher partition count of the instance",
+	"drel_migrations":        "the migration history",
+	"dashboard_setup_tokens": "one-time links for the first instance admin",
+}
+
+// ExemptPrefixes lists table name prefixes of instance tables: auth_ holds dashboard accounts (auth-all).
+var ExemptPrefixes = []string{"auth_"}
+
+// IsExemptFromRLS reports whether a table may have no row-level security policy.
+func IsExemptFromRLS(table string) bool {
+	if _, ok := ExemptFromRLS[table]; ok {
+		return true
+	}
+	for _, p := range ExemptPrefixes {
+		if strings.HasPrefix(table, p) {
+			return true
+		}
+	}
+	return false
 }

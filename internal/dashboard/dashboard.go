@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"net"
 	"net/url"
 	"strings"
 	"time"
@@ -108,11 +109,14 @@ func Open(ctx context.Context, o Options) (*Accounts, error) {
 		authall.WithBasePath(BasePath),
 		authall.WithEmailPassword(),
 		authall.WithTOTP(authall.TOTPOptions{Issuer: "Parley"}),
-		authall.WithPlugins(passkeys.New(passkeys.RPID(u.Hostname()), passkeys.RPDisplayName("Parley"))),
 		authall.WithStrictOriginCheck(),
 		authall.WithCookie(authall.CookieOptions{Name: "parley.session", Secure: &secure}),
 		authall.WithRateLimiter(limiter),
 		authall.WithStrictRateLimiting(),
+	}
+	if net.ParseIP(u.Hostname()) == nil {
+		// WebAuthn needs a domain name; an instance reached by IP address has password and TOTP only.
+		opts = append(opts, authall.WithPlugins(passkeys.New(passkeys.RPID(u.Hostname()), passkeys.RPDisplayName("Parley"))))
 	}
 	if o.Log != nil {
 		opts = append(opts, authall.WithLogger(o.Log))
@@ -126,7 +130,9 @@ func Open(ctx context.Context, o Options) (*Accounts, error) {
 }
 
 // MigrationFS returns auth-all's migrations for the enabled features, in drel's file format.
+// The units always include the passkey tables, so a later change of PARLEY_PUBLIC_URL needs no migration.
 func MigrationFS(ctx context.Context, o Options) (fs.FS, func(), error) {
+	o.PublicURL = "http://localhost"
 	acc, err := Open(ctx, o)
 	if err != nil {
 		return nil, nil, err

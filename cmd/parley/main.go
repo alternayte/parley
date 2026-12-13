@@ -138,7 +138,7 @@ func migrate(ctx context.Context, _ []string) error {
 	if err != nil {
 		return err
 	}
-	sets, after, done, err := migrations.All(ctx, owner, cfg.PublicURL)
+	sets, after, done, err := migrations.All(ctx, owner)
 	if err != nil {
 		return err
 	}
