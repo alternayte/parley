@@ -1,0 +1,10 @@
+TODO
+FIXME
+XXX
+HACK
+panic("not implemented")
+t.Skip(
+t.SkipNow(
+test.skip
+test.only
+.only(

@@ -1,1 +1,8 @@
 .build/
+/tmp/
+/bin/
+node_modules/
+dist/
+.DS_Store
+*.test
+coverage.out

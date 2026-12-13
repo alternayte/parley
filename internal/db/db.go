@@ -1,0 +1,121 @@
+// Package db opens the drel engine and runs transactions with the row-level security settings of D-10.
+package db
+
+import (
+	"context"
+	"encoding/gob"
+	"fmt"
+	"net/url"
+	"sync/atomic"
+
+	"github.com/alternayte/drel"
+	"github.com/google/uuid"
+)
+
+func init() {
+	// Keyset cursors are gob-encoded; a process that decodes a uuid cursor first needs the type registered.
+	gob.Register(uuid.UUID{})
+}
+
+// Schema is the schema that holds every Parley table.
+const Schema = "parley"
+
+// DB is the runtime engine (role parley_app) plus the post-commit wake-up of event readers.
+type DB struct {
+	*drel.Engine
+	wake atomic.Pointer[func()]
+}
+
+// WithSchema returns the DSN with search_path set to the Parley schema.
+// drel quotes table names as one identifier, so the schema comes from search_path.
+func WithSchema(dsn string) (string, error) {
+	u, err := url.Parse(dsn)
+	if err != nil {
+		return "", fmt.Errorf("parse database url: %w", err)
+	}
+	q := u.Query()
+	q.Set("search_path", Schema)
+	u.RawQuery = q.Encode()
+	return u.String(), nil
+}
+
+// Open opens an engine on dsn with search_path set to the Parley schema.
+func Open(ctx context.Context, dsn string, opts ...drel.Option) (*DB, error) {
+	dsn, err := WithSchema(dsn)
+	if err != nil {
+		return nil, err
+	}
+	opts = append([]drel.Option{drel.WithContext(ctx)}, opts...)
+	eng, err := drel.NewEngine(dsn, opts...)
+	if err != nil {
+		return nil, fmt.Errorf("open database: %w", err)
+	}
+	return &DB{Engine: eng}, nil
+}
+
+// OnEventCommit sets the function that runs after a transaction that appended to event_log commits.
+func (d *DB) OnEventCommit(fn func()) { d.wake.Store(&fn) }
+
+type eventMarkKey struct{}
+
+// MarkEventWritten records that the transaction in ctx appended an event_log row.
+func MarkEventWritten(ctx context.Context) {
+	if m, ok := ctx.Value(eventMarkKey{}).(*atomic.Bool); ok {
+		m.Store(true)
+	}
+}
+
+// InApp runs fn in a transaction that sees only the rows of one app.
+// A nested call joins the outer transaction through the same context.
+func (d *DB) InApp(ctx context.Context, appID uuid.UUID, fn func(ctx context.Context) error, opts ...drel.TxOption) error {
+	if appID == uuid.Nil {
+		return fmt.Errorf("app id is empty")
+	}
+	return d.run(ctx, appID.String(), false, fn, opts...)
+}
+
+// InInstance runs fn in a transaction that sees only instance rows (no app set).
+func (d *DB) InInstance(ctx context.Context, fn func(ctx context.Context) error, opts ...drel.TxOption) error {
+	return d.run(ctx, "", false, fn, opts...)
+}
+
+// AsInstanceReader runs fn in a transaction that may read event_log rows of every app.
+// Only the hub tailer and the dispatcher read loop use it (D-10).
+func (d *DB) AsInstanceReader(ctx context.Context, fn func(ctx context.Context) error, opts ...drel.TxOption) error {
+	return d.run(ctx, "", true, fn, opts...)
+}
+
+func (d *DB) run(ctx context.Context, app string, reader bool, fn func(ctx context.Context) error, opts ...drel.TxOption) error {
+	readerVal := "off"
+	if reader {
+		readerVal = "on"
+	}
+	set := func(ctx context.Context) error {
+		_, err := drel.MustFromContext(ctx).Exec(ctx,
+			`select set_config('parley.app_id', $1, true), set_config('parley.instance_reader', $2, true)`, app, readerVal)
+		if err != nil {
+			return fmt.Errorf("set transaction scope: %w", err)
+		}
+		return nil
+	}
+	if _, ok := drel.FromContext(ctx); ok {
+		if err := set(ctx); err != nil {
+			return err
+		}
+		return fn(ctx)
+	}
+	mark := &atomic.Bool{}
+	ctx = context.WithValue(ctx, eventMarkKey{}, mark)
+	err := d.WithTx(ctx, func(ctx context.Context) error {
+		if err := set(ctx); err != nil {
+			return err
+		}
+		return fn(ctx)
+	}, opts...)
+	if err == nil && mark.Load() {
+		if w := d.wake.Load(); w != nil {
+			(*w)()
+		}
+	}
+	return err
+}

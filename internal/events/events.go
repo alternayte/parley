@@ -1,0 +1,102 @@
+// Package events appends rows to event_log (D-21) and reads them with a snapshot cursor.
+//
+// Every change that clients see appends one row through Append, in the transaction of the change.
+// event_log holds only IDs: never a name, a text or a rendered identity.
+package events
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"github.com/alternayte/drel"
+	"github.com/google/uuid"
+
+	"github.com/alternayte/parley/internal/db"
+)
+
+// Kind is the type of an event (Appendix C.3).
+type Kind string
+
+// Event kinds of Appendix C.3.
+const (
+	MessageNew            Kind = "message.new"
+	MessageUpdated        Kind = "message.updated"
+	MessageDeleted        Kind = "message.deleted"
+	MessageRead           Kind = "message.read"
+	ReactionNew           Kind = "reaction.new"
+	ReactionDeleted       Kind = "reaction.deleted"
+	ChannelCreated        Kind = "channel.created"
+	ChannelUpdated        Kind = "channel.updated"
+	ChannelDeleted        Kind = "channel.deleted"
+	ChannelTruncated      Kind = "channel.truncated"
+	ChannelHidden         Kind = "channel.hidden"
+	ChannelVisible        Kind = "channel.visible"
+	ChannelStageChanged   Kind = "channel.stage_changed"
+	MemberAdded           Kind = "member.added"
+	MemberRemoved         Kind = "member.removed"
+	MemberUpdated         Kind = "member.updated"
+	UserPresenceChanged   Kind = "user.presence.changed"
+	UserUpdated           Kind = "user.updated"
+	UserBanned            Kind = "user.banned"
+	UserUnbanned          Kind = "user.unbanned"
+	UserDeleted           Kind = "user.deleted"
+	NotificationNew       Kind = "notification.new"
+	NotificationRead      Kind = "notification.read"
+	NotificationDeleted   Kind = "notification.deleted"
+)
+
+// Event is one row to append. Refs holds IDs only.
+type Event struct {
+	AppID          uuid.UUID
+	CID            string            // channel events
+	UserID         string            // user events (standard channels only)
+	Seq            int64             // events that change history
+	Kind           Kind
+	Refs           map[string]string // IDs only, never profile data
+	Audience       []string          // restricted message audience; nil = all
+	MembersVersion int64
+}
+
+// Row is a stored event.
+type Row struct {
+	ID             int64
+	AppID          uuid.UUID
+	CID            string
+	UserID         string
+	Seq            int64
+	Kind           Kind
+	Refs           map[string]string
+	Audience       []string
+	MembersVersion int64
+	Partition      int
+	CreatedAt      time.Time
+}
+
+// Append writes e to event_log in the transaction of ctx and returns its ID.
+func Append(ctx context.Context, e Event) (int64, error) {
+	if e.CID == "" && e.UserID == "" {
+		return 0, fmt.Errorf("event %s has neither a channel nor a user", e.Kind)
+	}
+	refs := e.Refs
+	if refs == nil {
+		refs = map[string]string{}
+	}
+	refsJSON, err := json.Marshal(refs)
+	if err != nil {
+		return 0, fmt.Errorf("encode refs: %w", err)
+	}
+	var id int64
+	err = drel.MustFromContext(ctx).QueryRow(ctx, `
+		INSERT INTO event_log (app_id, cid, user_id, seq, kind, refs, audience, members_version, dispatch_partition)
+		VALUES ($1, nullif($2, ''), nullif($3, ''), nullif($4, 0), $5, $6, $7, nullif($8, 0),
+		        (abs(hashtextextended(coalesce(nullif($2, ''), $3), 0)) % (SELECT partitions FROM dispatch_config))::int)
+		RETURNING id`,
+		e.AppID, e.CID, e.UserID, e.Seq, string(e.Kind), refsJSON, e.Audience, e.MembersVersion).Scan(&id)
+	if err != nil {
+		return 0, fmt.Errorf("append event %s: %w", e.Kind, err)
+	}
+	db.MarkEventWritten(ctx)
+	return id, nil
+}
