@@ -29,16 +29,16 @@ func (v JSONValue) Equal(o JSONValue) bool { return bytes.Equal(v.Raw, o.Raw) }
 
 // Limits are the per-app limits of Appendix B.1.
 type Limits struct {
-	SendsPer10s         int `json:"sends_per_10s"`
+	SendsPer10s          int `json:"sends_per_10s"`
 	ClientRequestsPer10s int `json:"client_requests_per_10s"`
-	ReactionsPer10s     int `json:"reactions_per_10s"`
-	UploadsPerMinute    int `json:"uploads_per_minute"`
-	ServerRequestsPerS  int `json:"server_requests_per_s"`
-	SocketsPerUser      int `json:"sockets_per_user"`
-	FrameBytes          int `json:"frame_bytes"`
-	FramesPerSecond     int `json:"frames_per_second"`
-	WebhooksPerApp      int `json:"webhooks_per_app"`
-	DevicesPerUser      int `json:"devices_per_user"`
+	ReactionsPer10s      int `json:"reactions_per_10s"`
+	UploadsPerMinute     int `json:"uploads_per_minute"`
+	ServerRequestsPerS   int `json:"server_requests_per_s"`
+	SocketsPerUser       int `json:"sockets_per_user"`
+	FrameBytes           int `json:"frame_bytes"`
+	FramesPerSecond      int `json:"frames_per_second"`
+	WebhooksPerApp       int `json:"webhooks_per_app"`
+	DevicesPerUser       int `json:"devices_per_user"`
 }
 
 // JWKS holds the JWKS token mode of an app (§6.2).

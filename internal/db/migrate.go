@@ -49,7 +49,9 @@ func Migrate(ctx context.Context, ownerDSN string, o MigrateOptions) (int, error
 	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock($1)`, int64(migrateLockKey)); err != nil {
 		return 0, fmt.Errorf("migration lock: %w", err)
 	}
-	defer func() { _, _ = conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock($1)`, int64(migrateLockKey)) }()
+	defer func() {
+		_, _ = conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock($1)`, int64(migrateLockKey))
+	}()
 
 	if err := CheckRoles(ctx, conn); err != nil {
 		return 0, err

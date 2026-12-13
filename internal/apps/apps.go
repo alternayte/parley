@@ -32,12 +32,12 @@ const MaxActiveSecrets = 2
 
 // Errors of the apps feature.
 var (
-	ErrNotFound        = errors.New("app not found")
-	ErrTooManySecrets  = errors.New("an app has at most two active secrets: revoke one first")
-	ErrLastSecret      = errors.New("an app needs one active secret: add a new secret before you revoke this one")
-	ErrUnknownSetting  = errors.New("unknown setting")
-	ErrInvalidSetting  = errors.New("invalid setting value")
-	ErrInvalidName     = errors.New("an app name must have 1 to 100 characters")
+	ErrNotFound       = errors.New("app not found")
+	ErrTooManySecrets = errors.New("an app has at most two active secrets: revoke one first")
+	ErrLastSecret     = errors.New("an app needs one active secret: add a new secret before you revoke this one")
+	ErrUnknownSetting = errors.New("unknown setting")
+	ErrInvalidSetting = errors.New("invalid setting value")
+	ErrInvalidName    = errors.New("an app name must have 1 to 100 characters")
 )
 
 // Service holds the dependencies of the apps feature.

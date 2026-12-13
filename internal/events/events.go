@@ -21,38 +21,38 @@ type Kind string
 
 // Event kinds of Appendix C.3.
 const (
-	MessageNew            Kind = "message.new"
-	MessageUpdated        Kind = "message.updated"
-	MessageDeleted        Kind = "message.deleted"
-	MessageRead           Kind = "message.read"
-	ReactionNew           Kind = "reaction.new"
-	ReactionDeleted       Kind = "reaction.deleted"
-	ChannelCreated        Kind = "channel.created"
-	ChannelUpdated        Kind = "channel.updated"
-	ChannelDeleted        Kind = "channel.deleted"
-	ChannelTruncated      Kind = "channel.truncated"
-	ChannelHidden         Kind = "channel.hidden"
-	ChannelVisible        Kind = "channel.visible"
-	ChannelStageChanged   Kind = "channel.stage_changed"
-	MemberAdded           Kind = "member.added"
-	MemberRemoved         Kind = "member.removed"
-	MemberUpdated         Kind = "member.updated"
-	UserPresenceChanged   Kind = "user.presence.changed"
-	UserUpdated           Kind = "user.updated"
-	UserBanned            Kind = "user.banned"
-	UserUnbanned          Kind = "user.unbanned"
-	UserDeleted           Kind = "user.deleted"
-	NotificationNew       Kind = "notification.new"
-	NotificationRead      Kind = "notification.read"
-	NotificationDeleted   Kind = "notification.deleted"
+	MessageNew          Kind = "message.new"
+	MessageUpdated      Kind = "message.updated"
+	MessageDeleted      Kind = "message.deleted"
+	MessageRead         Kind = "message.read"
+	ReactionNew         Kind = "reaction.new"
+	ReactionDeleted     Kind = "reaction.deleted"
+	ChannelCreated      Kind = "channel.created"
+	ChannelUpdated      Kind = "channel.updated"
+	ChannelDeleted      Kind = "channel.deleted"
+	ChannelTruncated    Kind = "channel.truncated"
+	ChannelHidden       Kind = "channel.hidden"
+	ChannelVisible      Kind = "channel.visible"
+	ChannelStageChanged Kind = "channel.stage_changed"
+	MemberAdded         Kind = "member.added"
+	MemberRemoved       Kind = "member.removed"
+	MemberUpdated       Kind = "member.updated"
+	UserPresenceChanged Kind = "user.presence.changed"
+	UserUpdated         Kind = "user.updated"
+	UserBanned          Kind = "user.banned"
+	UserUnbanned        Kind = "user.unbanned"
+	UserDeleted         Kind = "user.deleted"
+	NotificationNew     Kind = "notification.new"
+	NotificationRead    Kind = "notification.read"
+	NotificationDeleted Kind = "notification.deleted"
 )
 
 // Event is one row to append. Refs holds IDs only.
 type Event struct {
 	AppID          uuid.UUID
-	CID            string            // channel events
-	UserID         string            // user events (standard channels only)
-	Seq            int64             // events that change history
+	CID            string // channel events
+	UserID         string // user events (standard channels only)
+	Seq            int64  // events that change history
 	Kind           Kind
 	Refs           map[string]string // IDs only, never profile data
 	Audience       []string          // restricted message audience; nil = all
