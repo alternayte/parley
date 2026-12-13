@@ -1,0 +1,164 @@
+// Package delivery holds the dispatcher (D-24) and, in later slices, the outbox writer and the deliver endpoint.
+package delivery
+
+import (
+	"context"
+	"fmt"
+	"hash/fnv"
+	"log/slog"
+	"strconv"
+	"time"
+
+	"github.com/alternayte/drel"
+
+	"github.com/alternayte/parley/internal/db"
+	"github.com/alternayte/parley/internal/events"
+)
+
+// Consumer is the checkpoint name of the dispatcher.
+const Consumer = "dispatcher"
+
+// Batch limits of D-24.
+const (
+	BatchEvents = 200
+	BatchRows   = 2000
+	BatchTime   = 200 * time.Millisecond
+)
+
+// Dispatcher turns events into counter updates (and, later, outbox rows) exactly once.
+type Dispatcher struct {
+	DB   *db.DB
+	Log  *slog.Logger
+	Wake <-chan struct{} // optional: a NOTIFY wake-up
+	Poll time.Duration   // default 25 ms
+}
+
+func lockKey(partition int) int64 {
+	h := fnv.New64a()
+	h.Write([]byte("parley:dispatch:" + strconv.Itoa(partition)))
+	return int64(h.Sum64() >> 1)
+}
+
+// Run processes every partition until ctx ends.
+func (d *Dispatcher) Run(ctx context.Context) error {
+	poll := d.Poll
+	if poll == 0 {
+		poll = 25 * time.Millisecond
+	}
+	log := d.Log
+	if log == nil {
+		log = slog.Default()
+	}
+	for {
+		var n int
+		err := d.DB.InInstance(ctx, func(ctx context.Context) error {
+			var err error
+			n, err = events.Partitions(ctx)
+			return err
+		})
+		if err != nil {
+			log.Error("dispatcher: read partitions", "error", err)
+		}
+		busy := false
+		for p := 0; p < n; p++ {
+			done, err := d.Batch(ctx, p)
+			if err != nil && ctx.Err() == nil {
+				log.Error("dispatcher batch failed", "partition", p, "error", err)
+			}
+			if done == BatchEvents {
+				busy = true
+			}
+		}
+		if busy {
+			continue
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-d.Wake:
+		case <-time.After(poll):
+		}
+	}
+}
+
+// Batch handles up to BatchEvents events of one partition in one transaction and returns how many it handled.
+// It returns 0 when another node holds the partition.
+func (d *Dispatcher) Batch(ctx context.Context, partition int) (int, error) {
+	handled := 0
+	err := d.DB.AsInstanceReader(ctx, func(ctx context.Context) error {
+		tx := drel.MustFromContext(ctx)
+		ok, err := tx.TryAdvisoryLock(ctx, lockKey(partition))
+		if err != nil || !ok {
+			return err
+		}
+		cur, err := events.LoadCheckpoint(ctx, Consumer, partition)
+		if err != nil {
+			return err
+		}
+		rows, next, err := events.Read(ctx, cur, events.Filter{Partition: partition}, BatchEvents)
+		if err != nil {
+			return err
+		}
+		start := time.Now()
+		written := 0
+		for i, r := range rows {
+			if err := events.SetApp(ctx, r.AppID.String()); err != nil {
+				return err
+			}
+			n, err := apply(ctx, r)
+			if err != nil {
+				return fmt.Errorf("event %d (%s): %w", r.ID, r.Kind, err)
+			}
+			written += n
+			handled++
+			if (written >= BatchRows || time.Since(start) >= BatchTime) && i < len(rows)-1 {
+				used := next.Cur
+				if used == "" { // the read closed the range: its snapshot is now next.Prev
+					used = next.Prev
+				}
+				next = events.Cursor{Prev: cur.Prev, Cur: used, After: r.ID, At: cur.At}
+				break
+			}
+		}
+		return events.SaveCheckpoint(ctx, Consumer, partition, next)
+	})
+	return handled, err
+}
+
+// apply runs the effects of one event and returns the number of rows it wrote.
+func apply(ctx context.Context, r events.Row) (int, error) {
+	switch r.Kind {
+	case events.MessageNew:
+		return applyMessageNew(ctx, r)
+	}
+	return 0, nil
+}
+
+// applyMessageNew updates unread counters and last-visible positions (D-09).
+func applyMessageNew(ctx context.Context, r events.Row) (int, error) {
+	tx := drel.MustFromContext(ctx)
+	inChannel := r.Refs["parent_id"] == "" || r.Refs["show_in_channel"] == "true"
+	if !inChannel {
+		return 0, nil
+	}
+	silent := r.Refs["silent"] == "true"
+	n, err := tx.Exec(ctx, `
+		UPDATE channel_members m SET
+			unread_count = m.unread_count + CASE WHEN $5 OR m.user_id = $4 OR m.last_read_seq >= $3
+			                                    OR (m.muted_until IS NOT NULL AND m.muted_until > now()) THEN 0 ELSE 1 END,
+			unread_mentions = m.unread_mentions + CASE WHEN $5 OR m.user_id = $4 OR m.last_read_seq >= $3
+			                                    OR (m.muted_until IS NOT NULL AND m.muted_until > now())
+			                                    OR NOT (m.user_id = ANY(msg.mentions)) THEN 0 ELSE 1 END,
+			last_visible_seq = GREATEST(m.last_visible_seq, $3),
+			last_visible_at = GREATEST(coalesce(m.last_visible_at, msg.created_at), msg.created_at),
+			hidden = false
+		FROM messages msg
+		WHERE m.app_id = $1 AND m.cid = $2 AND m.left_at IS NULL
+		  AND msg.app_id = $1 AND msg.id = $6::uuid
+		  AND (m.banned_until IS NULL OR m.banned_until < now())`,
+		r.AppID, r.CID, r.Seq, r.Refs["user"], silent, r.Refs["message_id"])
+	if err != nil {
+		return 0, fmt.Errorf("update counters: %w", err)
+	}
+	return int(n), nil
+}
