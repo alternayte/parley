@@ -110,7 +110,9 @@ func TestSCN_CHAT_004_MaxMembersAndHidden(t *testing.T) {
 	if !errors.Is(err, channels.ErrTooManyMembers) {
 		t.Fatalf("fourth member: got %v, want too many members", err)
 	}
-	f.Must(t, func(ctx context.Context) error { return channels.SetHidden(ctx, f.Acme.ID(), cid, testkit.ID("ben"), true) })
+	f.Must(t, func(ctx context.Context) error {
+		return channels.SetHidden(ctx, f.Acme.ID(), cid, testkit.ID("ben"), true)
+	})
 	send(t, f, ana, messages.SendInput{CID: cid, Text: "hello"})
 	f.Must(t, func(ctx context.Context) error {
 		m, err := channels.GetMember(ctx, f.Acme.ID(), cid, testkit.ID("ben"))
