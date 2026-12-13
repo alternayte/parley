@@ -5,6 +5,8 @@ import (
 
 	"github.com/alternayte/drel"
 	"github.com/google/uuid"
+
+	"github.com/alternayte/parley/internal/db"
 )
 
 // App is a tenant of the instance. apps is an instance table (no app_id, no RLS).
@@ -45,8 +47,8 @@ type SettingChange struct {
 	Scope                 string     `db:"scope"`
 	AppID                 *uuid.UUID `db:"app_id,index"`
 	Key                   string     `db:"key"`
-	Old                   JSONValue  `db:"old"`
-	New                   JSONValue  `db:"new"`
+	Old                   db.JSON    `db:"old"`
+	New                   db.JSON    `db:"new"`
 	Revision              int        `db:"revision"`
 	ChangedBy             string     `db:"changed_by"`
 }

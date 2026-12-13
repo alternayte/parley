@@ -6,6 +6,7 @@ import (
 	"context"
 
 	"github.com/alternayte/drel"
+	db "github.com/alternayte/parley/internal/db"
 	uuid "github.com/google/uuid"
 )
 
@@ -14,8 +15,8 @@ var SettingChanges = struct {
 	Scope     drel.StringColumn
 	AppID     drel.ComparableColumn[*uuid.UUID]
 	Key       drel.StringColumn
-	Old       drel.ComparableColumn[JSONValue]
-	New       drel.ComparableColumn[JSONValue]
+	Old       drel.ComparableColumn[db.JSON]
+	New       drel.ComparableColumn[db.JSON]
 	Revision  drel.OrderedColumn[int]
 	ChangedBy drel.StringColumn
 	CreatedAt drel.TimeColumn
@@ -25,8 +26,8 @@ var SettingChanges = struct {
 	Scope:     drel.NewStringCol("scope"),
 	AppID:     drel.NewComparableCol[*uuid.UUID]("app_id"),
 	Key:       drel.NewStringCol("key"),
-	Old:       drel.NewComparableCol[JSONValue]("old"),
-	New:       drel.NewComparableCol[JSONValue]("new"),
+	Old:       drel.NewComparableCol[db.JSON]("old"),
+	New:       drel.NewComparableCol[db.JSON]("new"),
 	Revision:  drel.NewOrderedCol[int]("revision"),
 	ChangedBy: drel.NewStringCol("changed_by"),
 	CreatedAt: drel.NewTimeCol("created_at"),
@@ -36,7 +37,7 @@ var SettingChanges = struct {
 func scanSettingchange(row drel.Row) (*SettingChange, error) {
 	p := &SettingChange{}
 	idPtr, createdAtPtr, updatedAtPtr := p.ScanPtrs()
-	err := row.Scan(idPtr, &p.Scope, &p.AppID, &p.Key, drel.JSON[JSONValue]{V: &p.Old}, drel.JSON[JSONValue]{V: &p.New}, &p.Revision, &p.ChangedBy, createdAtPtr, updatedAtPtr)
+	err := row.Scan(idPtr, &p.Scope, &p.AppID, &p.Key, drel.JSON[db.JSON]{V: &p.Old}, drel.JSON[db.JSON]{V: &p.New}, &p.Revision, &p.ChangedBy, createdAtPtr, updatedAtPtr)
 	if err != nil {
 		return nil, err
 	}
@@ -47,8 +48,8 @@ type settingchangeSnapshot struct {
 	Scope     string
 	AppID     *uuid.UUID
 	Key       string
-	Old       JSONValue
-	New       JSONValue
+	Old       db.JSON
+	New       db.JSON
 	Revision  int
 	ChangedBy string
 }
@@ -70,10 +71,10 @@ func diffSettingchange(p *SettingChange, snap any) []drel.FieldChange {
 		changes = append(changes, drel.FieldChange{Column: "key", Value: p.Key})
 	}
 	if !drel.JSONEqual(p.Old, s.Old) {
-		changes = append(changes, drel.FieldChange{Column: "old", Value: drel.JSON[JSONValue]{V: &p.Old}})
+		changes = append(changes, drel.FieldChange{Column: "old", Value: drel.JSON[db.JSON]{V: &p.Old}})
 	}
 	if !drel.JSONEqual(p.New, s.New) {
-		changes = append(changes, drel.FieldChange{Column: "new", Value: drel.JSON[JSONValue]{V: &p.New}})
+		changes = append(changes, drel.FieldChange{Column: "new", Value: drel.JSON[db.JSON]{V: &p.New}})
 	}
 	if p.Revision != s.Revision {
 		changes = append(changes, drel.FieldChange{Column: "revision", Value: p.Revision})
@@ -99,9 +100,9 @@ func settingchangeColumnValue(p *SettingChange, idx int) any {
 	case 3:
 		return p.Key
 	case 4:
-		return drel.JSON[JSONValue]{V: &p.Old}
+		return drel.JSON[db.JSON]{V: &p.Old}
 	case 5:
-		return drel.JSON[JSONValue]{V: &p.New}
+		return drel.JSON[db.JSON]{V: &p.New}
 	case 6:
 		return p.Revision
 	case 7:
@@ -115,7 +116,7 @@ func settingchangeColumnValue(p *SettingChange, idx int) any {
 }
 
 func settingchangeInsertColumns(p *SettingChange) ([]string, []any) {
-	return []string{"scope", "app_id", "key", "old", "new", "revision", "changed_by"}, []any{p.Scope, p.AppID, p.Key, drel.JSON[JSONValue]{V: &p.Old}, drel.JSON[JSONValue]{V: &p.New}, p.Revision, p.ChangedBy}
+	return []string{"scope", "app_id", "key", "old", "new", "revision", "changed_by"}, []any{p.Scope, p.AppID, p.Key, drel.JSON[db.JSON]{V: &p.Old}, drel.JSON[db.JSON]{V: &p.New}, p.Revision, p.ChangedBy}
 }
 
 func settingchangeScanReturning(p *SettingChange, row drel.Row) error {

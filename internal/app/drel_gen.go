@@ -7,6 +7,7 @@ import (
 
 	"github.com/alternayte/drel"
 	apps "github.com/alternayte/parley/internal/apps"
+	users "github.com/alternayte/parley/internal/users"
 )
 
 type DB struct {
@@ -15,6 +16,7 @@ type DB struct {
 	AppSecrets     *apps.AppSecretRepository
 	DataKeys       *apps.DataKeyRepository
 	SettingChanges *apps.SettingChangeRepository
+	Users          *users.UserRepository
 	Modules        Modules
 }
 
@@ -29,12 +31,16 @@ func Open(dsn string, opts ...drel.Option) (*DB, error) {
 		AppSecrets:     &apps.AppSecretRepository{Repository: drel.NewRepository(engine, apps.AppSecretMeta)},
 		DataKeys:       &apps.DataKeyRepository{Repository: drel.NewRepository(engine, apps.DataKeyMeta)},
 		SettingChanges: &apps.SettingChangeRepository{Repository: drel.NewRepository(engine, apps.SettingChangeMeta)},
+		Users:          &users.UserRepository{Repository: drel.NewRepository(engine, users.UserMeta)},
 		Modules: Modules{
 			Apps: AppsRepos{
 				Apps:           &apps.AppRepository{Repository: drel.NewRepository(engine, apps.AppMeta)},
 				AppSecrets:     &apps.AppSecretRepository{Repository: drel.NewRepository(engine, apps.AppSecretMeta)},
 				DataKeys:       &apps.DataKeyRepository{Repository: drel.NewRepository(engine, apps.DataKeyMeta)},
 				SettingChanges: &apps.SettingChangeRepository{Repository: drel.NewRepository(engine, apps.SettingChangeMeta)},
+			},
+			Users: UsersRepos{
+				Users: &users.UserRepository{Repository: drel.NewRepository(engine, users.UserMeta)},
 			},
 		},
 	}, nil
@@ -47,6 +53,7 @@ type TxRepos struct {
 	AppSecrets     *apps.TxAppSecretRepository
 	DataKeys       *apps.TxDataKeyRepository
 	SettingChanges *apps.TxSettingChangeRepository
+	Users          *users.TxUserRepository
 	Modules        TxModules
 }
 
@@ -59,12 +66,16 @@ func (db *DB) Tx(ctx context.Context) TxRepos {
 		AppSecrets:     &apps.TxAppSecretRepository{TxRepository: drel.NewTxRepository(tx, apps.AppSecretMeta)},
 		DataKeys:       &apps.TxDataKeyRepository{TxRepository: drel.NewTxRepository(tx, apps.DataKeyMeta)},
 		SettingChanges: &apps.TxSettingChangeRepository{TxRepository: drel.NewTxRepository(tx, apps.SettingChangeMeta)},
+		Users:          &users.TxUserRepository{TxRepository: drel.NewTxRepository(tx, users.UserMeta)},
 		Modules: TxModules{
 			Apps: AppsTxRepos{
 				Apps:           &apps.TxAppRepository{TxRepository: drel.NewTxRepository(tx, apps.AppMeta)},
 				AppSecrets:     &apps.TxAppSecretRepository{TxRepository: drel.NewTxRepository(tx, apps.AppSecretMeta)},
 				DataKeys:       &apps.TxDataKeyRepository{TxRepository: drel.NewTxRepository(tx, apps.DataKeyMeta)},
 				SettingChanges: &apps.TxSettingChangeRepository{TxRepository: drel.NewTxRepository(tx, apps.SettingChangeMeta)},
+			},
+			Users: UsersTxRepos{
+				Users: &users.TxUserRepository{TxRepository: drel.NewTxRepository(tx, users.UserMeta)},
 			},
 		},
 	}
@@ -86,16 +97,28 @@ type AppsTxRepos struct {
 	SettingChanges *apps.TxSettingChangeRepository
 }
 
+// UsersRepos holds the untracked repositories of the "users" module.
+type UsersRepos struct {
+	Users *users.UserRepository
+}
+
+// UsersTxRepos holds the tracked repositories of the "users" module.
+type UsersTxRepos struct {
+	Users *users.TxUserRepository
+}
+
 // Modules groups the untracked repositories by feature slice, so a slice
 // reaches only its own models.
 type Modules struct {
-	Apps AppsRepos
+	Apps  AppsRepos
+	Users UsersRepos
 }
 
 // TxModules groups the tracked repositories by feature slice. Every set is
 // bound to the same transaction.
 type TxModules struct {
-	Apps AppsTxRepos
+	Apps  AppsTxRepos
+	Users UsersTxRepos
 }
 
 // WithTx runs fn inside a transaction and puts that transaction in the

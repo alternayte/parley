@@ -1,32 +1,5 @@
 package apps
 
-import (
-	"bytes"
-	"encoding/json"
-)
-
-// JSONValue holds any JSON document (old and new values in the settings history).
-type JSONValue struct {
-	Raw json.RawMessage
-}
-
-// MarshalJSON writes the raw document, or null.
-func (v JSONValue) MarshalJSON() ([]byte, error) {
-	if len(v.Raw) == 0 {
-		return []byte("null"), nil
-	}
-	return v.Raw, nil
-}
-
-// UnmarshalJSON keeps a copy of the raw document.
-func (v *JSONValue) UnmarshalJSON(b []byte) error {
-	v.Raw = append(v.Raw[:0], b...)
-	return nil
-}
-
-// Equal reports whether two values hold the same JSON bytes.
-func (v JSONValue) Equal(o JSONValue) bool { return bytes.Equal(v.Raw, o.Raw) }
-
 // Limits are the per-app limits of Appendix B.1.
 type Limits struct {
 	SendsPer10s          int `json:"sends_per_10s"`

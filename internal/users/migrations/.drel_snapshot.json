@@ -1,0 +1,97 @@
+{
+  "tables": [
+    {
+      "name": "users",
+      "columns": [
+        {
+          "name": "app_id",
+          "type": "uuid",
+          "notNull": true,
+          "pk": true
+        },
+        {
+          "name": "id",
+          "type": "text",
+          "notNull": true,
+          "pk": true
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "image",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "custom",
+          "type": "jsonb",
+          "notNull": true
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "locale",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "invisible",
+          "type": "boolean",
+          "notNull": true
+        },
+        {
+          "name": "deactivated_at",
+          "type": "timestamptz",
+          "notNull": false
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamptz",
+          "notNull": false
+        },
+        {
+          "name": "tokens_revoked_before",
+          "type": "timestamptz",
+          "notNull": false
+        },
+        {
+          "name": "last_active_at",
+          "type": "timestamptz",
+          "notNull": false
+        },
+        {
+          "name": "legal_hold",
+          "type": "boolean",
+          "notNull": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        }
+      ],
+      "primaryKey": [
+        "app_id",
+        "id"
+      ]
+    }
+  ]
+}

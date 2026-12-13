@@ -91,7 +91,7 @@ func (s *Service) Create(ctx context.Context, name, actor string) (*Created, err
 		if err != nil {
 			return err
 		}
-		if err := recordChange(ctx, &id, "app", JSONValue{}, mustJSON(map[string]string{"name": name}), 1, actor); err != nil {
+		if err := recordChange(ctx, &id, "app", db.JSON{}, mustJSON(map[string]string{"name": name}), 1, actor); err != nil {
 			return err
 		}
 		out = Created{App: a, Secret: secret}
@@ -103,9 +103,9 @@ func (s *Service) Create(ctx context.Context, name, actor string) (*Created, err
 	return &out, nil
 }
 
-func mustJSON(v any) JSONValue {
+func mustJSON(v any) db.JSON {
 	b, _ := json.Marshal(v)
-	return JSONValue{Raw: b}
+	return db.JSON{Raw: b}
 }
 
 // Get returns an app that is not deleted. apps is an instance table, so any transaction can read it.
@@ -264,7 +264,7 @@ func (s *Service) AddSecret(ctx context.Context, appID uuid.UUID, actor string) 
 				info = SecretInfo{ID: r.ID(), Last4: r.Last4, CreatedAt: r.CreatedAt()}
 			}
 		}
-		return recordChange(ctx, &appID, "secret.add", JSONValue{}, mustJSON(map[string]string{"last4": info.Last4}), 0, actor)
+		return recordChange(ctx, &appID, "secret.add", db.JSON{}, mustJSON(map[string]string{"last4": info.Last4}), 0, actor)
 	})
 	return plain, info, err
 }
@@ -314,7 +314,7 @@ func (s *Service) RevokeSecret(ctx context.Context, appID, secretID uuid.UUID, a
 		}
 		now := time.Now().UTC()
 		target.RevokedAt = &now
-		return recordChange(ctx, &appID, "secret.revoke", mustJSON(map[string]string{"last4": target.Last4}), JSONValue{}, 0, actor)
+		return recordChange(ctx, &appID, "secret.revoke", mustJSON(map[string]string{"last4": target.Last4}), db.JSON{}, 0, actor)
 	})
 }
 
@@ -350,7 +350,7 @@ func (s *Service) RevokeTokens(ctx context.Context, appID uuid.UUID, actor strin
 		}
 		now := time.Now().UTC()
 		a.TokensRevokedAt = &now
-		return recordChange(ctx, &appID, "tokens_revoked_at", JSONValue{}, mustJSON(now), 0, actor)
+		return recordChange(ctx, &appID, "tokens_revoked_at", db.JSON{}, mustJSON(now), 0, actor)
 	})
 }
 
@@ -400,7 +400,7 @@ func (s *Service) UpdateSettings(ctx context.Context, appID uuid.UUID, patch map
 		a.SettingsRevision++
 		slices.SortFunc(changes, func(x, y change) int { return strings.Compare(x.key, y.key) })
 		for _, c := range changes {
-			if err := recordChange(ctx, &appID, c.key, JSONValue{Raw: c.old}, JSONValue{Raw: c.new}, a.SettingsRevision, actor); err != nil {
+			if err := recordChange(ctx, &appID, c.key, db.JSON{Raw: c.old}, db.JSON{Raw: c.new}, a.SettingsRevision, actor); err != nil {
 				return err
 			}
 		}
@@ -469,7 +469,7 @@ func History(ctx context.Context, appID uuid.UUID, limit int) ([]*SettingChange,
 	return list, nil
 }
 
-func recordChange(ctx context.Context, appID *uuid.UUID, key string, old, new JSONValue, revision int, actor string) error {
+func recordChange(ctx context.Context, appID *uuid.UUID, key string, old, new db.JSON, revision int, actor string) error {
 	scope := "instance"
 	if appID != nil {
 		scope = "app"
