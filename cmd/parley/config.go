@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -32,7 +33,7 @@ func readConfigFile(path string) (json.RawMessage, error) {
 	if doc == nil {
 		doc = map[string]any{}
 	}
-	if doc, err = expandEnv(doc); err != nil {
+	if doc, err = expandRefs(doc, filepath.Dir(path)); err != nil {
 		return nil, usageErr("%s: %v", path, err)
 	}
 	body, err := json.Marshal(map[string]any{"config": doc})
@@ -145,13 +146,28 @@ func exportCmd(ctx context.Context, args []string) error {
 	return os.WriteFile(dest, text, 0o644)
 }
 
-var envRef = regexp.MustCompile(`^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$`)
+var (
+	envRef  = regexp.MustCompile(`^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$`)
+	fileRef = regexp.MustCompile(`^\$\{file:([^}]+)\}$`)
+)
 
-// expandEnv replaces every string value that is exactly ${NAME} with the environment variable NAME, so that a
-// parley.yaml file in a repository holds no credentials.
-func expandEnv(v any) (any, error) {
+// expandRefs replaces every string value that is exactly ${NAME} with the environment variable NAME, and every
+// value ${file:PATH} with the content of the file (a relative PATH starts at dir), so that a parley.yaml file in a
+// repository holds no credentials.
+func expandRefs(v any, dir string) (any, error) {
 	switch x := v.(type) {
 	case string:
+		if m := fileRef.FindStringSubmatch(x); m != nil {
+			p := m[1]
+			if !filepath.IsAbs(p) {
+				p = filepath.Join(dir, p)
+			}
+			b, err := os.ReadFile(p)
+			if err != nil {
+				return nil, fmt.Errorf("read %s: %w", m[1], err)
+			}
+			return string(b), nil
+		}
 		m := envRef.FindStringSubmatch(x)
 		if m == nil {
 			return x, nil
@@ -163,7 +179,7 @@ func expandEnv(v any) (any, error) {
 		return val, nil
 	case map[string]any:
 		for k, e := range x {
-			r, err := expandEnv(e)
+			r, err := expandRefs(e, dir)
 			if err != nil {
 				return nil, err
 			}
@@ -172,7 +188,7 @@ func expandEnv(v any) (any, error) {
 		return x, nil
 	case []any:
 		for i, e := range x {
-			r, err := expandEnv(e)
+			r, err := expandRefs(e, dir)
 			if err != nil {
 				return nil, err
 			}
