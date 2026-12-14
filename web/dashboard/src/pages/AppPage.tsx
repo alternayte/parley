@@ -20,8 +20,10 @@ import {
 import { t } from "../copy";
 import { CopyValue, ErrorText, Link, useAction } from "../ui";
 import { ChannelsPage } from "./Channels";
+import { HooksPage } from "./Hooks";
 import { PoliciesPage } from "./Policies";
 import { PolicyEditorPage } from "./PolicyEditor";
+import { WebhooksPage } from "./Webhooks";
 
 export function AppPage({ id, account, section, sub }: { id: string; account: AccountOutBody; section?: string; sub?: string }) {
   const [app, setApp] = useState<AppView | null>(null);
@@ -239,6 +241,12 @@ export function AppPage({ id, account, section, sub }: { id: string; account: Ac
     { to: base, label: t("nav.overview"), on: !section },
     { to: `${base}/policies`, label: t("nav.policies"), on: section === "policies" },
     { to: `${base}/channels`, label: t("nav.channels"), on: section === "channels" },
+    ...(admin
+      ? [
+          { to: `${base}/webhooks`, label: t("nav.webhooks"), on: section === "webhooks" },
+          { to: `${base}/hooks`, label: t("nav.hooks"), on: section === "hooks" },
+        ]
+      : []),
   ];
   const body =
     section === "policies" ? (
@@ -249,6 +257,10 @@ export function AppPage({ id, account, section, sub }: { id: string; account: Ac
       )
     ) : section === "channels" ? (
       <ChannelsPage app={app} />
+    ) : section === "webhooks" && admin ? (
+      <WebhooksPage app={app} />
+    ) : section === "hooks" && admin ? (
+      <HooksPage app={app} />
     ) : null;
   return (
     <div className="app">

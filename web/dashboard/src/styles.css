@@ -558,3 +558,28 @@ pre.json {
 .records .row {
   margin: 12px 0;
 }
+
+/* A group of checkboxes in a form: scopes, ingest apps. */
+fieldset {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 8px 14px 4px;
+  margin: 12px 0;
+}
+fieldset legend {
+  padding: 0 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* Narrow screens: a wide table scrolls sideways inside the page. */
+@media (max-width: 640px) {
+  .shell header.top,
+  .shell header.top nav {
+    flex-wrap: wrap;
+  }
+  table {
+    display: block;
+    overflow-x: auto;
+  }
+}
