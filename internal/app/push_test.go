@@ -15,6 +15,7 @@ import (
 	"github.com/alternayte/parley/internal/db/dbtest"
 	"github.com/alternayte/parley/internal/fakes/apns"
 	"github.com/alternayte/parley/internal/fakes/fcm"
+	"github.com/alternayte/parley/internal/fakes/receiver"
 	"github.com/alternayte/parley/internal/fakes/webpush"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/outbound"
@@ -357,5 +358,50 @@ func TestSCN_CHAT_015_SilentMessagesMakeNoPush(t *testing.T) {
 	time.Sleep(time.Second)
 	if got := pushMessageIDs(fk, "fcm-ben"); len(got) != 1 || got[0] != loud {
 		t.Fatalf("pushes %v, want only the normal message %v", got, loud)
+	}
+}
+
+func TestSCN_NTF_007_DelegatePush(t *testing.T) {
+	t.Parallel()
+	f := testkit.NewFixture(t)
+	fk := newPushFakes(t)
+	n, _ := pushNode(t, f, fk, "all")
+	n.S.Deliverer.Guard.AllowPrivate = true // the webhook receiver listens on loopback
+	srv := n.server(t, f.Acme)
+	fk.providers(t, srv)
+	if _, err := f.Apps.UpdateSettings(context.Background(), f.Acme.ID(),
+		map[string]json.RawMessage{"push_mode": json.RawMessage(`"delegate"`)}, "test"); err != nil {
+		t.Fatal(err)
+	}
+	rcv := receiver.New()
+	defer rcv.Close()
+	createHook(t, srv, rcv.URL()+"/full", map[string]any{"events": []string{"notification.push_requested"}})
+	ben := testkit.ID("ben")
+	srv.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": "messaging", "id": "t1", "name": "Launch", "members": members("ana", "ben")})
+	n.user(t, f.Acme, ben).must(http.StatusCreated, "POST", "/v1/devices", map[string]any{"kind": "fcm", "token": "fcm-ben"})
+	n.user(t, f.Acme, testkit.ID("ana")).must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": "over to you"})
+
+	waitUntil(t, 20*time.Second, func() bool { return len(rcv.Requests("/full")) > 0 }, "the webhook gets notification.push_requested")
+	var ev struct {
+		Type         string `json:"type"`
+		Recipient    string `json:"recipient"`
+		Badge        *int   `json:"badge"`
+		CauseEventID int64  `json:"cause_event_id"`
+		Push         *struct {
+			Title string            `json:"title"`
+			Body  string            `json:"body"`
+			Data  map[string]string `json:"data"`
+		} `json:"push"`
+	}
+	if err := json.Unmarshal(rcv.Requests("/full")[0].Body, &ev); err != nil {
+		t.Fatal(err)
+	}
+	if ev.Type != "notification.push_requested" || ev.Recipient != string(ben) || ev.Badge == nil || *ev.Badge != 1 || ev.CauseEventID == 0 ||
+		ev.Push == nil || ev.Push.Title != "Launch" || ev.Push.Body != testkit.People["ana"].Name+": over to you" || ev.Push.Data["cid"] != "messaging:t1" {
+		t.Fatalf("delegate event %s", rcv.Requests("/full")[0].Body)
+	}
+	time.Sleep(time.Second)
+	if d := fk.FCM.Deliveries(); len(d) != 0 {
+		t.Fatalf("delegate mode called FCM %d times", len(d))
 	}
 }

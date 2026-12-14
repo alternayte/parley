@@ -26,6 +26,11 @@ type Event struct {
 	Notification   *Notification `json:"notification,omitempty" doc:"notification.new: the new notification"`
 	NotificationID string        `json:"notification_id,omitempty" doc:"notification.read and notification.deleted: the notification"`
 	All            bool          `json:"all,omitempty" doc:"notification.read: every notification of the user is read"`
+	// Delegate mode (§13.4): only full webhooks and bridges get these events.
+	Recipient    string       `json:"recipient,omitempty" parley:"recipient" doc:"notification.push_requested: the user to notify"`
+	Push         *PushContent `json:"push,omitempty" doc:"notification.push_requested: the rendered title, body and data; left out for a badge update"`
+	Badge        *int         `json:"badge,omitempty" doc:"notification.push_requested: the badge number for the recipient"`
+	CauseEventID int64        `json:"cause_event_id,omitempty" doc:"notification.push_requested: the event that caused it"`
 }
 
 // Reaction is one reaction in a reaction.new or reaction.deleted event.

@@ -154,6 +154,14 @@ export type BridgePayload = {
      */
     all?: boolean;
     app_id: string;
+    /**
+     * notification.push_requested: the badge number for the recipient
+     */
+    badge?: number;
+    /**
+     * notification.push_requested: the event that caused it
+     */
+    cause_event_id?: number;
     channel?: Channel;
     cid?: string;
     created_at?: string;
@@ -177,6 +185,10 @@ export type BridgePayload = {
      * typing in a thread: the parent message
      */
     parent_id?: string;
+    /**
+     * notification.push_requested: the rendered title, body and data; left out for a badge update
+     */
+    push?: PushContent;
     reaction?: Reaction;
     /**
      * message.read in a policy channel with receipts count: the members who read up to last_read_seq
@@ -186,6 +198,10 @@ export type BridgePayload = {
      * channel.stage_changed: stage, signed or upgraded
      */
     reason?: string;
+    /**
+     * notification.push_requested: the user to notify
+     */
+    recipient?: string;
     seq?: number;
     type: 'message.new' | 'message.updated' | 'message.deleted' | 'message.read' | 'reaction.new' | 'reaction.deleted' | 'channel.created' | 'channel.updated' | 'channel.deleted' | 'channel.truncated' | 'channel.hidden' | 'channel.visible' | 'channel.stage_changed' | 'member.added' | 'member.removed' | 'member.updated' | 'user.presence.changed' | 'user.updated' | 'user.banned' | 'user.unbanned' | 'user.deleted' | 'notification.new' | 'notification.read' | 'notification.deleted' | 'flag.new' | 'report.new' | 'notification.push_requested' | 'notification.email_requested' | 'channel.legal_hold_changed' | 'webhook.test';
     user?: Participant;
@@ -800,6 +816,14 @@ export type Event = {
      * notification.read: every notification of the user is read
      */
     all?: boolean;
+    /**
+     * notification.push_requested: the badge number for the recipient
+     */
+    badge?: number;
+    /**
+     * notification.push_requested: the event that caused it
+     */
+    cause_event_id?: number;
     channel?: Channel;
     cid?: string;
     created_at?: string;
@@ -822,6 +846,10 @@ export type Event = {
      * typing in a thread: the parent message
      */
     parent_id?: string;
+    /**
+     * notification.push_requested: the rendered title, body and data; left out for a badge update
+     */
+    push?: PushContent;
     reaction?: Reaction;
     /**
      * message.read in a policy channel with receipts count: the members who read up to last_read_seq
@@ -831,6 +859,10 @@ export type Event = {
      * channel.stage_changed: stage, signed or upgraded
      */
     reason?: string;
+    /**
+     * notification.push_requested: the user to notify
+     */
+    recipient?: string;
     seq?: number;
     type: 'message.new' | 'message.updated' | 'message.deleted' | 'message.read' | 'reaction.new' | 'reaction.deleted' | 'channel.created' | 'channel.updated' | 'channel.deleted' | 'channel.truncated' | 'channel.hidden' | 'channel.visible' | 'channel.stage_changed' | 'member.added' | 'member.removed' | 'member.updated' | 'user.presence.changed' | 'user.updated' | 'user.banned' | 'user.unbanned' | 'user.deleted' | 'notification.new' | 'notification.read' | 'notification.deleted' | 'flag.new' | 'report.new' | 'notification.push_requested' | 'notification.email_requested' | 'channel.legal_hold_changed' | 'webhook.test' | 'typing.start' | 'typing.stop';
     user?: Participant;
@@ -1622,6 +1654,17 @@ export type ProviderTestInBody = {
     user_id?: string;
 };
 
+export type PushContent = {
+    body: string;
+    /**
+     * IDs only: cid, message_id or notification_id
+     */
+    data: {
+        [key: string]: string;
+    };
+    title: string;
+};
+
 export type PushProviderList = {
     /**
      * A URL to the JSON Schema for this object.
@@ -2308,6 +2351,14 @@ export type WebhookPayload = {
      * notification.read: every notification of the user is read
      */
     all?: boolean;
+    /**
+     * notification.push_requested: the badge number for the recipient
+     */
+    badge?: number;
+    /**
+     * notification.push_requested: the event that caused it
+     */
+    cause_event_id?: number;
     channel?: Channel;
     cid?: string;
     created_at?: string;
@@ -2331,6 +2382,10 @@ export type WebhookPayload = {
      * typing in a thread: the parent message
      */
     parent_id?: string;
+    /**
+     * notification.push_requested: the rendered title, body and data; left out for a badge update
+     */
+    push?: PushContent;
     reaction?: Reaction;
     /**
      * message.read in a policy channel with receipts count: the members who read up to last_read_seq
@@ -2340,6 +2395,10 @@ export type WebhookPayload = {
      * channel.stage_changed: stage, signed or upgraded
      */
     reason?: string;
+    /**
+     * notification.push_requested: the user to notify
+     */
+    recipient?: string;
     seq?: number;
     type: 'message.new' | 'message.updated' | 'message.deleted' | 'message.read' | 'reaction.new' | 'reaction.deleted' | 'channel.created' | 'channel.updated' | 'channel.deleted' | 'channel.truncated' | 'channel.hidden' | 'channel.visible' | 'channel.stage_changed' | 'member.added' | 'member.removed' | 'member.updated' | 'user.presence.changed' | 'user.updated' | 'user.banned' | 'user.unbanned' | 'user.deleted' | 'notification.new' | 'notification.read' | 'notification.deleted' | 'flag.new' | 'report.new' | 'notification.push_requested' | 'notification.email_requested' | 'channel.legal_hold_changed' | 'webhook.test';
     user?: Participant;
@@ -2448,6 +2507,14 @@ export type BridgePayloadWritable = {
      */
     all?: boolean;
     app_id: string;
+    /**
+     * notification.push_requested: the badge number for the recipient
+     */
+    badge?: number;
+    /**
+     * notification.push_requested: the event that caused it
+     */
+    cause_event_id?: number;
     channel?: ChannelWritable;
     cid?: string;
     created_at?: string;
@@ -2471,6 +2538,10 @@ export type BridgePayloadWritable = {
      * typing in a thread: the parent message
      */
     parent_id?: string;
+    /**
+     * notification.push_requested: the rendered title, body and data; left out for a badge update
+     */
+    push?: PushContent;
     reaction?: ReactionWritable;
     /**
      * message.read in a policy channel with receipts count: the members who read up to last_read_seq
@@ -2480,6 +2551,10 @@ export type BridgePayloadWritable = {
      * channel.stage_changed: stage, signed or upgraded
      */
     reason?: string;
+    /**
+     * notification.push_requested: the user to notify
+     */
+    recipient?: string;
     seq?: number;
     type: 'message.new' | 'message.updated' | 'message.deleted' | 'message.read' | 'reaction.new' | 'reaction.deleted' | 'channel.created' | 'channel.updated' | 'channel.deleted' | 'channel.truncated' | 'channel.hidden' | 'channel.visible' | 'channel.stage_changed' | 'member.added' | 'member.removed' | 'member.updated' | 'user.presence.changed' | 'user.updated' | 'user.banned' | 'user.unbanned' | 'user.deleted' | 'notification.new' | 'notification.read' | 'notification.deleted' | 'flag.new' | 'report.new' | 'notification.push_requested' | 'notification.email_requested' | 'channel.legal_hold_changed' | 'webhook.test';
     user?: ParticipantWritable;
@@ -2843,6 +2918,14 @@ export type EventWritable = {
      * notification.read: every notification of the user is read
      */
     all?: boolean;
+    /**
+     * notification.push_requested: the badge number for the recipient
+     */
+    badge?: number;
+    /**
+     * notification.push_requested: the event that caused it
+     */
+    cause_event_id?: number;
     channel?: ChannelWritable;
     cid?: string;
     created_at?: string;
@@ -2865,6 +2948,10 @@ export type EventWritable = {
      * typing in a thread: the parent message
      */
     parent_id?: string;
+    /**
+     * notification.push_requested: the rendered title, body and data; left out for a badge update
+     */
+    push?: PushContent;
     reaction?: ReactionWritable;
     /**
      * message.read in a policy channel with receipts count: the members who read up to last_read_seq
@@ -2874,6 +2961,10 @@ export type EventWritable = {
      * channel.stage_changed: stage, signed or upgraded
      */
     reason?: string;
+    /**
+     * notification.push_requested: the user to notify
+     */
+    recipient?: string;
     seq?: number;
     type: 'message.new' | 'message.updated' | 'message.deleted' | 'message.read' | 'reaction.new' | 'reaction.deleted' | 'channel.created' | 'channel.updated' | 'channel.deleted' | 'channel.truncated' | 'channel.hidden' | 'channel.visible' | 'channel.stage_changed' | 'member.added' | 'member.removed' | 'member.updated' | 'user.presence.changed' | 'user.updated' | 'user.banned' | 'user.unbanned' | 'user.deleted' | 'notification.new' | 'notification.read' | 'notification.deleted' | 'flag.new' | 'report.new' | 'notification.push_requested' | 'notification.email_requested' | 'channel.legal_hold_changed' | 'webhook.test' | 'typing.start' | 'typing.stop';
     user?: ParticipantWritable;
@@ -3657,6 +3748,14 @@ export type WebhookPayloadWritable = {
      * notification.read: every notification of the user is read
      */
     all?: boolean;
+    /**
+     * notification.push_requested: the badge number for the recipient
+     */
+    badge?: number;
+    /**
+     * notification.push_requested: the event that caused it
+     */
+    cause_event_id?: number;
     channel?: ChannelWritable;
     cid?: string;
     created_at?: string;
@@ -3680,6 +3779,10 @@ export type WebhookPayloadWritable = {
      * typing in a thread: the parent message
      */
     parent_id?: string;
+    /**
+     * notification.push_requested: the rendered title, body and data; left out for a badge update
+     */
+    push?: PushContent;
     reaction?: ReactionWritable;
     /**
      * message.read in a policy channel with receipts count: the members who read up to last_read_seq
@@ -3689,6 +3792,10 @@ export type WebhookPayloadWritable = {
      * channel.stage_changed: stage, signed or upgraded
      */
     reason?: string;
+    /**
+     * notification.push_requested: the user to notify
+     */
+    recipient?: string;
     seq?: number;
     type: 'message.new' | 'message.updated' | 'message.deleted' | 'message.read' | 'reaction.new' | 'reaction.deleted' | 'channel.created' | 'channel.updated' | 'channel.deleted' | 'channel.truncated' | 'channel.hidden' | 'channel.visible' | 'channel.stage_changed' | 'member.added' | 'member.removed' | 'member.updated' | 'user.presence.changed' | 'user.updated' | 'user.banned' | 'user.unbanned' | 'user.deleted' | 'notification.new' | 'notification.read' | 'notification.deleted' | 'flag.new' | 'report.new' | 'notification.push_requested' | 'notification.email_requested' | 'channel.legal_hold_changed' | 'webhook.test';
     user?: ParticipantWritable;

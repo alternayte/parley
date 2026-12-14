@@ -62,7 +62,7 @@ func (d *Deliverer) push(ctx context.Context, rowID uuid.UUID, j PushJob) error 
 				return nil
 			}
 		}
-		if count, err = badge(ctx, j.AppID, user); err != nil {
+		if count, err = render.Badge(ctx, j.AppID, user); err != nil {
 			return err
 		}
 		if devices, err = users.Devices(ctx, d.Keys, j.AppID, user); err != nil {

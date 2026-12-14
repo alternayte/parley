@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 
 	"github.com/google/uuid"
@@ -313,6 +314,8 @@ func eventsFor(ctx context.Context, keys *apps.Keyring, r events.Row, viewers []
 					return err
 				}
 			}
+		case events.NotificationPushRequested:
+			return pushRequested(ctx, keys, r, base, viewers, put)
 		case events.UserUpdated, events.UserDeleted, events.UserPresenceChanged:
 			profiles, err := channels.Profiles(ctx, r.AppID, []ids.UserID{ids.UserID(r.UserID)})
 			if err != nil {
@@ -367,4 +370,43 @@ func userIDs(viewers []Viewer) []ids.UserID {
 		}
 	}
 	return out
+}
+
+// pushRequested renders a delegate push (§13.4) for full backends only: the content renders through the resolver
+// for the recipient, as a built-in push would. Nothing renders when the recipient may no longer see the cause.
+func pushRequested(ctx context.Context, keys *apps.Keyring, r events.Row, base Event, viewers []Viewer, put func(Viewer, Event) error) error {
+	recipient := ids.UserID(r.Refs["recipient"])
+	causeID, err := strconv.ParseInt(r.Refs["event_log_id"], 10, 64)
+	if err != nil {
+		return fmt.Errorf("event %d: event_log_id: %w", r.ID, err)
+	}
+	cause, err := events.Get(ctx, causeID)
+	if errors.Is(err, events.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	e := base
+	e.Recipient, e.CauseEventID, e.CID = string(recipient), causeID, cause.CID
+	if r.Refs["badge_only"] != "true" {
+		content, ok, err := Push(ctx, keys, cause, recipient)
+		if err != nil || !ok {
+			return err
+		}
+		e.Push = &content
+	}
+	badge, err := Badge(ctx, r.AppID, recipient)
+	if err != nil {
+		return err
+	}
+	e.Badge = &badge
+	for _, v := range viewers {
+		if v.Server {
+			if err := put(v, e); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

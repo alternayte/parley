@@ -1,0 +1,24 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "body": {
+      "type": "string"
+    },
+    "data": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "IDs only: cid, message_id or notification_id",
+      "type": "object"
+    },
+    "title": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "title",
+    "body",
+    "data"
+  ],
+  "type": "object"
+}

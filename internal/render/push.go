@@ -140,3 +140,17 @@ func Push(ctx context.Context, keys *apps.Keyring, r events.Row, recipient ids.U
 	title := channel
 	return PushContent{Title: title, Body: body, Data: map[string]string{"cid": r.CID, "message_id": m.ID().String()}}, true, nil
 }
+
+// Badge is the number on the app icon: unread messages in channels that are not muted, and unread notifications
+// (§13.2), at most 999.
+func Badge(ctx context.Context, appID uuid.UUID, user ids.UserID) (int, error) {
+	total, _, err := messages.UnreadTotal(ctx, appID, user)
+	if err != nil {
+		return 0, err
+	}
+	_, unread, err := notifications.Counts(ctx, appID, user)
+	if err != nil {
+		return 0, err
+	}
+	return min(total+unread, 999), nil
+}

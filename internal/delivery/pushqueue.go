@@ -210,16 +210,3 @@ func pushForNotification(ctx context.Context, r events.Row) (int, error) {
 	}
 	return 1, requestPush(ctx, mode, r, n.UserID, false)
 }
-
-// badge is the number on the app icon: unread messages in channels that are not muted, and unread notifications.
-func badge(ctx context.Context, appID uuid.UUID, user ids.UserID) (int, error) {
-	total, _, err := messages.UnreadTotal(ctx, appID, user)
-	if err != nil {
-		return 0, err
-	}
-	_, unread, err := notifications.Counts(ctx, appID, user)
-	if err != nil {
-		return 0, err
-	}
-	return min(total+unread, 999), nil
-}

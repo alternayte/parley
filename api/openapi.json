@@ -424,6 +424,16 @@
           "app_id": {
             "type": "string"
           },
+          "badge": {
+            "description": "notification.push_requested: the badge number for the recipient",
+            "format": "int64",
+            "type": "integer"
+          },
+          "cause_event_id": {
+            "description": "notification.push_requested: the event that caused it",
+            "format": "int64",
+            "type": "integer"
+          },
           "channel": {
             "$ref": "#/components/schemas/Channel"
           },
@@ -464,6 +474,10 @@
             "description": "typing in a thread: the parent message",
             "type": "string"
           },
+          "push": {
+            "$ref": "#/components/schemas/PushContent",
+            "description": "notification.push_requested: the rendered title, body and data; left out for a badge update"
+          },
           "reaction": {
             "$ref": "#/components/schemas/Reaction"
           },
@@ -474,6 +488,10 @@
           },
           "reason": {
             "description": "channel.stage_changed: stage, signed or upgraded",
+            "type": "string"
+          },
+          "recipient": {
+            "description": "notification.push_requested: the user to notify",
             "type": "string"
           },
           "seq": {
@@ -2183,6 +2201,16 @@
             "description": "notification.read: every notification of the user is read",
             "type": "boolean"
           },
+          "badge": {
+            "description": "notification.push_requested: the badge number for the recipient",
+            "format": "int64",
+            "type": "integer"
+          },
+          "cause_event_id": {
+            "description": "notification.push_requested: the event that caused it",
+            "format": "int64",
+            "type": "integer"
+          },
           "channel": {
             "$ref": "#/components/schemas/Channel"
           },
@@ -2219,6 +2247,10 @@
             "description": "typing in a thread: the parent message",
             "type": "string"
           },
+          "push": {
+            "$ref": "#/components/schemas/PushContent",
+            "description": "notification.push_requested: the rendered title, body and data; left out for a badge update"
+          },
           "reaction": {
             "$ref": "#/components/schemas/Reaction"
           },
@@ -2229,6 +2261,10 @@
           },
           "reason": {
             "description": "channel.stage_changed: stage, signed or upgraded",
+            "type": "string"
+          },
+          "recipient": {
+            "description": "notification.push_requested: the user to notify",
             "type": "string"
           },
           "seq": {
@@ -4437,6 +4473,30 @@
         },
         "type": "object"
       },
+      "PushContent": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "data": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "IDs only: cid, message_id or notification_id",
+            "type": "object"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "body",
+          "data"
+        ],
+        "type": "object"
+      },
       "PushProviderList": {
         "additionalProperties": false,
         "properties": {
@@ -6363,6 +6423,16 @@
             "description": "notification.read: every notification of the user is read",
             "type": "boolean"
           },
+          "badge": {
+            "description": "notification.push_requested: the badge number for the recipient",
+            "format": "int64",
+            "type": "integer"
+          },
+          "cause_event_id": {
+            "description": "notification.push_requested: the event that caused it",
+            "format": "int64",
+            "type": "integer"
+          },
           "channel": {
             "$ref": "#/components/schemas/Channel"
           },
@@ -6403,6 +6473,10 @@
             "description": "typing in a thread: the parent message",
             "type": "string"
           },
+          "push": {
+            "$ref": "#/components/schemas/PushContent",
+            "description": "notification.push_requested: the rendered title, body and data; left out for a badge update"
+          },
           "reaction": {
             "$ref": "#/components/schemas/Reaction"
           },
@@ -6413,6 +6487,10 @@
           },
           "reason": {
             "description": "channel.stage_changed: stage, signed or upgraded",
+            "type": "string"
+          },
+          "recipient": {
+            "description": "notification.push_requested: the user to notify",
             "type": "string"
           },
           "seq": {

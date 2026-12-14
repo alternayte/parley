@@ -667,8 +667,14 @@ type BlocklistRef struct {
 // BridgePayload defines model for BridgePayload.
 type BridgePayload struct {
 	// All notification.read: every notification of the user is read
-	All          *bool         `json:"all,omitempty"`
-	AppId        string        `json:"app_id"`
+	All   *bool  `json:"all,omitempty"`
+	AppId string `json:"app_id"`
+
+	// Badge notification.push_requested: the badge number for the recipient
+	Badge *int64 `json:"badge,omitempty"`
+
+	// CauseEventId notification.push_requested: the event that caused it
+	CauseEventId *int64        `json:"cause_event_id,omitempty"`
 	Channel      *Channel      `json:"channel,omitempty"`
 	Cid          *string       `json:"cid,omitempty"`
 	CreatedAt    *time.Time    `json:"created_at,omitempty"`
@@ -685,17 +691,21 @@ type BridgePayload struct {
 	Online *bool `json:"online,omitempty"`
 
 	// ParentId typing in a thread: the parent message
-	ParentId *string   `json:"parent_id,omitempty"`
-	Reaction *Reaction `json:"reaction,omitempty"`
+	ParentId *string      `json:"parent_id,omitempty"`
+	Push     *PushContent `json:"push,omitempty"`
+	Reaction *Reaction    `json:"reaction,omitempty"`
 
 	// ReadCount message.read in a policy channel with receipts count: the members who read up to last_read_seq
 	ReadCount *int64 `json:"read_count,omitempty"`
 
 	// Reason channel.stage_changed: stage, signed or upgraded
-	Reason *string           `json:"reason,omitempty"`
-	Seq    *int64            `json:"seq,omitempty"`
-	Type   BridgePayloadType `json:"type"`
-	User   *Participant      `json:"user,omitempty"`
+	Reason *string `json:"reason,omitempty"`
+
+	// Recipient notification.push_requested: the user to notify
+	Recipient *string           `json:"recipient,omitempty"`
+	Seq       *int64            `json:"seq,omitempty"`
+	Type      BridgePayloadType `json:"type"`
+	User      *Participant      `json:"user,omitempty"`
 }
 
 // BridgePayloadType defines model for BridgePayload.Type.
@@ -1249,7 +1259,13 @@ type ErrorResponse struct {
 // Event defines model for Event.
 type Event struct {
 	// All notification.read: every notification of the user is read
-	All          *bool         `json:"all,omitempty"`
+	All *bool `json:"all,omitempty"`
+
+	// Badge notification.push_requested: the badge number for the recipient
+	Badge *int64 `json:"badge,omitempty"`
+
+	// CauseEventId notification.push_requested: the event that caused it
+	CauseEventId *int64        `json:"cause_event_id,omitempty"`
 	Channel      *Channel      `json:"channel,omitempty"`
 	Cid          *string       `json:"cid,omitempty"`
 	CreatedAt    *time.Time    `json:"created_at,omitempty"`
@@ -1265,17 +1281,21 @@ type Event struct {
 	Online *bool `json:"online,omitempty"`
 
 	// ParentId typing in a thread: the parent message
-	ParentId *string   `json:"parent_id,omitempty"`
-	Reaction *Reaction `json:"reaction,omitempty"`
+	ParentId *string      `json:"parent_id,omitempty"`
+	Push     *PushContent `json:"push,omitempty"`
+	Reaction *Reaction    `json:"reaction,omitempty"`
 
 	// ReadCount message.read in a policy channel with receipts count: the members who read up to last_read_seq
 	ReadCount *int64 `json:"read_count,omitempty"`
 
 	// Reason channel.stage_changed: stage, signed or upgraded
-	Reason *string      `json:"reason,omitempty"`
-	Seq    *int64       `json:"seq,omitempty"`
-	Type   EventType    `json:"type"`
-	User   *Participant `json:"user,omitempty"`
+	Reason *string `json:"reason,omitempty"`
+
+	// Recipient notification.push_requested: the user to notify
+	Recipient *string      `json:"recipient,omitempty"`
+	Seq       *int64       `json:"seq,omitempty"`
+	Type      EventType    `json:"type"`
+	User      *Participant `json:"user,omitempty"`
 }
 
 // EventType defines model for Event.Type.
@@ -2064,6 +2084,15 @@ type ProviderTestInBody struct {
 	UserId *string `json:"user_id,omitempty"`
 }
 
+// PushContent defines model for PushContent.
+type PushContent struct {
+	Body string `json:"body"`
+
+	// Data IDs only: cid, message_id or notification_id
+	Data  map[string]string `json:"data"`
+	Title string            `json:"title"`
+}
+
 // PushProviderList defines model for PushProviderList.
 type PushProviderList struct {
 	// Schema A URL to the JSON Schema for this object.
@@ -2724,7 +2753,13 @@ type WebhookList struct {
 // WebhookPayload defines model for WebhookPayload.
 type WebhookPayload struct {
 	// All notification.read: every notification of the user is read
-	All          *bool         `json:"all,omitempty"`
+	All *bool `json:"all,omitempty"`
+
+	// Badge notification.push_requested: the badge number for the recipient
+	Badge *int64 `json:"badge,omitempty"`
+
+	// CauseEventId notification.push_requested: the event that caused it
+	CauseEventId *int64        `json:"cause_event_id,omitempty"`
 	Channel      *Channel      `json:"channel,omitempty"`
 	Cid          *string       `json:"cid,omitempty"`
 	CreatedAt    *time.Time    `json:"created_at,omitempty"`
@@ -2741,14 +2776,18 @@ type WebhookPayload struct {
 	Online *bool `json:"online,omitempty"`
 
 	// ParentId typing in a thread: the parent message
-	ParentId *string   `json:"parent_id,omitempty"`
-	Reaction *Reaction `json:"reaction,omitempty"`
+	ParentId *string      `json:"parent_id,omitempty"`
+	Push     *PushContent `json:"push,omitempty"`
+	Reaction *Reaction    `json:"reaction,omitempty"`
 
 	// ReadCount message.read in a policy channel with receipts count: the members who read up to last_read_seq
 	ReadCount *int64 `json:"read_count,omitempty"`
 
 	// Reason channel.stage_changed: stage, signed or upgraded
-	Reason    *string            `json:"reason,omitempty"`
+	Reason *string `json:"reason,omitempty"`
+
+	// Recipient notification.push_requested: the user to notify
+	Recipient *string            `json:"recipient,omitempty"`
 	Seq       *int64             `json:"seq,omitempty"`
 	Type      WebhookPayloadType `json:"type"`
 	User      *Participant       `json:"user,omitempty"`

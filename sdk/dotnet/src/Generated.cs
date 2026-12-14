@@ -16394,6 +16394,18 @@ namespace Parley.Server.Sdk
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
         public string App_id { get; set; } = default!;
 
+        /// <summary>
+        /// notification.push_requested: the badge number for the recipient
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("badge")]
+        public long? Badge { get; set; } = default!;
+
+        /// <summary>
+        /// notification.push_requested: the event that caused it
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("cause_event_id")]
+        public long? Cause_event_id { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonPropertyName("channel")]
         public Channel? Channel { get; set; } = default!;
 
@@ -16439,6 +16451,12 @@ namespace Parley.Server.Sdk
         [System.Text.Json.Serialization.JsonPropertyName("parent_id")]
         public string? Parent_id { get; set; } = default!;
 
+        /// <summary>
+        /// notification.push_requested: the rendered title, body and data; left out for a badge update
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("push")]
+        public PushContent? Push { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonPropertyName("reaction")]
         public Reaction? Reaction { get; set; } = default!;
 
@@ -16453,6 +16471,12 @@ namespace Parley.Server.Sdk
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("reason")]
         public string? Reason { get; set; } = default!;
+
+        /// <summary>
+        /// notification.push_requested: the user to notify
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("recipient")]
+        public string? Recipient { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonPropertyName("seq")]
         public long? Seq { get; set; } = default!;
@@ -17738,6 +17762,18 @@ namespace Parley.Server.Sdk
         [System.Text.Json.Serialization.JsonPropertyName("all")]
         public bool? All { get; set; } = default!;
 
+        /// <summary>
+        /// notification.push_requested: the badge number for the recipient
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("badge")]
+        public long? Badge { get; set; } = default!;
+
+        /// <summary>
+        /// notification.push_requested: the event that caused it
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("cause_event_id")]
+        public long? Cause_event_id { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonPropertyName("channel")]
         public Channel? Channel { get; set; } = default!;
 
@@ -17780,6 +17816,12 @@ namespace Parley.Server.Sdk
         [System.Text.Json.Serialization.JsonPropertyName("parent_id")]
         public string? Parent_id { get; set; } = default!;
 
+        /// <summary>
+        /// notification.push_requested: the rendered title, body and data; left out for a badge update
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("push")]
+        public PushContent? Push { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonPropertyName("reaction")]
         public Reaction? Reaction { get; set; } = default!;
 
@@ -17794,6 +17836,12 @@ namespace Parley.Server.Sdk
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("reason")]
         public string? Reason { get; set; } = default!;
+
+        /// <summary>
+        /// notification.push_requested: the user to notify
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("recipient")]
+        public string? Recipient { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonPropertyName("seq")]
         public long? Seq { get; set; } = default!;
@@ -19581,6 +19629,27 @@ namespace Parley.Server.Sdk
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PushContent
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("body")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Body { get; set; } = default!;
+
+        /// <summary>
+        /// IDs only: cid, message_id or notification_id
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("data")]
+        [System.ComponentModel.DataAnnotations.Required]
+        public System.Collections.Generic.IDictionary<string, string> Data { get; set; } = new System.Collections.Generic.Dictionary<string, string>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("title")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Title { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class PushProviderList
     {
 
@@ -21167,6 +21236,18 @@ namespace Parley.Server.Sdk
         [System.Text.Json.Serialization.JsonPropertyName("all")]
         public bool? All { get; set; } = default!;
 
+        /// <summary>
+        /// notification.push_requested: the badge number for the recipient
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("badge")]
+        public long? Badge { get; set; } = default!;
+
+        /// <summary>
+        /// notification.push_requested: the event that caused it
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("cause_event_id")]
+        public long? Cause_event_id { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonPropertyName("channel")]
         public Channel? Channel { get; set; } = default!;
 
@@ -21212,6 +21293,12 @@ namespace Parley.Server.Sdk
         [System.Text.Json.Serialization.JsonPropertyName("parent_id")]
         public string? Parent_id { get; set; } = default!;
 
+        /// <summary>
+        /// notification.push_requested: the rendered title, body and data; left out for a badge update
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("push")]
+        public PushContent? Push { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonPropertyName("reaction")]
         public Reaction? Reaction { get; set; } = default!;
 
@@ -21226,6 +21313,12 @@ namespace Parley.Server.Sdk
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("reason")]
         public string? Reason { get; set; } = default!;
+
+        /// <summary>
+        /// notification.push_requested: the user to notify
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("recipient")]
+        public string? Recipient { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonPropertyName("seq")]
         public long? Seq { get; set; } = default!;
