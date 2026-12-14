@@ -658,3 +658,14 @@ func MemberCIDs(ctx context.Context, appID uuid.UUID, userID ids.UserID, cids []
 	}
 	return out, rows.Err()
 }
+
+// ReadCount returns the number of active members who have read up to seq.
+func ReadCount(ctx context.Context, appID uuid.UUID, cid ids.CID, seq int64) (int, error) {
+	var n int
+	err := drel.MustFromContext(ctx).QueryRow(ctx, `SELECT count(*) FROM channel_members WHERE app_id = $1 AND cid = $2
+		AND left_at IS NULL AND last_read_seq >= $3`, appID, string(cid), seq).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("count readers: %w", err)
+	}
+	return n, nil
+}

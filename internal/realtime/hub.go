@@ -16,6 +16,7 @@ import (
 	"github.com/alternayte/parley/internal/auth"
 	"github.com/alternayte/parley/internal/channels"
 	"github.com/alternayte/parley/internal/db"
+	"github.com/alternayte/parley/internal/disclosure"
 	"github.com/alternayte/parley/internal/events"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/render"
@@ -296,24 +297,54 @@ func (h *Hub) recipients(ctx context.Context, r events.Row) ([]ids.UserID, error
 			for i, c := range candidates {
 				raw[i] = string(c)
 			}
+			// §8.4: viewers who share a channel without a policy with the subject, or who see the subject at full in
+			// a shared policy channel (and, for presence, one whose policy renders presence, §9.6).
 			rows, err := drel.MustFromContext(ctx).Query(ctx, `
-				SELECT DISTINCT o.user_id FROM channel_members s
+				SELECT DISTINCT o.user_id, c.cid, c.policy_version_id IS NOT NULL FROM channel_members s
 				JOIN channel_members o ON o.app_id = s.app_id AND o.cid = s.cid AND o.left_at IS NULL
-				JOIN channels c ON c.app_id = s.app_id AND c.cid = s.cid AND c.deleted_at IS NULL AND c.policy_version_id IS NULL
+				JOIN channels c ON c.app_id = s.app_id AND c.cid = s.cid AND c.deleted_at IS NULL
 				WHERE s.app_id = $1 AND s.user_id = $2 AND s.left_at IS NULL AND o.user_id = ANY($3)`,
 				r.AppID, string(subject), raw)
 			if err != nil {
 				return err
 			}
-			defer rows.Close()
+			policy := map[string][]ids.UserID{}
 			for rows.Next() {
-				var u string
-				if err := rows.Scan(&u); err != nil {
+				var u, cid string
+				var isPolicy bool
+				if err := rows.Scan(&u, &cid, &isPolicy); err != nil {
+					rows.Close()
 					return err
 				}
-				out = append(out, ids.UserID(u))
+				if isPolicy {
+					policy[cid] = append(policy[cid], ids.UserID(u))
+				} else if !slices.Contains(out, ids.UserID(u)) {
+					out = append(out, ids.UserID(u))
+				}
 			}
-			return rows.Err()
+			rows.Close()
+			if err := rows.Err(); err != nil {
+				return err
+			}
+			for cid, viewers := range policy {
+				ch, err := channels.Get(ctx, r.AppID, ids.CID(cid))
+				if err != nil {
+					return err
+				}
+				view, err := channels.View(ctx, h.Keys, ch)
+				if err != nil {
+					return err
+				}
+				if r.Kind == events.UserPresenceChanged && view.Policy.Metadata.Presence != "rendered" {
+					continue
+				}
+				for _, v := range viewers {
+					if view.Level(v, subject) == disclosure.Full && !slices.Contains(out, v) {
+						out = append(out, v)
+					}
+				}
+			}
+			return nil
 		}, drel.WithReadOnly())
 		if r.Kind == events.UserPresenceChanged {
 			// The subject knows its own state.

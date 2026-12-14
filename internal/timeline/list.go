@@ -16,6 +16,7 @@ import (
 
 	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/channels"
+	"github.com/alternayte/parley/internal/disclosure"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
 	"github.com/alternayte/parley/internal/render"
@@ -138,16 +139,21 @@ func List(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, v render.Vie
 			where = append(where, "m.unread_count = 0")
 		}
 	}
+	// In a policy channel the filter compares last_visible_at at the policy's timestamp precision (§7.4).
+	visibleAt := `CASE WHEN c.policy_version_id IS NULL THEN m.last_visible_at
+		WHEN c.policy_snapshot->'metadata'->>'timestamps' = 'exact' THEN m.last_visible_at
+		WHEN c.policy_snapshot->'metadata'->>'timestamps' = 'minute' THEN date_trunc('minute', m.last_visible_at)
+		ELSE date_trunc('hour', m.last_visible_at) END`
 	if f.LastVisibleAfter != nil && asMember {
-		where = append(where, "m.last_visible_at >= "+arg(*f.LastVisibleAfter))
+		where = append(where, visibleAt+" >= "+arg(*f.LastVisibleAfter))
 	}
 	if f.LastVisibleBefore != nil && asMember {
-		where = append(where, "m.last_visible_at < "+arg(*f.LastVisibleBefore))
+		where = append(where, visibleAt+" < "+arg(*f.LastVisibleBefore))
 	}
 	if f.Member != "" {
-		// A policy channel matches only when the caller sees that member at full (§7.4); none exist before policies.
+		// A policy channel matches only when the caller sees that member at full there; the page loop checks it.
 		where = append(where, "EXISTS (SELECT 1 FROM channel_members x WHERE x.app_id = c.app_id AND x.cid = c.cid AND x.left_at IS NULL AND x.user_id = "+
-			arg(string(f.Member))+") AND c.policy_version_id IS NULL")
+			arg(string(f.Member))+")")
 	}
 	for k, val := range f.Custom {
 		obj, _ := json.Marshal(map[string]json.RawMessage{k: val})
@@ -187,6 +193,15 @@ func List(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, v render.Vie
 		page.NextCursor = encodeCursor(last.key, last.cid)
 	}
 	for _, h := range hits {
+		if f.Member != "" {
+			ok, err := memberMatches(ctx, keys, appID, v, ids.CID(h.cid), f.Member)
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				continue
+			}
+		}
 		item, err := LoadChannelItem(ctx, keys, appID, v, ids.CID(h.cid), 100)
 		if err != nil {
 			return nil, err
@@ -240,7 +255,29 @@ func LoadChannelItem(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, v
 			item.Membership = render.OwnMembership(own)
 			item.UnreadCount, item.UnreadMentions = own.UnreadCount, own.UnreadMentions
 			item.LastVisibleAt = own.LastVisibleAt
+			if own.LastVisibleAt != nil && ch.PolicyVersionID != nil {
+				t := set.Time(*own.LastVisibleAt)
+				item.LastVisibleAt = &t
+			}
 		}
 	}
 	return item, nil
+}
+
+// memberMatches applies the member filter to a policy channel (§7.4, §9.4): it matches only by a real user ID of a
+// member that the caller sees at full there. Any other case is treated as a non-member.
+func memberMatches(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, v render.Viewer, cid ids.CID, member ids.UserID) (bool, error) {
+	ch, err := channels.Get(ctx, appID, cid)
+	if err != nil {
+		return false, err
+	}
+	if ch.PolicyVersionID == nil || v.Server {
+		return true, nil
+	}
+	view, err := channels.View(ctx, keys, ch)
+	if err != nil {
+		return false, err
+	}
+	u, ok := view.Subject(v.UserID, false, string(member), disclosure.Full)
+	return ok && u == member, nil
 }

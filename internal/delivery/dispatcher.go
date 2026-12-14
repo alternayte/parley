@@ -141,7 +141,8 @@ func (d *Dispatcher) apply(ctx context.Context, r events.Row) (int, error) {
 	return 0, nil
 }
 
-// applyMessageNew updates unread counters and last-visible positions (D-09).
+// applyMessageNew updates unread counters and last-visible positions (D-09) of the members who can see the
+// message: a restricted message counts only for its audience (§9.7).
 func (d *Dispatcher) applyMessageNew(ctx context.Context, r events.Row) (int, error) {
 	tx := drel.MustFromContext(ctx)
 	inChannel := r.Refs["parent_id"] == "" || r.Refs["show_in_channel"] == "true"
@@ -167,7 +168,8 @@ func (d *Dispatcher) applyMessageNew(ctx context.Context, r events.Row) (int, er
 		WHERE m.app_id = $1 AND m.cid = $2 AND m.left_at IS NULL
 		  AND msg.app_id = $1 AND msg.id = $6::uuid
 		  AND (m.banned_until IS NULL OR m.banned_until < now())
-		  AND NOT (m.user_id = ANY($7))`,
+		  AND NOT (m.user_id = ANY($7))
+		  AND (msg.audience IS NULL OR m.party = ANY(msg.audience) OR m.user_id = msg.user_id)`,
 		r.AppID, r.CID, r.Seq, r.Refs["user"], silent, r.Refs["message_id"], skip)
 	if err != nil {
 		return 0, fmt.Errorf("update counters: %w", err)

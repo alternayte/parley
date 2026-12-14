@@ -370,6 +370,10 @@ export type EditInBody = {
      * Replaces the attachments when given
      */
     attachments?: Array<AttachmentInput>;
+    /**
+     * Save a text that the name guard warns about
+     */
+    confirm_name_guard?: boolean;
     custom?: unknown;
     text?: string;
 };
@@ -412,6 +416,10 @@ export type Event = {
      */
     parent_id?: string;
     reaction?: Reaction;
+    /**
+     * message.read in a policy channel with receipts count: the members who read up to last_read_seq
+     */
+    read_count?: number;
     /**
      * channel.stage_changed: stage, signed or upgraded
      */
@@ -554,6 +562,10 @@ export type Message = {
      */
     readonly $schema?: string;
     attachments: Array<Attachment> | null;
+    /**
+     * Policy channels: the parties that may see a restricted message
+     */
+    audience?: Array<string> | null;
     cid: string;
     client_msg_id?: string;
     created_at: string;
@@ -752,7 +764,10 @@ export type Problem = {
 export type Reaction = {
     message_id: string;
     type: string;
-    user: Participant;
+    /**
+     * Left out when the policy shows reaction counts only, or for a hidden author
+     */
+    user?: Participant;
 };
 
 export type ReactionInBody = {
@@ -844,7 +859,15 @@ export type SendInBody = {
      * Uploads of this channel, or external URLs in channels without a policy
      */
     attachments?: Array<AttachmentInput> | null;
+    /**
+     * Policy channels: the parties that may see the message. A reply has the audience of its parent.
+     */
+    audience?: Array<string> | null;
     client_msg_id?: string;
+    /**
+     * Send a text that the name guard warns about
+     */
+    confirm_name_guard?: boolean;
     custom?: unknown;
     mentions?: Array<string> | null;
     parent_id?: string;
@@ -1377,6 +1400,10 @@ export type EditInBodyWritable = {
      * Replaces the attachments when given
      */
     attachments?: Array<AttachmentInput>;
+    /**
+     * Save a text that the name guard warns about
+     */
+    confirm_name_guard?: boolean;
     custom?: unknown;
     text?: string;
 };
@@ -1397,6 +1424,10 @@ export type EventWritable = {
      */
     parent_id?: string;
     reaction?: ReactionWritable;
+    /**
+     * message.read in a policy channel with receipts count: the members who read up to last_read_seq
+     */
+    read_count?: number;
     /**
      * channel.stage_changed: stage, signed or upgraded
      */
@@ -1456,6 +1487,10 @@ export type MembersOutBodyWritable = {
 
 export type MessageWritable = {
     attachments: Array<Attachment> | null;
+    /**
+     * Policy channels: the parties that may see a restricted message
+     */
+    audience?: Array<string> | null;
     cid: string;
     client_msg_id?: string;
     created_at: string;
@@ -1549,7 +1584,10 @@ export type ProblemWritable = {
 export type ReactionWritable = {
     message_id: string;
     type: string;
-    user: ParticipantWritable;
+    /**
+     * Left out when the policy shows reaction counts only, or for a hidden author
+     */
+    user?: ParticipantWritable;
 };
 
 export type ReactionInBodyWritable = {
@@ -1598,7 +1636,15 @@ export type SendInBodyWritable = {
      * Uploads of this channel, or external URLs in channels without a policy
      */
     attachments?: Array<AttachmentInput> | null;
+    /**
+     * Policy channels: the parties that may see the message. A reply has the audience of its parent.
+     */
+    audience?: Array<string> | null;
     client_msg_id?: string;
+    /**
+     * Send a text that the name guard warns about
+     */
+    confirm_name_guard?: boolean;
     custom?: unknown;
     mentions?: Array<string> | null;
     parent_id?: string;

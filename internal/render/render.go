@@ -44,6 +44,7 @@ type Message struct {
 	Silent             bool                        `json:"silent,omitempty"`
 	ClientMsgID        string                      `json:"client_msg_id,omitempty"`
 	Revision           int                         `json:"revision"`
+	Audience           []string                    `json:"audience,omitempty" doc:"Policy channels: the parties that may see a restricted message"`
 	ReplyCount         int                         `json:"reply_count"`
 	ReactionCounts     map[string]int              `json:"reaction_counts"`
 	OwnReactions       []string                    `json:"own_reactions" doc:"The reaction types of the viewer"`
@@ -193,6 +194,16 @@ func (s *Set) Message(v Viewer, m *messages.Message) Message {
 		if m.ClientMsgID != nil && (v.Server || *m.UserID == string(v.UserID)) {
 			out.ClientMsgID = *m.ClientMsgID
 		}
+		if r.Level() != disclosure.Full {
+			out.CreatedAt, out.UpdatedAt = s.Time(out.CreatedAt), s.Time(out.UpdatedAt)
+			if out.DeletedAt != nil {
+				d := s.Time(*out.DeletedAt)
+				out.DeletedAt = &d
+			}
+		}
+	}
+	if m.Audience != nil {
+		out.Audience = m.Audience
 	}
 	if m.ParentID != nil {
 		out.ParentID = m.ParentID.String()
@@ -322,10 +333,21 @@ type Member struct {
 
 func (Member) parleyPayload() {}
 
-// Members renders the members a viewer may see.
+// Members renders the members a viewer may see. Hidden members are left out; with the member list rule
+// own_party_only, a member sees only the members of the own party (§9.6).
 func (s *Set) Members(v Viewer, list []*channels.Member) []Member {
 	out := make([]Member, 0, len(list))
+	ownParty := ""
+	if d := s.View.Policy; d != nil && !v.Server && d.Metadata.MemberList == "own_party_only" {
+		ownParty = s.View.Party(v.UserID)
+		if ownParty == "" {
+			return out
+		}
+	}
 	for _, m := range list {
+		if ownParty != "" && m.Party != ownParty && ids.UserID(m.ID().UserID) != v.UserID {
+			continue
+		}
 		r := s.Ref(v, ids.UserID(m.ID().UserID))
 		if r.Level() == disclosure.Hidden {
 			continue
@@ -360,11 +382,17 @@ func OwnMembership(m *channels.Member) *Membership {
 // AppRef renders a subject at the app level (no channel policy applies).
 func AppRef(p disclosure.Profile) disclosure.ParticipantRef { return disclosure.ResolveApp(p) }
 
-// Visible reports whether a viewer may see a message: the block filter of §8.3. A block applies in a channel
-// without a policy, and in a policy channel only to a sender that the viewer sees at full there (§7.5).
-// The set must hold the sender's profile.
+// Visible reports whether a viewer may see a message: the audience and block filters of §8.3. A restricted
+// message reaches only its audience (§9.7). A block applies in a channel without a policy, and in a policy channel
+// only to a sender that the viewer sees at full there (§7.5). The set must hold the sender's profile.
 func (s *Set) Visible(v Viewer, blocks users.Blocks, m *messages.Message) bool {
-	if v.Server || m.UserID == nil || *m.UserID == string(v.UserID) {
+	if v.Server || m.UserID != nil && *m.UserID == string(v.UserID) {
+		return true
+	}
+	if !messages.InAudience(s.View, v.UserID, m) {
+		return false
+	}
+	if m.UserID == nil {
 		return true
 	}
 	sender := ids.UserID(*m.UserID)
@@ -384,7 +412,7 @@ func Filter(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, ch *channe
 		return nil, err
 	}
 	blocked := blocks.Of(v.UserID)
-	if len(blocked) == 0 {
+	if len(blocked) == 0 && ch.PolicyVersionID == nil {
 		return nil, nil
 	}
 	set, err := Load(ctx, keys, appID, ch, blocked)
@@ -392,4 +420,34 @@ func Filter(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, ch *channe
 		return nil, err
 	}
 	return func(m *messages.Message) bool { return set.Visible(v, blocks, m) }, nil
+}
+
+// Time truncates a time to the timestamp precision of the channel's policy (§9.6). The caller applies it for a
+// viewer below full of the subject that the time belongs to.
+func (s *Set) Time(t time.Time) time.Time {
+	if s.View == nil || s.View.Policy == nil {
+		return t
+	}
+	switch s.View.Policy.Metadata.Timestamps {
+	case "minute":
+		return t.Truncate(time.Minute)
+	case "hour":
+		return t.Truncate(time.Hour)
+	case "exact":
+		return t
+	}
+	return t.Truncate(time.Hour) // an unknown precision shows the least (SI-03)
+}
+
+// ReactionAuthor renders the author of a reaction for a viewer: nil when the policy shows counts only (except
+// for the viewer's own reactions) or when the author is hidden (§9.6).
+func (s *Set) ReactionAuthor(v Viewer, who ids.UserID) *disclosure.ParticipantRef {
+	if !v.Server && who != v.UserID && s.View.Policy != nil && s.View.Policy.Metadata.ReactionAuthors != "rendered" {
+		return nil
+	}
+	r := s.Ref(v, who)
+	if r.Level() == disclosure.Hidden {
+		return nil
+	}
+	return &r
 }

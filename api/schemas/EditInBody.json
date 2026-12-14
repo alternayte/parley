@@ -18,6 +18,10 @@
       "maxItems": 30,
       "type": "array"
     },
+    "confirm_name_guard": {
+      "description": "Save a text that the name guard warns about",
+      "type": "boolean"
+    },
     "custom": {},
     "text": {
       "maxLength": 20000,

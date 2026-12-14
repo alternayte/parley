@@ -127,6 +127,22 @@ Each code below has its own section, so the `type` URI links to it.
 - Title: The method is not allowed
 - Next action: Use a method that the route lists in the API reference.
 
+## name-guard
+
+- Code: `name_guard`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#name-guard`
+- Status: 409
+- Title: The text may identify a hidden participant
+- Next action: Remove the name from the text, or send it again with confirm_name_guard set to true.
+
+## name-guard-blocked
+
+- Code: `name_guard_blocked`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#name-guard-blocked`
+- Status: 409
+- Title: The text may identify a hidden participant
+- Next action: Remove the name from the text and send it again.
+
 ## no-policy
 
 - Code: `no_policy`
@@ -182,6 +198,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Status: 409
 - Title: A policy template with this name exists
 - Next action: Use another name, or add a version to the existing template.
+
+## quote-audience
+
+- Code: `quote_audience`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#quote-audience`
+- Status: 409
+- Title: A restricted message cannot be quoted here
+- Next action: Quote the message only in a message with the same audience.
 
 ## rate-limited
 

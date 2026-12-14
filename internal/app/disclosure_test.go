@@ -198,7 +198,7 @@ func TestSCN_DSC_016_PartyChangesAreMonotonic(t *testing.T) {
 
 func TestSCN_APP_006_GrantsInAPolicyChannel(t *testing.T) {
 	rf := newReviewFixture(t)
-	r := rf.user(t, rae).must(http.StatusOK, "POST", "/v1/channels/review/m1/messages", map[string]any{"text": "rae's"})
+	r := rf.user(t, rae).must(http.StatusOK, "POST", "/v1/channels/review/m1/messages", map[string]any{"text": "first note"})
 	id := r.JSON(t)["id"].(string)
 	rex := rf.user(t, rex)
 	if p := rex.must(http.StatusForbidden, "DELETE", "/v1/messages/"+id, nil).JSON(t); p["code"] != "forbidden" {

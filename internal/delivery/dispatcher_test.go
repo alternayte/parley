@@ -70,12 +70,12 @@ func TestDispatcherUnreadCountersExactlyOnce(t *testing.T) {
 	})
 	f.Must(t, func(ctx context.Context) error {
 		for i := 0; i < 5; i++ {
-			if _, err := messages.Send(ctx, f.Acme.ID(), ana, messages.SendInput{CID: cid, Text: fmt.Sprint(i),
+			if _, err := messages.Send(ctx, f.Keys, f.Acme.ID(), ana, messages.SendInput{CID: cid, Text: fmt.Sprint(i),
 				Mentions: []ids.UserID{testkit.ID("ben")}}); err != nil {
 				return err
 			}
 		}
-		_, err := messages.Send(ctx, f.Acme.ID(), ana, messages.SendInput{CID: cid, Text: "quiet", Silent: true})
+		_, err := messages.Send(ctx, f.Keys, f.Acme.ID(), ana, messages.SendInput{CID: cid, Text: "quiet", Silent: true})
 		return err
 	})
 	drain(t, f)
@@ -114,7 +114,7 @@ func TestDispatcherUnreadCountersExactlyOnce(t *testing.T) {
 		return setMute(ctx, f, cid, "ben", &until)
 	})
 	f.Must(t, func(ctx context.Context) error {
-		_, err := messages.Send(ctx, f.Acme.ID(), ana, messages.SendInput{CID: cid, Text: "muted"})
+		_, err := messages.Send(ctx, f.Keys, f.Acme.ID(), ana, messages.SendInput{CID: cid, Text: "muted"})
 		return err
 	})
 	drain(t, f)

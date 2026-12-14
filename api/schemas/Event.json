@@ -32,6 +32,11 @@
     "reaction": {
       "$ref": "#/components/schemas/Reaction"
     },
+    "read_count": {
+      "description": "message.read in a policy channel with receipts count: the members who read up to last_read_seq",
+      "format": "int64",
+      "type": "integer"
+    },
     "reason": {
       "description": "channel.stage_changed: stage, signed or upgraded",
       "type": "string"

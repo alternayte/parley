@@ -78,7 +78,7 @@ func TestSCN_CORE_011_RowLevelSecurityIsolatesApps(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			sent, err := messages.Send(ctx, a.ID(), messages.Caller{Server: true}, messages.SendInput{CID: c.Channel.CID(), UserID: user, Text: "x"})
+			sent, err := messages.Send(ctx, f.Keys, a.ID(), messages.Caller{Server: true}, messages.SendInput{CID: c.Channel.CID(), UserID: user, Text: "x"})
 			if err != nil {
 				return err
 			}

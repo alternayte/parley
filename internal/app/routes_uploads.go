@@ -10,9 +10,11 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 
+	"github.com/alternayte/parley/internal/channels"
 	"github.com/alternayte/parley/internal/channeltypes"
 	"github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/ids"
+	"github.com/alternayte/parley/internal/messages"
 )
 
 type uploadIn struct {
@@ -147,8 +149,22 @@ func (s *Server) uploadRoutes(api huma.API) {
 				if u, err = files.Get(ctx, c.App.ID(), id); err != nil {
 					return err
 				}
-				if _, err := loadChannel(ctx, c, ids.CID(u.CID), channeltypes.ReadChannel); err != nil {
+				ch, err := loadChannel(ctx, c, ids.CID(u.CID), channeltypes.ReadChannel)
+				if err != nil {
 					return files.ErrNotFound // a non-member learns nothing about the upload
+				}
+				if ch.PolicyVersionID != nil && !c.AsServer() && (u.UserID == nil || ids.UserID(*u.UserID) != c.UserID) {
+					view, err := channels.View(ctx, s.Keys, ch)
+					if err != nil {
+						return err
+					}
+					ok, err := messages.UploadVisible(ctx, c.App.ID(), view, c.UserID, u.CID, u.ID())
+					if err != nil {
+						return err
+					}
+					if !ok {
+						return files.ErrNotFound // outside the audience of its message (§9.7)
+					}
 				}
 				if !u.Attachable() && (u.UserID == nil || ids.UserID(*u.UserID) != c.UserID) && !c.AsServer() {
 					return files.ErrNotFound

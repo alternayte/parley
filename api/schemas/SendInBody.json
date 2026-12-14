@@ -21,9 +21,24 @@
         "null"
       ]
     },
+    "audience": {
+      "description": "Policy channels: the parties that may see the message. A reply has the audience of its parent.",
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": [
+        "array",
+        "null"
+      ]
+    },
     "client_msg_id": {
       "maxLength": 64,
       "type": "string"
+    },
+    "confirm_name_guard": {
+      "description": "Send a text that the name guard warns about",
+      "type": "boolean"
     },
     "custom": {},
     "mentions": {

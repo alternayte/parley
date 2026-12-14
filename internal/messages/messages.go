@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/channels"
 	"github.com/alternayte/parley/internal/channeltypes"
 	"github.com/alternayte/parley/internal/db"
@@ -70,6 +71,9 @@ type SendInput struct {
 	System        bool
 	ClientMsgID   string
 	Attachments   []AttachmentInput
+	Audience      []string // policy channels: the parties that may see the message (§9.7)
+	// ConfirmNameGuard sends a text that the name guard warns about (§9.9).
+	ConfirmNameGuard bool
 }
 
 // Sent is the result of a send.
@@ -105,7 +109,7 @@ func Authorize(ctx context.Context, appID uuid.UUID, ch *channels.Channel, c Cal
 }
 
 // Send runs the checks of §4.1 step 2 and writes the message in the transaction of ctx (§4.1 step 4).
-func Send(ctx context.Context, appID uuid.UUID, c Caller, in SendInput) (*Sent, error) {
+func Send(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, c Caller, in SendInput) (*Sent, error) {
 	ch, err := channels.Get(ctx, appID, in.CID)
 	if err != nil {
 		return nil, err
@@ -160,13 +164,13 @@ func Send(ctx context.Context, appID uuid.UUID, c Caller, in SendInput) (*Sent, 
 	if len(in.ClientMsgID) > 255 {
 		return nil, invalid("client_msg_id is at most 255 characters")
 	}
-	mentions := make([]string, 0, len(in.Mentions))
-	for _, m := range in.Mentions {
-		if !slices.Contains(mentions, string(m)) {
-			mentions = append(mentions, string(m))
-		}
+	view, err := policyView(ctx, keys, ch)
+	if err != nil {
+		return nil, err
 	}
+	mentions := resolveMentions(view, sender, c.Server, in.Mentions)
 	msgType := TypeRegular
+	var parent, quoted *Message
 	if in.System {
 		msgType = TypeSystem
 	}
@@ -175,16 +179,30 @@ func Send(ctx context.Context, appID uuid.UUID, c Caller, in SendInput) (*Sent, 
 		if !ct.Config.Features.Threads {
 			return nil, fmt.Errorf("%w: threads are off for this channel type", ErrForbidden)
 		}
-		parent, err := Get(ctx, appID, *in.ParentID)
-		if err != nil || parent.CID != string(in.CID) || parent.ParentID != nil {
+		p, err := Get(ctx, appID, *in.ParentID)
+		if err != nil || p.CID != string(in.CID) || p.ParentID != nil || !canSee(view, sender, c.Server, p) {
 			return nil, invalid("parent_id must name a top-level message of this channel")
 		}
+		parent = p
 	}
 	if in.QuotedID != nil {
 		q, err := Get(ctx, appID, *in.QuotedID)
-		if err != nil || q.CID != string(in.CID) {
+		if err != nil || q.CID != string(in.CID) || !canSee(view, sender, c.Server, q) {
 			return nil, invalid("quoted_message_id must name a message of this channel")
 		}
+		quoted = q
+	}
+	audience, err := checkAudience(view, sender, c.Server, in.Audience, parent, quoted)
+	if err != nil {
+		return nil, err
+	}
+	if len(audience) > 0 && !c.Server && parent == nil {
+		if _, err := Authorize(ctx, appID, ch, c, channeltypes.UseAudience); err != nil {
+			return nil, err
+		}
+	}
+	if err := checkNameGuard(ctx, appID, view, sender, in.ConfirmNameGuard, append([]string{in.Text}, attachmentNames(ctx, appID, attachments)...)...); err != nil {
+		return nil, err
 	}
 
 	seq, ch, err := channels.NextSeq(ctx, appID, in.CID)
@@ -207,9 +225,9 @@ func Send(ctx context.Context, appID uuid.UUID, c Caller, in SendInput) (*Sent, 
 		INSERT INTO messages (id, app_id, cid, record, seq, user_id, current_revision, type, parent_id, quoted_id,
 			show_in_channel, text, attachments, mentions, audience, custom, silent, client_msg_id, revision, erased,
 			reply_count, thread_participants)
-		VALUES ($1, $2, $3, $4, $5, $6, 1, $7, $8, $9, $10, $11, $16, $12, NULL, $13, $14, $15, 1, false, 0, '{}')`,
+		VALUES ($1, $2, $3, $4, $5, $6, 1, $7, $8, $9, $10, $11, $16, $12, $17, $13, $14, $15, 1, false, 0, '{}')`,
 		id, appID, string(in.CID), ch.Record, seq, userID, msgType, in.ParentID, in.QuotedID, in.ShowInChannel,
-		in.Text, mentions, db.JSON{Raw: in.Custom}.Object().Raw, in.Silent, clientMsgID, attachments)
+		in.Text, mentions, db.JSON{Raw: in.Custom}.Object().Raw, in.Silent, clientMsgID, attachments, audience)
 	if errors.Is(err, drel.ErrUniqueViolation) {
 		return nil, ErrDuplicateKey
 	}
@@ -237,7 +255,7 @@ func Send(ctx context.Context, appID uuid.UUID, c Caller, in SendInput) (*Sent, 
 		refs["silent"] = "true"
 	}
 	if _, err := events.Append(ctx, events.Event{AppID: appID, CID: string(in.CID), Seq: seq, Kind: events.MessageNew,
-		Refs: refs, MembersVersion: ch.MembersVersion}); err != nil {
+		Refs: refs, Audience: audience, MembersVersion: ch.MembersVersion}); err != nil {
 		return nil, err
 	}
 	// A new message shows a hidden channel again (§7.1).
@@ -317,10 +335,12 @@ type EditInput struct {
 	Text        *string
 	Custom      json.RawMessage
 	Attachments *[]AttachmentInput
+	// ConfirmNameGuard saves a text that the name guard warns about (§9.9).
+	ConfirmNameGuard bool
 }
 
 // Edit changes the text or custom data of a message (§7.2) and increases its revision.
-func Edit(ctx context.Context, appID uuid.UUID, c Caller, id uuid.UUID, in EditInput) (*Message, error) {
+func Edit(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, c Caller, id uuid.UUID, in EditInput) (*Message, error) {
 	m, err := Get(ctx, appID, id)
 	if err != nil {
 		return nil, err
@@ -373,6 +393,17 @@ func Edit(ctx context.Context, appID uuid.UUID, c Caller, id uuid.UUID, in EditI
 		if attachments, err = checkAttachments(ctx, appID, ch, sender, c.Server || sender != c.UserID, *in.Attachments); err != nil {
 			return nil, err
 		}
+	}
+	view, err := policyView(ctx, keys, ch)
+	if err != nil {
+		return nil, err
+	}
+	editor := ids.UserID("")
+	if m.UserID != nil {
+		editor = ids.UserID(*m.UserID)
+	}
+	if err := checkNameGuard(ctx, appID, view, editor, in.ConfirmNameGuard, append([]string{text}, attachmentNames(ctx, appID, attachments)...)...); err != nil {
+		return nil, err
 	}
 	var seq int64
 	err = drel.MustFromContext(ctx).QueryRow(ctx, `

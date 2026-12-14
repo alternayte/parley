@@ -90,6 +90,9 @@ var Codes = map[string]struct {
 	"policy_template_exists":    {409, "A policy template with this name exists", "Use another name, or add a version to the existing template."},
 	"cannot_sign":               {403, "The party of the member may not sign", "Add the party to signing in a new policy version, then upgrade the channel."},
 	"no_policy":                 {400, "The channel has no disclosure policy", "Use a channel of a type with a policy template."},
+	"name_guard":                {409, "The text may identify a hidden participant", "Remove the name from the text, or send it again with confirm_name_guard set to true."},
+	"name_guard_blocked":        {409, "The text may identify a hidden participant", "Remove the name from the text and send it again."},
+	"quote_audience":            {409, "A restricted message cannot be quoted here", "Quote the message only in a message with the same audience."},
 	"resync_required":           {409, "The sync cursor is too old or too far behind", "Reload the channel list and the history, then sync with the cursor of the next connection.ok."},
 }
 
@@ -175,6 +178,14 @@ func toProblem(err error) error {
 			pr.Field = inv.Problems[0].Field
 		}
 		return pr
+	case errors.Is(err, messages.ErrNameGuardBlocked):
+		return NewProblem("name_guard_blocked", err.Error(), "text")
+	case errors.Is(err, messages.ErrNameGuard):
+		return NewProblem("name_guard", err.Error(), "text")
+	case errors.Is(err, messages.ErrQuoteAudience):
+		return NewProblem("quote_audience", err.Error(), "quoted_message_id")
+	case errors.Is(err, messages.ErrAudience):
+		return NewProblem("forbidden", err.Error(), "audience")
 	case errors.Is(err, channels.ErrPartyRequired):
 		return NewProblem("party_required", err.Error(), "members")
 	case errors.Is(err, channels.ErrUnknownParty), errors.Is(err, channels.ErrUnknownStage):

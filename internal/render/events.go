@@ -10,6 +10,7 @@ import (
 
 	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/channels"
+	"github.com/alternayte/parley/internal/disclosure"
 	"github.com/alternayte/parley/internal/events"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
@@ -125,7 +126,7 @@ func Events(ctx context.Context, keys *apps.Keyring, r events.Row, viewers []ids
 				msg := set.Message(Viewer{UserID: v}, m)
 				e := base
 				e.Message = &msg
-				e.Reaction = &Reaction{MessageID: id.String(), Type: r.Refs["type"], User: set.Ref(Viewer{UserID: v}, who)}
+				e.Reaction = &Reaction{MessageID: id.String(), Type: r.Refs["type"], User: set.ReactionAuthor(Viewer{UserID: v}, who)}
 				if err := put(v, e); err != nil {
 					return err
 				}
@@ -141,10 +142,34 @@ func Events(ctx context.Context, keys *apps.Keyring, r events.Row, viewers []ids
 				return err
 			}
 			seq, _ := strconv.ParseInt(r.Refs["last_read_seq"], 10, 64)
+			receipts := "rendered"
+			if set.View.Policy != nil {
+				receipts = set.View.Policy.Metadata.Receipts
+			}
+			var count *int
+			if receipts == "count" {
+				n, err := channels.ReadCount(ctx, r.AppID, ids.CID(r.CID), seq)
+				if err != nil {
+					return err
+				}
+				count = &n
+			}
 			for _, v := range viewers {
-				ref := set.Ref(Viewer{UserID: v}, reader)
 				e := base
-				e.User, e.LastReadSeq = &ref, seq
+				e.LastReadSeq = seq
+				ref := set.Ref(Viewer{UserID: v}, reader)
+				switch {
+				case v == reader:
+					e.User = &ref
+				case receipts == "none":
+					continue // no read state of others (§9.6)
+				case receipts == "count":
+					e.ReadCount = count
+				case ref.Level() == disclosure.Hidden:
+					// A hidden reader is counted only: the event names no reader.
+				default:
+					e.User = &ref
+				}
 				if err := put(v, e); err != nil {
 					return err
 				}

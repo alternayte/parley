@@ -45,7 +45,7 @@ func send(t *testing.T, f *testkit.Fixture, c messages.Caller, in messages.SendI
 	var s *messages.Sent
 	f.Must(t, func(ctx context.Context) error {
 		var err error
-		s, err = messages.Send(ctx, f.Acme.ID(), c, in)
+		s, err = messages.Send(ctx, f.Keys, f.Acme.ID(), c, in)
 		return err
 	})
 	return s
@@ -138,7 +138,7 @@ func TestSCN_CHAT_005_SendIdempotencyEditDeleteSeq(t *testing.T) {
 	}
 	f.Must(t, func(ctx context.Context) error {
 		text := "edited"
-		m, err := messages.Edit(ctx, f.Acme.ID(), ana, a1.Message.ID(), messages.EditInput{Text: &text})
+		m, err := messages.Edit(ctx, f.Keys, f.Acme.ID(), ana, a1.Message.ID(), messages.EditInput{Text: &text})
 		if err == nil && m.Revision != 2 {
 			return fmt.Errorf("revision = %d", m.Revision)
 		}
@@ -161,7 +161,7 @@ func TestSCN_CHAT_005_SendIdempotencyEditDeleteSeq(t *testing.T) {
 		go func(i int) {
 			defer wg.Done()
 			err := f.Do(func(ctx context.Context) error {
-				s, err := messages.Send(ctx, f.Acme.ID(), ana, messages.SendInput{CID: cid2, Text: fmt.Sprint(i)})
+				s, err := messages.Send(ctx, f.Keys, f.Acme.ID(), ana, messages.SendInput{CID: cid2, Text: fmt.Sprint(i)})
 				if err == nil {
 					seqs <- s.Message.Seq
 				}
@@ -190,7 +190,7 @@ func TestSCN_CHAT_006_HistoryPages(t *testing.T) {
 	cid := group(t, f, "h", "ana", "ben")
 	f.Must(t, func(ctx context.Context) error {
 		for i := 1; i <= 250; i++ {
-			if _, err := messages.Send(ctx, f.Acme.ID(), ana, messages.SendInput{CID: cid, Text: fmt.Sprint(i)}); err != nil {
+			if _, err := messages.Send(ctx, f.Keys, f.Acme.ID(), ana, messages.SendInput{CID: cid, Text: fmt.Sprint(i)}); err != nil {
 				return err
 			}
 		}
@@ -259,7 +259,7 @@ func TestSCN_CHAT_016_FreezeTruncateDelete(t *testing.T) {
 		return err
 	})
 	err := f.Do(func(ctx context.Context) error {
-		_, err := messages.Send(ctx, f.Acme.ID(), ana, messages.SendInput{CID: cid, Text: "y"})
+		_, err := messages.Send(ctx, f.Keys, f.Acme.ID(), ana, messages.SendInput{CID: cid, Text: "y"})
 		return err
 	})
 	if !errors.Is(err, messages.ErrFrozen) {
@@ -392,7 +392,7 @@ func TestSCN_CHAT_007_Threads(t *testing.T) {
 		}
 		// A reply to a reply is refused: threads have one level.
 		rid := shown.ID()
-		if _, err := messages.Send(ctx, f.Acme.ID(), ana, messages.SendInput{CID: cid, Text: "x", ParentID: &rid}); !errors.Is(err, messages.ErrInvalid) {
+		if _, err := messages.Send(ctx, f.Keys, f.Acme.ID(), ana, messages.SendInput{CID: cid, Text: "x", ParentID: &rid}); !errors.Is(err, messages.ErrInvalid) {
 			return fmt.Errorf("reply to reply: %v", err)
 		}
 		return nil

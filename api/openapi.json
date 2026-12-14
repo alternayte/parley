@@ -1106,6 +1106,10 @@
             "maxItems": 30,
             "type": "array"
           },
+          "confirm_name_guard": {
+            "description": "Save a text that the name guard warns about",
+            "type": "boolean"
+          },
           "custom": {},
           "text": {
             "maxLength": 20000,
@@ -1187,6 +1191,11 @@
           },
           "reaction": {
             "$ref": "#/components/schemas/Reaction"
+          },
+          "read_count": {
+            "description": "message.read in a policy channel with receipts count: the members who read up to last_read_seq",
+            "format": "int64",
+            "type": "integer"
           },
           "reason": {
             "description": "channel.stage_changed: stage, signed or upgraded",
@@ -1638,6 +1647,16 @@
           "attachments": {
             "items": {
               "$ref": "#/components/schemas/Attachment"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "audience": {
+            "description": "Policy channels: the parties that may see a restricted message",
+            "items": {
+              "type": "string"
             },
             "type": [
               "array",
@@ -2291,13 +2310,13 @@
             "type": "string"
           },
           "user": {
-            "$ref": "#/components/schemas/Participant"
+            "$ref": "#/components/schemas/Participant",
+            "description": "Left out when the policy shows reaction counts only, or for a hidden author"
           }
         },
         "required": [
           "message_id",
-          "type",
-          "user"
+          "type"
         ],
         "type": "object"
       },
@@ -2538,9 +2557,24 @@
               "null"
             ]
           },
+          "audience": {
+            "description": "Policy channels: the parties that may see the message. A reply has the audience of its parent.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "client_msg_id": {
             "maxLength": 64,
             "type": "string"
+          },
+          "confirm_name_guard": {
+            "description": "Send a text that the name guard warns about",
+            "type": "boolean"
           },
           "custom": {},
           "mentions": {

@@ -8,13 +8,13 @@
       "type": "string"
     },
     "user": {
-      "$ref": "#/components/schemas/Participant"
+      "$ref": "#/components/schemas/Participant",
+      "description": "Left out when the policy shows reaction counts only, or for a hidden author"
     }
   },
   "required": [
     "message_id",
-    "type",
-    "user"
+    "type"
   ],
   "type": "object"
 }

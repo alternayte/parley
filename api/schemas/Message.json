@@ -19,6 +19,16 @@
         "null"
       ]
     },
+    "audience": {
+      "description": "Policy channels: the parties that may see a restricted message",
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
     "cid": {
       "type": "string"
     },

@@ -17,6 +17,7 @@ type Event struct {
 	Member      *Member                    `json:"member,omitempty"`
 	User        *disclosure.ParticipantRef `json:"user,omitempty"`
 	LastReadSeq int64                      `json:"last_read_seq,omitempty"`
+	ReadCount   *int                       `json:"read_count,omitempty" doc:"message.read in a policy channel with receipts count: the members who read up to last_read_seq"`
 	Reaction    *Reaction                  `json:"reaction,omitempty"`
 	ParentID    string                     `json:"parent_id,omitempty" doc:"typing in a thread: the parent message"`
 	Online      *bool                      `json:"online,omitempty" doc:"user.presence.changed: the new state"`
@@ -25,9 +26,9 @@ type Event struct {
 
 // Reaction is one reaction in a reaction.new or reaction.deleted event.
 type Reaction struct {
-	MessageID string                    `json:"message_id"`
-	Type      string                    `json:"type"`
-	User      disclosure.ParticipantRef `json:"user"`
+	MessageID string                     `json:"message_id"`
+	Type      string                     `json:"type"`
+	User      *disclosure.ParticipantRef `json:"user,omitempty" doc:"Left out when the policy shows reaction counts only, or for a hidden author"`
 }
 
 func (Event) parleyPayload() {}

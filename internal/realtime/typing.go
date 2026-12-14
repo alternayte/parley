@@ -14,6 +14,7 @@ import (
 	"github.com/alternayte/parley/internal/channeltypes"
 	"github.com/alternayte/parley/internal/disclosure"
 	"github.com/alternayte/parley/internal/ids"
+	"github.com/alternayte/parley/internal/messages"
 	"github.com/alternayte/parley/internal/render"
 	"github.com/alternayte/parley/internal/users"
 )
@@ -182,12 +183,26 @@ func (h *Hub) renderTyping(ctx context.Context, f relayFrame) (starts, stops map
 		if err != nil {
 			return err
 		}
+		if set.View.Policy != nil && set.View.Policy.Metadata.Typing != "rendered" {
+			return nil // typing none: no typing events between members (§9.6)
+		}
+		var parent *messages.Message
+		if f.Parent != "" {
+			if id, err := uuid.Parse(f.Parent); err == nil {
+				if parent, err = messages.Get(ctx, f.App, id); err != nil && !errors.Is(err, messages.ErrNotFound) {
+					return err
+				}
+			}
+		}
 		blocks, err := users.LoadBlocks(ctx, f.App, viewers, []ids.UserID{f.User})
 		if err != nil {
 			return err
 		}
 		now := time.Now().UTC()
 		for _, v := range viewers {
+			if parent != nil && !messages.InAudience(set.View, v, parent) {
+				continue // typing in a restricted thread reaches only its audience (§9.7)
+			}
 			ref := set.Ref(render.Viewer{UserID: v}, f.User)
 			if ref.Level() == disclosure.Hidden || (blocks.Has(v, f.User) && ref.Level() == disclosure.Full) {
 				continue

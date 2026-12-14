@@ -167,7 +167,11 @@ func Resolve(viewer ids.UserID, subject Profile, view *ChannelView) ParticipantR
 	}
 	switch view.Level(viewer, subject.UserID) {
 	case Full:
-		return full(subject, view.Party(subject.UserID))
+		r := full(subject, view.Party(subject.UserID))
+		if viewer != subject.UserID && view.Policy.Metadata.Presence != "rendered" {
+			r.online = nil // presence none: members learn nothing about each other's presence (§9.6)
+		}
+		return r
 	case Alias:
 		return view.alias(subject.UserID)
 	}
