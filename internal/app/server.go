@@ -13,6 +13,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/alternayte/auth-all/humaauth"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
@@ -44,6 +46,7 @@ type Server struct {
 	Hub        *realtime.Hub
 	Tailer     *realtime.Tailer
 	Listener   *realtime.Listener
+	Relay      *realtime.Relay
 	Waker      *realtime.Waker
 	Dispatcher *delivery.Dispatcher
 	Metrics    *Metrics
@@ -83,7 +86,9 @@ func New(ctx context.Context, cfg Config, log *slog.Logger) (*Server, error) {
 	s.Waker = &realtime.Waker{DSN: dsn, Log: log}
 	d.OnEventCommit(s.Waker.Poke)
 	s.Tailer = &realtime.Tailer{DB: d, Wake: s.Listener.Subscribe(), Log: log}
-	s.Hub = &realtime.Hub{DB: d, Auth: s.Auth, Source: s.Tailer, Tailer: s.Tailer, Log: log}
+	s.Relay = &realtime.Relay{DSN: dsn, Log: log}
+	s.Hub = &realtime.Hub{DB: d, Auth: s.Auth, Source: s.Tailer, Tailer: s.Tailer, Log: log, NodeID: uuid.New(), Relay: s.Relay}
+	s.Listener.OnRelay = s.Hub.HandleRelay
 	s.Dispatcher = &delivery.Dispatcher{DB: d, Log: log, Wake: s.Listener.Subscribe()}
 	s.build()
 	return s, nil
@@ -203,6 +208,8 @@ func (s *Server) Start(ctx context.Context) (wait func() error, err error) {
 	g.Go(func() error { return s.Waker.Run(gctx) })
 	if s.Config.Role != "worker" {
 		g.Go(func() error { return s.Hub.Run(gctx) })
+		g.Go(func() error { return s.Hub.RunPresence(gctx) })
+		g.Go(func() error { return s.Relay.Run(gctx) })
 	}
 	if s.Config.Role != "api" {
 		g.Go(func() error { return s.Dispatcher.Run(gctx) })

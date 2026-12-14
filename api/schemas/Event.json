@@ -21,6 +21,14 @@
     "message": {
       "$ref": "#/components/schemas/Message"
     },
+    "online": {
+      "description": "user.presence.changed: the new state",
+      "type": "boolean"
+    },
+    "parent_id": {
+      "description": "typing in a thread: the parent message",
+      "type": "string"
+    },
     "reaction": {
       "$ref": "#/components/schemas/Reaction"
     },

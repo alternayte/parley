@@ -1,0 +1,179 @@
+package users
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/alternayte/drel"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/alternayte/parley/internal/events"
+	"github.com/alternayte/parley/internal/ids"
+)
+
+// Presence timings (§5 nodes, §8.2).
+const (
+	NodeHeartbeatS = 5
+	NodeDeadS      = 15
+)
+
+// liveUser is true when a presence row of a live node exists for ($1 app, $2 user).
+const liveUser = `EXISTS (SELECT 1 FROM presence p JOIN nodes n ON n.id = p.node_id
+	WHERE p.app_id = $1 AND p.user_id = $2 AND p.sockets > 0 AND n.heartbeat_at > now() - interval '15 seconds')`
+
+// NodeHeartbeat records that a node is alive. It runs in an instance transaction.
+func NodeHeartbeat(ctx context.Context, node uuid.UUID) error {
+	if _, err := drel.MustFromContext(ctx).Exec(ctx, `INSERT INTO nodes (id) VALUES ($1)
+		ON CONFLICT (id) DO UPDATE SET heartbeat_at = now()`, node); err != nil {
+		return fmt.Errorf("node heartbeat: %w", err)
+	}
+	return nil
+}
+
+// RemoveNode deletes a node row. Its presence rows go through ReapUser.
+func RemoveNode(ctx context.Context, node uuid.UUID) error {
+	if _, err := drel.MustFromContext(ctx).Exec(ctx, `DELETE FROM nodes WHERE id = $1`, node); err != nil {
+		return fmt.Errorf("remove node: %w", err)
+	}
+	return nil
+}
+
+// Stale is a presence row of a node that is dead or gone.
+type Stale struct {
+	AppID  uuid.UUID
+	UserID ids.UserID
+	NodeID uuid.UUID
+}
+
+// StalePresence lists at most limit presence rows of nodes without a heartbeat in the last 15 s, or of one node.
+// It runs in an instance transaction.
+func StalePresence(ctx context.Context, node *uuid.UUID, limit int) ([]Stale, error) {
+	q := `SELECT p.app_id, p.user_id, p.node_id FROM presence p LEFT JOIN nodes n ON n.id = p.node_id
+		WHERE n.id IS NULL OR n.heartbeat_at <= now() - interval '15 seconds' LIMIT $1`
+	args := []any{limit}
+	if node != nil {
+		q = `SELECT app_id, user_id, node_id FROM presence WHERE node_id = $2 LIMIT $1`
+		args = append(args, *node)
+	}
+	rows, err := drel.MustFromContext(ctx).Query(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("stale presence: %w", err)
+	}
+	defer rows.Close()
+	var out []Stale
+	for rows.Next() {
+		var s Stale
+		var u string
+		if err := rows.Scan(&s.AppID, &u, &s.NodeID); err != nil {
+			return nil, fmt.Errorf("stale presence: %w", err)
+		}
+		s.UserID = ids.UserID(u)
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+// DeleteDeadNodes removes node rows without a heartbeat for an hour. Their presence rows are reaped first.
+func DeleteDeadNodes(ctx context.Context) error {
+	if _, err := drel.MustFromContext(ctx).Exec(ctx, `DELETE FROM nodes n WHERE n.heartbeat_at < now() - interval '1 hour'
+		AND NOT EXISTS (SELECT 1 FROM presence p WHERE p.node_id = n.id)`); err != nil {
+		return fmt.Errorf("delete dead nodes: %w", err)
+	}
+	return nil
+}
+
+// SetSockets writes the number of sockets that a node holds for a user, and appends user.presence.changed when the
+// user goes online or offline across all live nodes (§7.5). An invisible user never makes the event.
+// It runs in the app transaction of ctx.
+func SetSockets(ctx context.Context, appID uuid.UUID, user ids.UserID, node uuid.UUID, sockets int) error {
+	tx := drel.MustFromContext(ctx)
+	var invisible bool
+	// The row lock orders the presence changes of one user across nodes.
+	err := tx.QueryRow(ctx, `SELECT invisible FROM users WHERE app_id = $1 AND id = $2 FOR UPDATE`, appID, string(user)).Scan(&invisible)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil // the user is gone; nothing to show
+	}
+	if err != nil {
+		return fmt.Errorf("presence: %w", err)
+	}
+	var was bool
+	if err := tx.QueryRow(ctx, `SELECT `+liveUser, appID, string(user)).Scan(&was); err != nil {
+		return fmt.Errorf("presence: %w", err)
+	}
+	if sockets > 0 {
+		_, err = tx.Exec(ctx, `INSERT INTO presence (app_id, user_id, node_id, sockets) VALUES ($1, $2, $3, $4)
+			ON CONFLICT (app_id, user_id, node_id) DO UPDATE SET sockets = EXCLUDED.sockets, updated_at = now()`,
+			appID, string(user), node, sockets)
+	} else {
+		_, err = tx.Exec(ctx, `DELETE FROM presence WHERE app_id = $1 AND user_id = $2 AND node_id = $3`, appID, string(user), node)
+	}
+	if err != nil {
+		return fmt.Errorf("presence: %w", err)
+	}
+	if err := Touch(ctx, appID, user); err != nil {
+		return err
+	}
+	var now bool
+	if err := tx.QueryRow(ctx, `SELECT `+liveUser, appID, string(user)).Scan(&now); err != nil {
+		return fmt.Errorf("presence: %w", err)
+	}
+	if was == now || invisible {
+		return nil
+	}
+	return appendPresence(ctx, appID, user, now)
+}
+
+func appendPresence(ctx context.Context, appID uuid.UUID, user ids.UserID, online bool) error {
+	v := "false"
+	if online {
+		v = "true"
+	}
+	_, err := events.Append(ctx, events.Event{AppID: appID, UserID: string(user), Kind: events.UserPresenceChanged,
+		Refs: map[string]string{"online": v}})
+	return err
+}
+
+// ReapUser deletes one stale presence row and appends user.presence.changed offline when the user has no other
+// live socket. It runs in the app transaction of ctx.
+func ReapUser(ctx context.Context, s Stale) error {
+	return SetSockets(ctx, s.AppID, s.UserID, s.NodeID, 0)
+}
+
+// Online returns the users among list that are online now. Invisible users are never online for others.
+func Online(ctx context.Context, appID uuid.UUID, list []ids.UserID) (map[ids.UserID]bool, error) {
+	out := map[ids.UserID]bool{}
+	if len(list) == 0 {
+		return out, nil
+	}
+	rows, err := drel.MustFromContext(ctx).Query(ctx, `SELECT DISTINCT p.user_id FROM presence p
+		JOIN nodes n ON n.id = p.node_id AND n.heartbeat_at > now() - interval '15 seconds'
+		JOIN users u ON u.app_id = p.app_id AND u.id = p.user_id AND NOT u.invisible
+		WHERE p.app_id = $1 AND p.user_id = ANY($2) AND p.sockets > 0`, appID, rawIDs(list))
+	if err != nil {
+		return nil, fmt.Errorf("online users: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var u string
+		if err := rows.Scan(&u); err != nil {
+			return nil, fmt.Errorf("online users: %w", err)
+		}
+		out[ids.UserID(u)] = true
+	}
+	return out, rows.Err()
+}
+
+// presenceOnVisibility appends a presence change when an online user turns invisible (offline for others) or visible again.
+// It runs after the user row changed, in the same transaction.
+func presenceOnVisibility(ctx context.Context, appID uuid.UUID, user ids.UserID, invisible bool) error {
+	var live bool
+	if err := drel.MustFromContext(ctx).QueryRow(ctx, `SELECT `+liveUser, appID, string(user)).Scan(&live); err != nil {
+		return fmt.Errorf("presence: %w", err)
+	}
+	if !live {
+		return nil
+	}
+	return appendPresence(ctx, appID, user, !invisible)
+}

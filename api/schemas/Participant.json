@@ -23,6 +23,9 @@
     "name": {
       "type": "string"
     },
+    "online": {
+      "type": "boolean"
+    },
     "party": {
       "type": "string"
     },

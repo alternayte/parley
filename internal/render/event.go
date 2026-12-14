@@ -11,13 +11,15 @@ type Event struct {
 	Type        string                     `json:"type"`
 	CID         string                     `json:"cid,omitempty"`
 	Seq         int64                      `json:"seq,omitempty"`
-	CreatedAt   time.Time                  `json:"created_at"`
+	CreatedAt   time.Time                  `json:"created_at,omitzero"`
 	Message     *Message                   `json:"message,omitempty"`
 	Channel     *Channel                   `json:"channel,omitempty"`
 	Member      *Member                    `json:"member,omitempty"`
 	User        *disclosure.ParticipantRef `json:"user,omitempty"`
 	LastReadSeq int64                      `json:"last_read_seq,omitempty"`
 	Reaction    *Reaction                  `json:"reaction,omitempty"`
+	ParentID    string                     `json:"parent_id,omitempty" doc:"typing in a thread: the parent message"`
+	Online      *bool                      `json:"online,omitempty" doc:"user.presence.changed: the new state"`
 }
 
 // Reaction is one reaction in a reaction.new or reaction.deleted event.

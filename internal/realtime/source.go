@@ -212,8 +212,10 @@ type Listener struct {
 	Log  *slog.Logger
 	mu   sync.Mutex
 	subs []chan struct{}
-	// Block drops notifications (a test switch for SCN-RT-003).
+	// Block drops wake-ups (a test switch for SCN-RT-003).
 	Block func() bool
+	// OnRelay receives the payloads of the relay channel (typing frames between nodes).
+	OnRelay func(payload []byte)
 }
 
 // Subscribe returns a channel that receives a value after each wake-up.
@@ -246,16 +248,22 @@ func (l *Listener) listen(ctx context.Context) error {
 		return fmt.Errorf("connect: %w", err)
 	}
 	defer conn.Close(context.WithoutCancel(ctx))
-	if _, err := conn.Exec(ctx, `LISTEN parley_wake`); err != nil {
+	if _, err := conn.Exec(ctx, `LISTEN parley_wake; LISTEN `+RelayChannel); err != nil {
 		return fmt.Errorf("listen: %w", err)
 	}
 	for {
-		_, err := conn.WaitForNotification(ctx)
+		n, err := conn.WaitForNotification(ctx)
 		if err != nil {
 			if errors.Is(err, context.Canceled) {
 				return nil
 			}
 			return err
+		}
+		if n.Channel == RelayChannel {
+			if l.OnRelay != nil {
+				l.OnRelay([]byte(n.Payload))
+			}
+			continue
 		}
 		if l.Block != nil && l.Block() {
 			continue
@@ -268,5 +276,64 @@ func (l *Listener) listen(ctx context.Context) error {
 			}
 		}
 		l.mu.Unlock()
+	}
+}
+
+// RelayChannel is the NOTIFY channel of ephemeral frames between nodes. They are never stored (§7.5 typing).
+const RelayChannel = "parley_relay"
+
+// Relay sends ephemeral payloads to every node with NOTIFY from its own autocommit connection.
+// A payload that does not fit the queue is dropped: typing is best effort.
+type Relay struct {
+	DSN  string
+	Log  *slog.Logger
+	once sync.Once
+	out  chan []byte
+}
+
+func (r *Relay) init() { r.once.Do(func() { r.out = make(chan []byte, 1024) }) }
+
+// Publish queues a payload. It never blocks.
+func (r *Relay) Publish(payload []byte) {
+	r.init()
+	select {
+	case r.out <- payload:
+	default:
+	}
+}
+
+// Run sends queued payloads until ctx ends.
+func (r *Relay) Run(ctx context.Context) error {
+	r.init()
+	var conn *pgx.Conn
+	defer func() {
+		if conn != nil {
+			_ = conn.Close(context.WithoutCancel(ctx))
+		}
+	}()
+	for {
+		var p []byte
+		select {
+		case <-ctx.Done():
+			return nil
+		case p = <-r.out:
+		}
+		if conn == nil || conn.IsClosed() {
+			c, err := pgx.Connect(ctx, r.DSN)
+			if err != nil {
+				if r.Log != nil && ctx.Err() == nil {
+					r.Log.Warn("relay connect failed", "error", err)
+				}
+				continue
+			}
+			conn = c
+		}
+		if _, err := conn.Exec(ctx, `SELECT pg_notify($1, $2)`, RelayChannel, string(p)); err != nil {
+			if r.Log != nil && ctx.Err() == nil {
+				r.Log.Warn("relay notify failed", "error", err)
+			}
+			_ = conn.Close(context.WithoutCancel(ctx))
+			conn = nil
+		}
 	}
 }

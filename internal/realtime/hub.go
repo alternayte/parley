@@ -17,9 +17,7 @@ import (
 	"github.com/alternayte/parley/internal/db"
 	"github.com/alternayte/parley/internal/events"
 	"github.com/alternayte/parley/internal/ids"
-	"github.com/alternayte/parley/internal/messages"
 	"github.com/alternayte/parley/internal/render"
-	"github.com/alternayte/parley/internal/users"
 )
 
 type userKey struct {
@@ -46,6 +44,13 @@ type Hub struct {
 	Log    *slog.Logger
 	// AuthWait and Idle override AuthTimeout and IdleTimeout (tests only).
 	AuthWait, Idle time.Duration
+	// NodeID names this node in the presence table.
+	NodeID uuid.UUID
+	// Relay sends typing frames to every node; nil turns typing off.
+	Relay *Relay
+
+	typing   typingState
+	presence presenceState
 
 	mu      sync.RWMutex
 	sockets map[userKey]map[*Socket]struct{}
@@ -141,6 +146,7 @@ func (h *Hub) register(s *Socket, limit int) bool {
 		return false
 	}
 	set[s] = struct{}{}
+	h.markPresence(k)
 	return true
 }
 
@@ -152,6 +158,7 @@ func (h *Hub) unregister(s *Socket) {
 	if len(h.sockets[k]) == 0 {
 		delete(h.sockets, k)
 	}
+	h.markPresence(k)
 }
 
 // Count returns the number of open sockets.
@@ -253,7 +260,7 @@ func (h *Hub) recipients(ctx context.Context, r events.Row) ([]ids.UserID, error
 	}
 	subject := ids.UserID(r.UserID)
 	switch r.Kind {
-	case events.UserUpdated, events.UserDeleted:
+	case events.UserUpdated, events.UserDeleted, events.UserPresenceChanged:
 		// §8.4: the subject, and viewers who share a channel without a policy with the subject.
 		candidates := h.localUsers(r.AppID)
 		if len(candidates) == 0 {
@@ -284,7 +291,10 @@ func (h *Hub) recipients(ctx context.Context, r events.Row) ([]ids.UserID, error
 			}
 			return rows.Err()
 		}, drel.WithReadOnly())
-		if !slices.Contains(out, subject) {
+		if r.Kind == events.UserPresenceChanged {
+			// The subject knows its own state.
+			out = slices.DeleteFunc(out, func(u ids.UserID) bool { return u == subject })
+		} else if !slices.Contains(out, subject) {
 			out = append(out, subject)
 		}
 		return out, err
@@ -317,212 +327,22 @@ func (h *Hub) dispatch(ctx context.Context, r events.Row) error {
 // RenderEvent renders one event for each viewer and returns the encoded frames.
 // A viewer without a frame receives nothing.
 func RenderEvent(ctx context.Context, d *db.DB, r events.Row, viewers []ids.UserID) (map[ids.UserID][]byte, error) {
-	out := map[ids.UserID][]byte{}
+	var payloads map[ids.UserID]render.Event
 	err := d.InApp(ctx, r.AppID, func(ctx context.Context) error {
-		base := render.Event{Type: string(r.Kind), CID: r.CID, Seq: r.Seq, CreatedAt: r.CreatedAt}
-		put := func(v ids.UserID, payload any) error {
-			b, err := json.Marshal(payload)
-			if err != nil {
-				return err
-			}
-			out[v] = b
-			return nil
-		}
-		switch r.Kind {
-		case events.MessageNew, events.MessageUpdated, events.MessageDeleted:
-			id, err := uuid.Parse(r.Refs["message_id"])
-			if err != nil {
-				return err
-			}
-			m, err := messages.Get(ctx, r.AppID, id)
-			if errors.Is(err, messages.ErrNotFound) {
-				if r.Kind != events.MessageDeleted {
-					return nil // removed since; the history shows seq.skip
-				}
-				for _, v := range viewers {
-					e := base
-					e.Message = &render.Message{ID: id.String(), CID: r.CID, Seq: r.Seq, Type: messages.TypeDeleted,
-						Attachments: json.RawMessage("[]"), Custom: json.RawMessage("{}")}
-					if err := put(v, e); err != nil {
-						return err
-					}
-				}
-				return nil
-			}
-			if err != nil {
-				return err
-			}
-			ch, err := channels.Get(ctx, r.AppID, ids.CID(r.CID))
-			if err != nil {
-				return err
-			}
-			set, err := render.Load(ctx, r.AppID, ch, render.People(m))
-			if err != nil {
-				return err
-			}
-			if err := set.LoadReactions(ctx, []*messages.Message{m}, viewers...); err != nil {
-				return err
-			}
-			blocks, err := blocksOf(ctx, r.AppID, viewers, m)
-			if err != nil {
-				return err
-			}
-			for _, v := range viewers {
-				if !set.Visible(render.Viewer{UserID: v}, blocks, m) {
-					if r.Kind == events.MessageNew {
-						if err := put(v, render.NewSeqSkip(r.CID, r.Seq)); err != nil {
-							return err
-						}
-					}
-					continue
-				}
-				msg := set.Message(render.Viewer{UserID: v}, m)
-				e := base
-				e.Message = &msg
-				if err := put(v, e); err != nil {
-					return err
-				}
-			}
-		case events.ReactionNew, events.ReactionDeleted:
-			id, err := uuid.Parse(r.Refs["message_id"])
-			if err != nil {
-				return err
-			}
-			m, err := messages.Get(ctx, r.AppID, id)
-			if errors.Is(err, messages.ErrNotFound) {
-				return nil // removed since
-			}
-			if err != nil {
-				return err
-			}
-			ch, err := channels.Get(ctx, r.AppID, ids.CID(r.CID))
-			if err != nil {
-				return err
-			}
-			who := ids.UserID(r.Refs["user"])
-			set, err := render.Load(ctx, r.AppID, ch, append(render.People(m), who))
-			if err != nil {
-				return err
-			}
-			if err := set.LoadReactions(ctx, []*messages.Message{m}, viewers...); err != nil {
-				return err
-			}
-			blocks, err := blocksOf(ctx, r.AppID, viewers, m)
-			if err != nil {
-				return err
-			}
-			for _, v := range viewers {
-				if !set.Visible(render.Viewer{UserID: v}, blocks, m) {
-					continue
-				}
-				msg := set.Message(render.Viewer{UserID: v}, m)
-				e := base
-				e.Message = &msg
-				e.Reaction = &render.Reaction{MessageID: id.String(), Type: r.Refs["type"], User: set.Ref(render.Viewer{UserID: v}, who)}
-				if err := put(v, e); err != nil {
-					return err
-				}
-			}
-		case events.MessageRead:
-			ch, err := channels.Get(ctx, r.AppID, ids.CID(r.CID))
-			if err != nil {
-				return err
-			}
-			reader := ids.UserID(r.Refs["user"])
-			set, err := render.Load(ctx, r.AppID, ch, []ids.UserID{reader})
-			if err != nil {
-				return err
-			}
-			seq, _ := parseInt(r.Refs["last_read_seq"])
-			for _, v := range viewers {
-				ref := set.Ref(render.Viewer{UserID: v}, reader)
-				e := base
-				e.User, e.LastReadSeq = &ref, seq
-				if err := put(v, e); err != nil {
-					return err
-				}
-			}
-		case events.ChannelCreated, events.ChannelUpdated, events.ChannelTruncated, events.ChannelDeleted:
-			ch, err := channels.Get(ctx, r.AppID, ids.CID(r.CID))
-			if errors.Is(err, channels.ErrNotFound) {
-				for _, v := range viewers {
-					if err := put(v, base); err != nil {
-						return err
-					}
-				}
-				return nil
-			}
-			if err != nil {
-				return err
-			}
-			set, err := render.Load(ctx, r.AppID, ch, []ids.UserID{ids.UserID(ch.CreatedBy)})
-			if err != nil {
-				return err
-			}
-			for _, v := range viewers {
-				c := set.Channel(render.Viewer{UserID: v}, ch)
-				e := base
-				e.Channel = &c
-				if err := put(v, e); err != nil {
-					return err
-				}
-			}
-		case events.MemberAdded, events.MemberRemoved, events.MemberUpdated:
-			ch, err := channels.Get(ctx, r.AppID, ids.CID(r.CID))
-			if err != nil {
-				return err
-			}
-			who := ids.UserID(r.Refs["member"])
-			set, err := render.Load(ctx, r.AppID, ch, []ids.UserID{who})
-			if err != nil {
-				return err
-			}
-			role := ""
-			if m, err := channels.GetMember(ctx, r.AppID, ids.CID(r.CID), who); err == nil {
-				role = m.ChannelRole
-			}
-			for _, v := range viewers {
-				ref := set.Ref(render.Viewer{UserID: v}, who)
-				if ref.Level() == "hidden" && v != who {
-					continue
-				}
-				e := base
-				e.Member = &render.Member{User: ref, ChannelRole: role}
-				if err := put(v, e); err != nil {
-					return err
-				}
-			}
-		case events.ChannelHidden, events.ChannelVisible:
-			e := base
-			e.CID = r.Refs["cid"]
-			for _, v := range viewers {
-				if err := put(v, e); err != nil {
-					return err
-				}
-			}
-		case events.UserUpdated, events.UserDeleted:
-			profiles, err := channels.Profiles(ctx, r.AppID, []ids.UserID{ids.UserID(r.UserID)})
-			if err != nil {
-				return err
-			}
-			ref := render.AppRef(profiles[ids.UserID(r.UserID)])
-			for _, v := range viewers {
-				e := base
-				e.User = &ref
-				if err := put(v, e); err != nil {
-					return err
-				}
-			}
-		}
-		return nil
+		var err error
+		payloads, err = render.Events(ctx, r, viewers)
+		return err
 	}, drel.WithReadOnly())
-	return out, err
-}
-
-// blocksOf loads the blocks of the viewers against the sender of m.
-func blocksOf(ctx context.Context, app uuid.UUID, viewers []ids.UserID, m *messages.Message) (users.Blocks, error) {
-	if m.UserID == nil {
-		return users.Blocks{}, nil
+	if err != nil {
+		return nil, err
 	}
-	return users.LoadBlocks(ctx, app, viewers, []ids.UserID{ids.UserID(*m.UserID)})
+	out := make(map[ids.UserID][]byte, len(payloads))
+	for v, e := range payloads {
+		b, err := json.Marshal(e)
+		if err != nil {
+			return nil, err
+		}
+		out[v] = b
+	}
+	return out, nil
 }

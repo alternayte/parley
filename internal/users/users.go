@@ -131,15 +131,17 @@ func Upsert(ctx context.Context, appID uuid.UUID, in []Input) ([]*User, error) {
 		custom := db.JSON{Raw: u.Custom}.Object()
 		invisible := u.Invisible != nil && *u.Invisible
 		var existed bool
+		var wasInvisible *bool
 		err := tx.QueryRow(ctx, `
+			WITH old AS (SELECT invisible FROM users WHERE app_id = $1 AND id = $2)
 			INSERT INTO users (app_id, id, name, image, role, custom, email, locale, invisible, legal_hold)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, false)
 			ON CONFLICT (app_id, id) DO UPDATE SET
 				name = EXCLUDED.name, image = EXCLUDED.image, role = EXCLUDED.role, custom = EXCLUDED.custom,
 				email = EXCLUDED.email, locale = EXCLUDED.locale, invisible = EXCLUDED.invisible, updated_at = now()
 			WHERE users.deleted_at IS NULL
-			RETURNING (xmax <> 0)`,
-			appID, u.ID, str(u.Name), str(u.Image), role, custom.Raw, str(u.Email), str(u.Locale), invisible).Scan(&existed)
+			RETURNING (xmax <> 0), (SELECT invisible FROM old)`,
+			appID, u.ID, str(u.Name), str(u.Image), role, custom.Raw, str(u.Email), str(u.Locale), invisible).Scan(&existed, &wasInvisible)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, invalid("user %q is deleted", u.ID)
 		}
@@ -149,6 +151,11 @@ func Upsert(ctx context.Context, appID uuid.UUID, in []Input) ([]*User, error) {
 		if existed {
 			if _, err := events.Append(ctx, events.Event{AppID: appID, UserID: u.ID, Kind: events.UserUpdated}); err != nil {
 				return nil, err
+			}
+			if wasInvisible != nil && *wasInvisible != invisible {
+				if err := presenceOnVisibility(ctx, appID, ids.UserID(u.ID), invisible); err != nil {
+					return nil, err
+				}
 			}
 		}
 		got, err := Get(ctx, appID, ids.UserID(u.ID))
@@ -191,11 +198,17 @@ func Update(ctx context.Context, appID uuid.UUID, in Input) (*User, error) {
 	if in.Locale != nil {
 		u.Locale = *in.Locale
 	}
+	visibility := in.Invisible != nil && *in.Invisible != u.Invisible
 	if in.Invisible != nil {
 		u.Invisible = *in.Invisible
 	}
 	if _, err := events.Append(ctx, events.Event{AppID: appID, UserID: in.ID, Kind: events.UserUpdated}); err != nil {
 		return nil, err
+	}
+	if visibility {
+		if err := presenceOnVisibility(ctx, appID, ids.UserID(in.ID), u.Invisible); err != nil {
+			return nil, err
+		}
 	}
 	return u, nil
 }

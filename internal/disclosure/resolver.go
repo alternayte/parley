@@ -33,6 +33,7 @@ type Profile struct {
 	Deleted  bool
 	LastSeen *time.Time
 	Online   bool
+	Presence bool // Online is known
 }
 
 // ChannelView is what the resolver needs to know about a channel. A nil Policy is a channel without a policy:
@@ -52,6 +53,7 @@ type ParticipantRef struct {
 	party  string
 	level  Level
 	custom json.RawMessage
+	online *bool
 }
 
 // Resolve renders subject for viewer in a channel (§9.5).
@@ -73,7 +75,12 @@ func full(p Profile) ParticipantRef {
 	if len(custom) == 0 {
 		custom = json.RawMessage("{}")
 	}
-	return ParticipantRef{id: string(p.UserID), name: p.Name, image: p.Image, role: p.Role, level: Full, custom: custom}
+	r := ParticipantRef{id: string(p.UserID), name: p.Name, image: p.Image, role: p.Role, level: Full, custom: custom}
+	if p.Presence {
+		online := p.Online
+		r.online = &online
+	}
+	return r
 }
 
 // HiddenRef is the rendering of a subject at level hidden (§9.5).
@@ -101,11 +108,12 @@ type Participant struct {
 	Party  string          `json:"party,omitempty"`
 	Level  Level           `json:"level"`
 	Custom json.RawMessage `json:"custom,omitempty"`
+	Online *bool           `json:"online,omitempty"`
 }
 
 // MarshalJSON writes the rendered fields.
 func (r ParticipantRef) MarshalJSON() ([]byte, error) {
-	return json.Marshal(Participant{ID: r.id, Name: r.name, Image: r.image, Role: r.role, Party: r.party, Level: r.level, Custom: r.custom})
+	return json.Marshal(Participant{ID: r.id, Name: r.name, Image: r.image, Role: r.role, Party: r.party, Level: r.level, Custom: r.custom, Online: r.online})
 }
 
 // Schema describes ParticipantRef in the OpenAPI document.

@@ -289,6 +289,14 @@ export type Event = {
     last_read_seq?: number;
     member?: Member;
     message?: Message;
+    /**
+     * user.presence.changed: the new state
+     */
+    online?: boolean;
+    /**
+     * typing in a thread: the parent message
+     */
+    parent_id?: string;
     reaction?: Reaction;
     seq?: number;
     type: string;
@@ -466,6 +474,7 @@ export type Participant = {
     image?: string;
     level: string;
     name: string;
+    online?: boolean;
     party?: string;
     role?: string;
 };
@@ -1004,6 +1013,14 @@ export type EventWritable = {
     last_read_seq?: number;
     member?: MemberWritable;
     message?: MessageWritable;
+    /**
+     * user.presence.changed: the new state
+     */
+    online?: boolean;
+    /**
+     * typing in a thread: the parent message
+     */
+    parent_id?: string;
     reaction?: ReactionWritable;
     seq?: number;
     type: string;
@@ -1094,6 +1111,7 @@ export type ParticipantWritable = {
     image?: string;
     level: string;
     name: string;
+    online?: boolean;
     party?: string;
     role?: string;
 };

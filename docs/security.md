@@ -15,6 +15,7 @@ These tables in schema `parley` have no row-level security, because they belong 
 |---|---|
 | `apps` | The app registry. The API key lookup runs before an app is known. |
 | `presence` | The presence cache of the instance, keyed by app. |
+| `nodes` | The live nodes of the instance and their heartbeats. |
 | `consumer_checkpoints` | The dispatcher cursors of the instance. |
 | `dispatch_config` | The dispatcher partition count of the instance. |
 | `drel_migrations` | The migration history. |

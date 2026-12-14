@@ -65,10 +65,12 @@ type Socket struct {
 }
 
 type clientFrame struct {
-	Type   string          `json:"type"`
-	APIKey string          `json:"api_key"`
-	Token  string          `json:"token"`
-	Client json.RawMessage `json:"client"`
+	Type     string          `json:"type"`
+	APIKey   string          `json:"api_key"`
+	Token    string          `json:"token"`
+	Client   json.RawMessage `json:"client"`
+	CID      string          `json:"cid"`
+	ParentID string          `json:"parent_id"`
 }
 
 // ConnectionOK is the first server frame of an authenticated socket.
@@ -220,6 +222,12 @@ func (s *Socket) serve(parent context.Context, origin string) {
 			s.mu.Lock()
 			s.token, s.expires = f.Token, np.Claims.Expires
 			s.mu.Unlock()
+		case "typing.start", "typing.stop":
+			if f.CID == "" || len(f.CID) > 130 || len(f.ParentID) > 36 {
+				s.close(CloseBadRequest, "typing needs a cid")
+				return
+			}
+			s.hub.clientTyping(ctx, s, f.CID, f.ParentID, f.Type == "typing.start")
 		default:
 			s.close(CloseBadRequest, "unknown frame type")
 			return

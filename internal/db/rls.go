@@ -7,6 +7,7 @@ import "strings"
 var ExemptFromRLS = map[string]string{
 	"apps":                   "the app registry; the API key lookup runs before an app is known",
 	"presence":               "instance-wide presence cache keyed by app",
+	"nodes":                  "the live nodes of the instance and their heartbeats",
 	"consumer_checkpoints":   "dispatcher cursors of the instance",
 	"dispatch_config":        "the dispatcher partition count of the instance",
 	"drel_migrations":        "the migration history",

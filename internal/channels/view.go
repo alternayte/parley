@@ -25,6 +25,10 @@ func Profiles(ctx context.Context, appID uuid.UUID, list []ids.UserID) (map[ids.
 	if err != nil {
 		return nil, err
 	}
+	online, err := users.Online(ctx, appID, list)
+	if err != nil {
+		return nil, err
+	}
 	out := make(map[ids.UserID]disclosure.Profile, len(list))
 	for _, id := range list {
 		u := found[id]
@@ -32,7 +36,10 @@ func Profiles(ctx context.Context, appID uuid.UUID, list []ids.UserID) (map[ids.
 			out[id] = disclosure.Profile{UserID: id, Deleted: true}
 			continue
 		}
-		out[id] = profileOf(u)
+		p := profileOf(u)
+		p.Online = online[id]
+		p.Presence = true
+		out[id] = p
 	}
 	return out, nil
 }

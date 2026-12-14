@@ -18,6 +18,8 @@ export interface ChannelState {
   lastSeq: number;
   /** Seqs that the viewer may not see (seq.skip). */
   skipped: Set<number>;
+  /** Members who type now, keyed by user ID (or handle). The value is the thread parent ID, or "" in the channel. */
+  typing: Map<string, { user: Participant; parentId: string }>;
 }
 
 export interface StoreSnapshot {
@@ -77,6 +79,7 @@ export class Store {
         messages: [],
         lastSeq: it.channel.last_seq, // this read is current up to here
         skipped: new Set(),
+        typing: new Map(),
       };
       st.channel = it.channel;
       st.membership = it.membership;
@@ -180,6 +183,22 @@ export class Store {
     const st = this.#channels.get(c.cid);
     if (!st) return;
     st.channel = c;
+    this.#emit();
+  }
+
+  /** Records a typing.start or typing.stop of another member. */
+  setTyping(cid: string, user: Participant, parentId: string, typing: boolean): void {
+    const st = this.#channels.get(cid);
+    if (!st) return;
+    if (typing) st.typing.set(user.id, { user, parentId });
+    else if (!st.typing.delete(user.id)) return;
+    this.#emit();
+  }
+
+  /** Records a presence change of a user in every channel where the client sees that user at full. */
+  setOnline(userId: string, online: boolean): void {
+    const swap = (r: Participant | undefined) => (r && r.id === userId && r.level === "full" ? { ...r, online } : r);
+    for (const st of this.#channels.values()) st.members = st.members.map((m) => ({ ...m, user: swap(m.user)! }));
     this.#emit();
   }
 

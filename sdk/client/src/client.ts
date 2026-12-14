@@ -291,6 +291,52 @@ export class ParleyClient {
     this.store.setRead(cid, res.last_read_seq, res.total_unread_count);
   }
 
+  /** Tells the channel's members that the user types. Call it again while the user types; the server ends it after 6 s. */
+  startTyping(cid: string, parentId?: string): void {
+    this.#send({ type: "typing.start", cid, ...(parentId ? { parent_id: parentId } : {}) });
+  }
+
+  /** Tells the channel's members that the user stopped typing. */
+  stopTyping(cid: string, parentId?: string): void {
+    this.#send({ type: "typing.stop", cid, ...(parentId ? { parent_id: parentId } : {}) });
+  }
+
+  /** Mutes a channel: it counts no unread and gives no push. expiration is in seconds; leave it out for no end. */
+  async muteChannel(cid: string, expiration?: number): Promise<void> {
+    await this.#call(api.mute({ client: this.#api, body: { cid, ...(expiration ? { expiration } : {}) } }));
+    await this.getChannel(cid);
+    await this.#refreshTotal();
+  }
+
+  async unmuteChannel(cid: string): Promise<void> {
+    await this.#call(api.unmute({ client: this.#api, query: { cid } }));
+    await this.getChannel(cid);
+    await this.#refreshTotal();
+  }
+
+  /** Mutes a user: their messages give no push. */
+  async muteUser(userId: string, expiration?: number): Promise<void> {
+    await this.#call(api.mute({ client: this.#api, body: { user_id: userId, ...(expiration ? { expiration } : {}) } }));
+  }
+
+  async unmuteUser(userId: string): Promise<void> {
+    await this.#call(api.unmute({ client: this.#api, query: { user_id: userId } }));
+  }
+
+  /** Blocks a user by real user ID. Their messages then come as seq.skip where the block applies. */
+  async blockUser(userId: string): Promise<void> {
+    await this.#call(api.block({ client: this.#api, body: { user_id: userId } }));
+  }
+
+  async unblockUser(userId: string): Promise<void> {
+    await this.#call(api.unblock({ client: this.#api, query: { user_id: userId } }));
+  }
+
+  async #refreshTotal(): Promise<void> {
+    const me = await this.#call(api.getMe({ client: this.#api }));
+    this.store.setTotalUnread(me.total_unread_count);
+  }
+
   /** Runs one generated API call and returns its data, or throws ParleyError or NetworkError. */
   async #call<T>(p: Promise<{ data?: T; error?: unknown; response?: Response }>): Promise<T> {
     const r = await p;
@@ -466,6 +512,13 @@ export class ParleyClient {
         break;
       case "user.updated":
         if (e.user) this.store.updateParticipant(e.user);
+        break;
+      case "user.presence.changed":
+        if (e.user && typeof e.online === "boolean") this.store.setOnline(e.user.id, e.online);
+        break;
+      case "typing.start":
+      case "typing.stop":
+        if (e.cid && e.user) this.store.setTyping(e.cid, e.user, e.parent_id ?? "", frame.type === "typing.start");
         break;
       case "token.expiring":
         try {

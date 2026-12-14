@@ -157,3 +157,120 @@ func TestSCN_RT_003_TwoNodesWithAndWithoutNotify(t *testing.T) {
 		t.Fatal("no parley_wake notification was seen")
 	}
 }
+
+func TestSCN_CHAT_010_Typing(t *testing.T) {
+	f := testkit.NewFixture(t)
+	n1 := startNode(t, f.Env, "all", nil)
+	n2 := startNode(t, f.Env, "api", nil)
+	srv := n1.server(t, f.Acme)
+	srv.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": "messaging", "id": "t1", "members": members("ana", "ben")})
+
+	ana := connect(t, n1, f.Acme, testkit.ID("ana"))
+	ben := connect(t, n2, f.Acme, testkit.ID("ben"))
+	mallory := connect(t, n1, f.Other, "mallory")
+
+	ana.send(map[string]string{"type": "typing.start", "cid": "messaging:t1"})
+	start := ben.waitFor("typing.start", 3*time.Second)
+	if start["cid"] != "messaging:t1" || start["user"].(map[string]any)["id"] != string(testkit.ID("ana")) {
+		t.Fatalf("typing.start carries %v", start)
+	}
+	last := time.Now()
+	// A second start within 2 s is not forwarded; it does not extend the 6 s either.
+	ana.send(map[string]string{"type": "typing.start", "cid": "messaging:t1"})
+	stop := ben.next(8 * time.Second)
+	if stop["type"] != "typing.stop" {
+		t.Fatalf("after typing.start the next frame is %v, want typing.stop", stop)
+	}
+	if d := time.Since(last); d < 5500*time.Millisecond || d > 7500*time.Millisecond {
+		t.Fatalf("typing.stop came %s after the last start, want about 6 s", d)
+	}
+
+	ana.send(map[string]string{"type": "typing.start", "cid": "messaging:t1"})
+	ben.waitFor("typing.start", 3*time.Second)
+	ana.send(map[string]string{"type": "typing.stop", "cid": "messaging:t1"})
+	ben.waitFor("typing.stop", time.Second)
+
+	// A non-member's typing reaches nobody; no frame goes to other apps.
+	ben.send(map[string]string{"type": "typing.start", "cid": "messaging:nope"})
+	for {
+		fr, err := ana.read(500 * time.Millisecond)
+		if err != nil {
+			break
+		}
+		if fr["type"] == "typing.start" {
+			t.Fatalf("ana got %v", fr)
+		}
+	}
+	for {
+		fr, err := mallory.read(300 * time.Millisecond)
+		if err != nil {
+			break
+		}
+		if fr["type"] != "user.presence.changed" { // her own presence
+			t.Fatalf("mallory got a frame: %v", fr)
+		}
+	}
+}
+
+func TestSCN_CHAT_011_PresenceAndInvisible(t *testing.T) {
+	f := testkit.NewFixture(t)
+	n1 := startNode(t, f.Env, "all", nil)
+	n2 := startNode(t, f.Env, "api", nil)
+	srv := n1.server(t, f.Acme)
+	srv.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": "messaging", "id": "t1", "members": members("ana", "ben")})
+	ana := connect(t, n1, f.Acme, testkit.ID("ana"))
+
+	ben := connect(t, n2, f.Acme, testkit.ID("ben"))
+	benPresence := func() map[string]any {
+		t.Helper()
+		for {
+			fr := ana.waitFor("user.presence.changed", 3*time.Second)
+			if fr["user"].(map[string]any)["id"] == "ben" {
+				return fr
+			}
+		}
+	}
+	fr := benPresence()
+	if fr["online"] != true {
+		t.Fatalf("presence frame %v, want ben online", fr)
+	}
+	online := func() any {
+		var item struct {
+			Members []struct {
+				User map[string]any `json:"user"`
+			} `json:"members"`
+		}
+		n1.user(t, f.Acme, testkit.ID("ana")).must(http.StatusOK, "GET", "/v1/channels/messaging/t1", nil).Decode(t, &item)
+		for _, m := range item.Members {
+			if m.User["id"] == "ben" {
+				return m.User["online"]
+			}
+		}
+		return nil
+	}
+	if v := online(); v != true {
+		t.Fatalf("ben in ana's member list: online %v, want true", v)
+	}
+
+	ben.conn.Close(1000, "")
+	fr = benPresence()
+	if fr["online"] != false {
+		t.Fatalf("presence frame %v, want ben offline", fr)
+	}
+
+	srv.must(http.StatusOK, "PATCH", "/v1/users/ben", map[string]any{"invisible": true})
+	ana.waitFor("user.updated", 3*time.Second)
+	connect(t, n2, f.Acme, testkit.ID("ben"))
+	for {
+		fr, err := ana.read(time.Second)
+		if err != nil {
+			break
+		}
+		if fr["type"] == "user.presence.changed" && fr["user"].(map[string]any)["id"] == "ben" {
+			t.Fatalf("an invisible user made a presence frame: %v", fr)
+		}
+	}
+	if v := online(); v != false {
+		t.Fatalf("invisible ben in ana's member list: online %v, want false", v)
+	}
+}
