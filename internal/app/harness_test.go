@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -26,6 +27,7 @@ import (
 type node struct {
 	S     *app.Server
 	URL   string
+	Stop  func() // stops the node like a shutdown; the test cleanup calls it too
 	block atomic.Bool // drops NOTIFY wake-ups on this node (SCN-RT-003)
 }
 
@@ -71,13 +73,17 @@ func startNodeConfig(t *testing.T, env *testkit.Env, role string, configure func
 	srv.Config.Handler = s.Handler()
 	srv.Start()
 	n.URL = srv.URL
-	t.Cleanup(func() {
-		srv.CloseClientConnections()
-		srv.Close()
-		cancel()
-		_ = wait()
-		s.Close()
-	})
+	var once sync.Once
+	n.Stop = func() {
+		once.Do(func() {
+			srv.CloseClientConnections()
+			srv.Close()
+			cancel()
+			_ = wait()
+			s.Close()
+		})
+	}
+	t.Cleanup(n.Stop)
 	return n
 }
 
