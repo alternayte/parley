@@ -75,6 +75,26 @@ func TestSCN_DSC_004_StageMovesForwardOnly(t *testing.T) {
 	if len(rows) != 1 || rows[0].Target != "review:m1" {
 		t.Fatalf("audit rows %+v", rows)
 	}
+
+	// The history re-renders with the levels of the new stage: open review shows reviewers at published.
+	tpl := rf.Server.must(http.StatusCreated, "POST", "/v1/policy-templates", map[string]any{"name": "open", "preset": "peer_review_open"}).JSON(t)
+	rf.Server.must(http.StatusCreated, "POST", "/v1/channel-types", map[string]any{"name": "review-open", "policy_template_id": tpl["id"]})
+	rf.Server.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": "review-open", "id": "p1", "members": []map[string]any{
+		{"user_id": ana, "party": "author"}, {"user_id": rae, "party": "reviewer"}, {"user_id": eve, "party": "editor"}}})
+	rf.user(t, rae).must(http.StatusOK, "POST", "/v1/channels/review-open/p1/messages", map[string]any{"text": "my review"})
+	author := func() map[string]any {
+		h := rf.user(t, ana).must(http.StatusOK, "GET", "/v1/channels/review-open/p1/messages", nil).JSON(t)
+		return h["items"].([]any)[0].(map[string]any)["message"].(map[string]any)["user"].(map[string]any)
+	}
+	if u := author(); u["level"] != "alias" || u["id"] == string(rae) {
+		t.Fatalf("in stage review ana sees rae as %v", u)
+	}
+	for _, st := range []string{"decided", "published"} {
+		rf.Server.must(http.StatusOK, "POST", "/v1/channels/review-open/p1/stage", map[string]any{"stage": st})
+	}
+	if u := author(); u["level"] != "full" || u["id"] != string(rae) {
+		t.Fatalf("in stage published ana sees rae as %v", u)
+	}
 }
 
 // dbRow scans one row of a query in the transaction of ctx.
