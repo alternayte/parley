@@ -168,6 +168,10 @@ func TestSCN_CORE_011_RowLevelSecurityIsolatesApps(t *testing.T) {
 			if _, err := users.RegisterDevice(ctx, f.Keys, a.ID(), user, users.DeviceFCM, "rls-token", ""); err != nil {
 				return err
 			}
+			subject := "mailto:rls@acme.test"
+			if _, err := delivery.CreateProvider(ctx, f.Keys, a.ID(), users.DeviceWebPush, delivery.ProviderInput{Subject: &subject}, "test"); err != nil {
+				return err
+			}
 			if err := notifications.SetPrefs(ctx, a.ID(), user, []notifications.Pref{{Category: "rls", InApp: true}}); err != nil {
 				return err
 			}
