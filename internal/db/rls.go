@@ -15,6 +15,7 @@ var ExemptFromRLS = map[string]string{
 	"url_previews":           "instance-wide cache of fetched public URL previews, keyed by URL hash",
 	"job_runs":               "the last run of each periodic job of the instance",
 	"instance_settings":      "the one row of instance settings (bridges, ingest, delivery limits)",
+	"access_tokens":          "management API tokens; the lookup by hash runs before the app is known; only hashes are stored",
 	"ingest_inbox":           "processed ingest command IDs; each ID starts with its app ID, which the worker checks",
 }
 

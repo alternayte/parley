@@ -1,0 +1,92 @@
+{
+  "tables": [
+    {
+      "name": "access_tokens",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid PRIMARY KEY",
+          "notNull": true,
+          "pk": true
+        },
+        {
+          "name": "app_id",
+          "type": "uuid",
+          "notNull": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "scopes",
+          "type": "text[]",
+          "notNull": true
+        },
+        {
+          "name": "hash",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "prefix",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "created_by",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "notNull": true
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "notNull": false
+        },
+        {
+          "name": "last_used_at",
+          "type": "timestamptz",
+          "notNull": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_access_tokens_app_id",
+          "columns": [
+            "app_id"
+          ]
+        },
+        {
+          "name": "uq_access_tokens_hash",
+          "columns": [
+            "hash"
+          ],
+          "unique": true
+        }
+      ]
+    }
+  ]
+}

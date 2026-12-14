@@ -21,6 +21,8 @@ modules:
     packages: [./internal/delivery]
   - name: hooks
     packages: [./internal/hooks]
+  - name: tokens
+    packages: [./internal/tokens]
 output:
   db: ./internal/app/drel_gen.go
 dialect: postgres

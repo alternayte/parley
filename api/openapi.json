@@ -1,6 +1,72 @@
 {
   "components": {
     "schemas": {
+      "AccessTokenView": {
+        "additionalProperties": false,
+        "properties": {
+          "app_id": {
+            "description": "The app of an app token; absent for an instance token",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "person",
+              "agent",
+              "ci"
+            ],
+            "type": "string"
+          },
+          "last_used_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "prefix": {
+            "description": "The first characters of the secret, to recognize it",
+            "type": "string"
+          },
+          "revoked_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "scopes",
+          "prefix",
+          "created_by",
+          "created_at",
+          "expires_at"
+        ],
+        "type": "object"
+      },
       "AccountOutBody": {
         "additionalProperties": false,
         "properties": {
@@ -941,6 +1007,61 @@
         ],
         "type": "object"
       },
+      "CreateTokenInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/CreateTokenInBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "app_id": {
+            "description": "The app of an app token; leave out for an instance token (instance admins only)",
+            "type": "string"
+          },
+          "expires_in_days": {
+            "description": "Default 90",
+            "format": "int64",
+            "maximum": 365,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "kind": {
+            "description": "Default person",
+            "enum": [
+              "person",
+              "agent",
+              "ci"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "scopes": {
+            "description": "read, write, admin, records, audit",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "scopes"
+        ],
+        "type": "object"
+      },
       "CreateTypeInBody": {
         "additionalProperties": false,
         "properties": {
@@ -997,6 +1118,32 @@
         },
         "required": [
           "app",
+          "secret"
+        ],
+        "type": "object"
+      },
+      "CreatedTokenOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/CreatedTokenOutBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "secret": {
+            "description": "The token. It is shown only in this answer.",
+            "type": "string"
+          },
+          "token": {
+            "$ref": "#/components/schemas/AccessTokenView"
+          }
+        },
+        "required": [
+          "token",
           "secret"
         ],
         "type": "object"
@@ -3981,6 +4128,33 @@
         },
         "required": [
           "ok"
+        ],
+        "type": "object"
+      },
+      "TokenListOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/TokenListOutBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "tokens": {
+            "items": {
+              "$ref": "#/components/schemas/AccessTokenView"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "tokens"
         ],
         "type": "object"
       },
@@ -11149,6 +11323,129 @@
           "Channels"
         ],
         "x-parley-caller": "user"
+      }
+    },
+    "/v1/tokens": {
+      "get": {
+        "operationId": "listAccessTokens",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenListOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "List the access tokens that the caller manages",
+        "tags": [
+          "Access tokens"
+        ],
+        "x-parley-caller": "account"
+      },
+      "post": {
+        "operationId": "createAccessToken",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTokenInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedTokenOutBody"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Create an access token for the management API; the secret is shown once",
+        "tags": [
+          "Access tokens"
+        ],
+        "x-parley-caller": "account"
+      }
+    },
+    "/v1/tokens/{token_id}": {
+      "delete": {
+        "operationId": "revokeAccessToken",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Revoke an access token now",
+        "tags": [
+          "Access tokens"
+        ],
+        "x-parley-caller": "account"
       }
     },
     "/v1/uploads/{upload_id}": {

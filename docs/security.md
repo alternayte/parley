@@ -18,6 +18,7 @@ These tables in schema `parley` have no row-level security, because they belong 
 | `nodes` | The live nodes of the instance and their heartbeats. |
 | `url_previews` | Instance-wide cache of fetched public URL previews, keyed by URL hash. |
 | `instance_settings` | The one row of instance settings: bridges, ingest and delivery limits. |
+| `access_tokens` | Management API tokens. The lookup by hash runs before the app is known. Only hashes are stored. |
 | `ingest_inbox` | Processed ingest command IDs. Each ID starts with its app ID, which the ingest worker checks. |
 | `job_runs` | The last run of each periodic job of the instance. |
 | `consumer_checkpoints` | The dispatcher cursors of the instance. |

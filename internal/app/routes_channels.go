@@ -16,6 +16,7 @@ import (
 	"github.com/alternayte/parley/internal/messages"
 	"github.com/alternayte/parley/internal/render"
 	"github.com/alternayte/parley/internal/timeline"
+	"github.com/alternayte/parley/internal/tokens"
 	"github.com/alternayte/parley/internal/users"
 )
 
@@ -122,6 +123,11 @@ func loadChannel(ctx context.Context, c *Caller, cid ids.CID, action channeltype
 	ch, err := channels.Get(ctx, c.App.ID(), cid)
 	if err != nil {
 		return nil, err
+	}
+	if c.Kind == KindToken && ch.Record && !c.Token.Has(tokens.ScopeRecords) {
+		p := NewProblem("forbidden", "record channel content needs an access token with the records scope", "")
+		p.NextAction = "Create a token with the records scope (parley tokens create --scopes read,records)."
+		return nil, p
 	}
 	if c.AsServer() {
 		return ch, nil

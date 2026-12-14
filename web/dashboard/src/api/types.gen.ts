@@ -4,6 +4,26 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type AccessTokenView = {
+    /**
+     * The app of an app token; absent for an instance token
+     */
+    app_id?: string;
+    created_at: string;
+    created_by: string;
+    expires_at: string;
+    id: string;
+    kind: 'person' | 'agent' | 'ci';
+    last_used_at?: string;
+    name: string;
+    /**
+     * The first characters of the secret, to recognize it
+     */
+    prefix: string;
+    revoked_at?: string;
+    scopes: Array<string> | null;
+};
+
 export type AccountOutBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -310,6 +330,30 @@ export type CreateTemplateInBody = {
     preset?: string;
 };
 
+export type CreateTokenInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * The app of an app token; leave out for an instance token (instance admins only)
+     */
+    app_id?: string;
+    /**
+     * Default 90
+     */
+    expires_in_days?: number;
+    /**
+     * Default person
+     */
+    kind?: 'person' | 'agent' | 'ci';
+    name: string;
+    /**
+     * read, write, admin, records, audit
+     */
+    scopes: Array<string> | null;
+};
+
 export type CreateTypeInBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -337,6 +381,18 @@ export type CreatedAppOutBody = {
      * The app secret. It is shown only once.
      */
     secret: string;
+};
+
+export type CreatedTokenOutBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * The token. It is shown only in this answer.
+     */
+    secret: string;
+    token: AccessTokenView;
 };
 
 export type DeadDeliveries = {
@@ -1406,6 +1462,14 @@ export type TestResult = {
     ok: boolean;
 };
 
+export type TokenListOutBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    tokens: Array<AccessTokenView> | null;
+};
+
 export type TokenOutBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -1814,6 +1878,26 @@ export type CreateTemplateInBodyWritable = {
     preset?: string;
 };
 
+export type CreateTokenInBodyWritable = {
+    /**
+     * The app of an app token; leave out for an instance token (instance admins only)
+     */
+    app_id?: string;
+    /**
+     * Default 90
+     */
+    expires_in_days?: number;
+    /**
+     * Default person
+     */
+    kind?: 'person' | 'agent' | 'ci';
+    name: string;
+    /**
+     * read, write, admin, records, audit
+     */
+    scopes: Array<string> | null;
+};
+
 export type CreateTypeInBodyWritable = {
     /**
      * Defaults apply when it is left out
@@ -1833,6 +1917,14 @@ export type CreatedAppOutBodyWritable = {
      * The app secret. It is shown only once.
      */
     secret: string;
+};
+
+export type CreatedTokenOutBodyWritable = {
+    /**
+     * The token. It is shown only in this answer.
+     */
+    secret: string;
+    token: AccessTokenView;
 };
 
 export type DeadDeliveriesWritable = {
@@ -2374,6 +2466,10 @@ export type TestResultWritable = {
      */
     next_action?: string;
     ok: boolean;
+};
+
+export type TokenListOutBodyWritable = {
+    tokens: Array<AccessTokenView> | null;
 };
 
 export type TokenOutBodyWritable = {
@@ -5709,6 +5805,83 @@ export type SyncResponses = {
 };
 
 export type SyncResponse = SyncResponses[keyof SyncResponses];
+
+export type ListAccessTokensData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/tokens';
+};
+
+export type ListAccessTokensErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ListAccessTokensError = ListAccessTokensErrors[keyof ListAccessTokensErrors];
+
+export type ListAccessTokensResponses = {
+    /**
+     * OK
+     */
+    200: TokenListOutBody;
+};
+
+export type ListAccessTokensResponse = ListAccessTokensResponses[keyof ListAccessTokensResponses];
+
+export type CreateAccessTokenData = {
+    body: CreateTokenInBodyWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/tokens';
+};
+
+export type CreateAccessTokenErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type CreateAccessTokenError = CreateAccessTokenErrors[keyof CreateAccessTokenErrors];
+
+export type CreateAccessTokenResponses = {
+    /**
+     * Created
+     */
+    201: CreatedTokenOutBody;
+};
+
+export type CreateAccessTokenResponse = CreateAccessTokenResponses[keyof CreateAccessTokenResponses];
+
+export type RevokeAccessTokenData = {
+    body?: never;
+    path: {
+        token_id: string;
+    };
+    query?: never;
+    url: '/v1/tokens/{token_id}';
+};
+
+export type RevokeAccessTokenErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type RevokeAccessTokenError = RevokeAccessTokenErrors[keyof RevokeAccessTokenErrors];
+
+export type RevokeAccessTokenResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type RevokeAccessTokenResponse = RevokeAccessTokenResponses[keyof RevokeAccessTokenResponses];
 
 export type DownloadFileData = {
     body?: never;

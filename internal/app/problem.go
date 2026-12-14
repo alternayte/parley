@@ -21,6 +21,7 @@ import (
 	"github.com/alternayte/parley/internal/privacy"
 	"github.com/alternayte/parley/internal/records/export"
 	"github.com/alternayte/parley/internal/timeline"
+	"github.com/alternayte/parley/internal/tokens"
 	"github.com/alternayte/parley/internal/users"
 )
 
@@ -277,6 +278,10 @@ func toProblem(err error) error {
 		return NewProblem("validation_failed", err.Error(), "")
 	case errors.Is(err, messages.ErrHookRejected):
 		return NewProblem("hook_rejected", err.Error(), "")
+	case errors.Is(err, tokens.ErrNotFound):
+		return NewProblem("not_found", err.Error(), "token_id")
+	case errors.Is(err, tokens.ErrInvalid):
+		return NewProblem("validation_failed", err.Error(), "")
 	case errors.Is(err, hooks.ErrNotFound):
 		return NewProblem("not_found", err.Error(), "")
 	case errors.Is(err, hooks.ErrInvalid):

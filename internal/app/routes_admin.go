@@ -71,7 +71,7 @@ func (s *Server) appAccess(ctx context.Context, c *Caller, raw AppIDPath, roles 
 	}); err != nil {
 		return nil, "", err
 	}
-	role, err := dashboard.AppRole(ctx, s.DB, c.AccountID, id)
+	role, err := s.roleIn(ctx, c, id)
 	if err != nil {
 		return nil, "", err
 	}
@@ -212,7 +212,10 @@ func (s *Server) adminRoutes(api huma.API) {
 			out := &accountOut{}
 			out.Body.ID, out.Body.Email, out.Body.InstanceAdmin = c.AccountID.String(), c.Email, c.InstanceAdmin
 			var err error
-			if out.Body.TOTPEnabled, err = s.Accounts.TOTPEnabled(ctx, c.AccountID); err != nil {
+			if c.Kind == KindToken {
+				// An access token answers with its own ID and name; it has no email and no second factor.
+				out.Body.ID, out.Body.Email = c.Token.ID().String(), "token:"+c.Token.Name
+			} else if out.Body.TOTPEnabled, err = s.Accounts.TOTPEnabled(ctx, c.AccountID); err != nil {
 				return nil, err
 			}
 			list, err := s.visibleApps(ctx, c)
@@ -455,6 +458,17 @@ func (s *Server) adminRoutes(api huma.API) {
 		})
 }
 
+// roleIn is the role of a dashboard account or an access token in an app; "" means no access.
+func (s *Server) roleIn(ctx context.Context, c *Caller, appID uuid.UUID) (string, error) {
+	if c.Kind == KindToken {
+		if c.Token.AppID != nil && *c.Token.AppID != appID {
+			return "", nil
+		}
+		return tokenRole(c.Token), nil
+	}
+	return dashboard.AppRole(ctx, s.DB, c.AccountID, appID)
+}
+
 func (s *Server) visibleApps(ctx context.Context, c *Caller) ([]AppView, error) {
 	var list []*apps.App
 	if err := s.DB.InInstance(ctx, func(ctx context.Context) error {
@@ -466,7 +480,7 @@ func (s *Server) visibleApps(ctx context.Context, c *Caller) ([]AppView, error) 
 	}
 	out := []AppView{}
 	for _, a := range list {
-		role, err := dashboard.AppRole(ctx, s.DB, c.AccountID, a.ID())
+		role, err := s.roleIn(ctx, c, a.ID())
 		if err != nil {
 			return nil, err
 		}

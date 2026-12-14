@@ -22,6 +22,7 @@ import (
 	messages "github.com/alternayte/parley/internal/messages/migrations"
 	privacy "github.com/alternayte/parley/internal/privacy/migrations"
 	records "github.com/alternayte/parley/internal/records/migrations"
+	tokens "github.com/alternayte/parley/internal/tokens/migrations"
 	users "github.com/alternayte/parley/internal/users/migrations"
 )
 
@@ -44,6 +45,7 @@ func Sets() []fs.FS {
 		delivery.FS,
 		hooks.FS,
 		ingest.FS,
+		tokens.FS,
 		dashboard.FS,
 	}
 }

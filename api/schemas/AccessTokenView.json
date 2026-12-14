@@ -1,0 +1,66 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "app_id": {
+      "description": "The app of an app token; absent for an instance token",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "created_by": {
+      "type": "string"
+    },
+    "expires_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "id": {
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "person",
+        "agent",
+        "ci"
+      ],
+      "type": "string"
+    },
+    "last_used_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "prefix": {
+      "description": "The first characters of the secret, to recognize it",
+      "type": "string"
+    },
+    "revoked_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "scopes": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "kind",
+    "scopes",
+    "prefix",
+    "created_by",
+    "created_at",
+    "expires_at"
+  ],
+  "type": "object"
+}

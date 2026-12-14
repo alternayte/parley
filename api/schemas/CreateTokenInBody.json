@@ -1,0 +1,55 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/CreateTokenInBody.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "app_id": {
+      "description": "The app of an app token; leave out for an instance token (instance admins only)",
+      "type": "string"
+    },
+    "expires_in_days": {
+      "description": "Default 90",
+      "format": "int64",
+      "maximum": 365,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "kind": {
+      "description": "Default person",
+      "enum": [
+        "person",
+        "agent",
+        "ci"
+      ],
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 64,
+      "minLength": 1,
+      "type": "string"
+    },
+    "scopes": {
+      "description": "read, write, admin, records, audit",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "name",
+    "scopes"
+  ],
+  "type": "object"
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"net/http"
 	"slices"
@@ -15,11 +16,13 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/alternayte/parley/internal/apps"
+	"github.com/alternayte/parley/internal/audit"
 	"github.com/alternayte/parley/internal/auth"
 	"github.com/alternayte/parley/internal/dashboard"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
 	"github.com/alternayte/parley/internal/render"
+	"github.com/alternayte/parley/internal/tokens"
 	"github.com/alternayte/parley/internal/users"
 )
 
@@ -29,6 +32,7 @@ const (
 	KindUser      = "user"
 	KindServer    = "server"
 	KindDashboard = "dashboard"
+	KindToken     = "token" // an access token of the management API (§15.5)
 )
 
 // Caller is who sends a request.
@@ -40,7 +44,8 @@ type Caller struct {
 	AccountID     uuid.UUID
 	Email         string
 	InstanceAdmin bool
-	AppRole       string     // dashboard role in App
+	AppRole       string // dashboard role in App; for a token, the role its scopes give
+	Token         *tokens.Token
 	asUser        ids.UserID // view-as: a server caller renders as this member (§9.10)
 	authErr       error
 }
@@ -65,13 +70,64 @@ func (c *Caller) Actor() string {
 		return "server"
 	case KindDashboard:
 		return "dashboard:" + c.Email
+	case KindToken:
+		return "token:" + c.Token.Name
 	}
 	return "anonymous"
 }
 
 // AsServer reports whether the caller acts with server rights in its app.
 func (c *Caller) AsServer() bool {
-	return c.Kind == KindServer || (c.Kind == KindDashboard && c.AppRole == dashboard.RoleAppAdmin)
+	return c.Kind == KindServer || (c.Kind == KindDashboard && c.AppRole == dashboard.RoleAppAdmin) || (c.Kind == KindToken && c.App != nil)
+}
+
+// tokenRole is the dashboard role that a token's scopes give in its app: admin acts as app admin, records and audit
+// as auditor, and the rest as viewer. The scope check of each operation comes first (opScope).
+func tokenRole(t *tokens.Token) string {
+	switch {
+	case t.Has(tokens.ScopeAdmin):
+		return dashboard.RoleAppAdmin
+	case t.Has(tokens.ScopeRecords), t.Has(tokens.ScopeAudit):
+		return dashboard.RoleAppAuditor
+	}
+	return dashboard.RoleAppViewer
+}
+
+// identifyToken resolves an access token. An app token acts in its own app; an instance token names an app with
+// Parley-Api-Key, or acts on the instance.
+func (s *Server) identifyToken(ctx context.Context, c *Caller, secret, apiKey string) {
+	c.authErr = s.DB.InInstance(ctx, func(ctx context.Context) error {
+		t, err := tokens.Lookup(ctx, secret, time.Now())
+		if err != nil {
+			return err
+		}
+		c.Kind, c.Token = KindToken, t
+		c.InstanceAdmin = t.AppID == nil && t.Has(tokens.ScopeAdmin)
+		var app *apps.App
+		switch {
+		case apiKey != "":
+			if app, err = apps.ByAPIKey(ctx, apiKey); err != nil {
+				return err
+			}
+			if t.AppID != nil && *t.AppID != app.ID() {
+				return apps.ErrNotFound
+			}
+		case t.AppID != nil:
+			if app, err = apps.Get(ctx, *t.AppID); err != nil {
+				return err
+			}
+		}
+		if app != nil {
+			if app.Status != apps.StatusActive {
+				return fmt.Errorf("%w: the app is suspended", auth.ErrForbidden)
+			}
+			c.App, c.AppRole = app, tokenRole(t)
+		}
+		return nil
+	})
+	if errors.Is(c.authErr, tokens.ErrRefused) {
+		c.authErr = fmt.Errorf("%w: %v", auth.ErrUnauthenticated, c.authErr)
+	}
 }
 
 // Messages returns the caller as the messages feature sees it.
@@ -101,6 +157,8 @@ func (s *Server) identify(next http.Handler) http.Handler {
 		bearer, hasBearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		ctx := r.Context()
 		switch {
+		case hasBearer && strings.HasPrefix(strings.TrimSpace(bearer), tokens.Prefix):
+			s.identifyToken(ctx, c, strings.TrimSpace(bearer), apiKey)
 		case hasBearer && apiKey != "":
 			p, err := s.Auth.Authenticate(ctx, apiKey, strings.TrimSpace(bearer))
 			if err != nil {
@@ -228,13 +286,19 @@ func (s *Server) require(api huma.API, need requirement) func(huma.Context, func
 					p = NewProblem("forbidden", "this route needs a user token", "")
 				}
 			case needInstanceAdmin:
-				if c.Kind != KindDashboard || !c.InstanceAdmin {
+				if (c.Kind != KindDashboard && c.Kind != KindToken) || !c.InstanceAdmin {
 					p = NewProblem("forbidden", "this route needs an instance admin", "")
 				}
 			case needAccount:
-				if c.Kind != KindDashboard {
-					p = NewProblem("forbidden", "this route needs a dashboard session", "")
+				if c.Kind != KindDashboard && c.Kind != KindToken {
+					p = NewProblem("forbidden", "this route needs a dashboard session or an access token", "")
 				}
+			}
+		}
+		if p == nil && c.Kind == KindToken {
+			if scope := opScope(hc.Operation()); !c.Token.Has(scope) {
+				p = NewProblem("forbidden", "the access token lacks the "+scope+" scope for "+hc.Operation().OperationID, "")
+				p.NextAction = "Create a token with the " + scope + " scope (parley tokens create --scopes " + scope + ")."
 			}
 		}
 		if p == nil && c.App != nil {
@@ -242,16 +306,67 @@ func (s *Server) require(api huma.API, need requirement) func(huma.Context, func
 			switch c.Kind {
 			case KindUser:
 				p = s.rateLimit("client:"+c.App.ID().String()+":"+string(c.UserID), l.ClientRequestsPer10s, 10*time.Second)
-			case KindServer, KindDashboard:
+			case KindServer, KindDashboard, KindToken:
 				p = s.rateLimit("server:"+c.App.ID().String(), l.ServerRequestsPerS, time.Second)
 			}
 		}
 		if p != nil {
 			writeProblem(hc, p)
-			return
+		} else {
+			next(hc)
 		}
-		next(hc)
+		if c.Kind == KindToken {
+			s.auditTokenCall(hc, c)
+		}
 	}
+}
+
+// auditTokenCall writes one audit row for every call through an access token, with the token name (SI-22).
+func (s *Server) auditTokenCall(hc huma.Context, c *Caller) {
+	ctx := context.WithoutCancel(hc.Context())
+	op := hc.Operation()
+	e := audit.Entry{Actor: c.Actor(), Action: "token.call", Target: op.OperationID,
+		Details: map[string]any{"method": op.Method, "path": hc.URL().Path, "status": hc.Status(), "token_id": c.Token.ID().String()}}
+	write := func(ctx context.Context) error { return audit.Write(ctx, e) }
+	var err error
+	if c.App != nil {
+		id := c.App.ID()
+		e.AppID = &id
+		err = s.DB.InApp(ctx, id, write)
+	} else {
+		err = s.DB.InInstance(ctx, write)
+	}
+	if err != nil {
+		s.Log.Error("audit of a token call failed", "error", err, "operation", op.OperationID)
+	}
+}
+
+// opScope is the token scope that an operation needs: read for GET, write for other methods, and admin, records or
+// audit for the operations of those areas (§15.5).
+func opScope(op *huma.Operation) string {
+	if sc, ok := scopeOverrides[op.OperationID]; ok {
+		return sc
+	}
+	if op.Method == http.MethodGet || op.Method == http.MethodHead {
+		return tokens.ScopeRead
+	}
+	return tokens.ScopeWrite
+}
+
+var scopeOverrides = map[string]string{
+	// admin: keys, members, settings, tokens and instance operations
+	"createApp": tokens.ScopeAdmin, "updateApp": tokens.ScopeAdmin, "listAppSecrets": tokens.ScopeAdmin, "addAppSecret": tokens.ScopeAdmin,
+	"revokeAppSecret": tokens.ScopeAdmin, "updateAppSettings": tokens.ScopeAdmin, "revokeAppTokens": tokens.ScopeAdmin,
+	"createDevUserToken": tokens.ScopeAdmin, "testAppJWKS": tokens.ScopeAdmin, "getInstanceSettings": tokens.ScopeAdmin,
+	"updateInstanceSettings": tokens.ScopeAdmin, "getDeadDeliveries": tokens.ScopeAdmin, "replayDeliveries": tokens.ScopeAdmin,
+	"createAccessToken": tokens.ScopeAdmin, "listAccessTokens": tokens.ScopeAdmin, "revokeAccessToken": tokens.ScopeAdmin,
+	// records: record content, exports, legal holds and erasure
+	"exportChannel": tokens.ScopeRecords, "getExport": tokens.ScopeRecords, "downloadExport": tokens.ScopeRecords,
+	"exportUser": tokens.ScopeRecords, "verifyRecordChannel": tokens.ScopeRecords, "setChannelLegalHold": tokens.ScopeRecords,
+	"releaseChannelLegalHold": tokens.ScopeRecords, "setUserLegalHold": tokens.ScopeRecords, "releaseUserLegalHold": tokens.ScopeRecords,
+	"deleteUser": tokens.ScopeRecords, "listErasureRequests": tokens.ScopeRecords,
+	// audit
+	"listAppSettingsHistory": tokens.ScopeAudit,
 }
 
 // Unauthenticated requests per IP (Appendix B.1).

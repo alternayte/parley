@@ -16,6 +16,7 @@ import (
 	hooks "github.com/alternayte/parley/internal/hooks"
 	jobs "github.com/alternayte/parley/internal/jobs"
 	messages "github.com/alternayte/parley/internal/messages"
+	tokens "github.com/alternayte/parley/internal/tokens"
 	users "github.com/alternayte/parley/internal/users"
 )
 
@@ -37,6 +38,7 @@ type DB struct {
 	JobRuns        *jobs.JobRunRepository
 	Messages       *messages.MessageRepository
 	Reactions      *messages.ReactionRepository
+	Tokens         *tokens.TokenRepository
 	Users          *users.UserRepository
 	Modules        Modules
 }
@@ -64,6 +66,7 @@ func Open(dsn string, opts ...drel.Option) (*DB, error) {
 		JobRuns:        &jobs.JobRunRepository{Repository: drel.NewRepository(engine, jobs.JobRunMeta)},
 		Messages:       &messages.MessageRepository{Repository: drel.NewRepository(engine, messages.MessageMeta)},
 		Reactions:      &messages.ReactionRepository{Repository: drel.NewRepository(engine, messages.ReactionMeta)},
+		Tokens:         &tokens.TokenRepository{Repository: drel.NewRepository(engine, tokens.TokenMeta)},
 		Users:          &users.UserRepository{Repository: drel.NewRepository(engine, users.UserMeta)},
 		Modules: Modules{
 			Apps: AppsRepos{
@@ -102,6 +105,9 @@ func Open(dsn string, opts ...drel.Option) (*DB, error) {
 				Messages:  &messages.MessageRepository{Repository: drel.NewRepository(engine, messages.MessageMeta)},
 				Reactions: &messages.ReactionRepository{Repository: drel.NewRepository(engine, messages.ReactionMeta)},
 			},
+			Tokens: TokensRepos{
+				Tokens: &tokens.TokenRepository{Repository: drel.NewRepository(engine, tokens.TokenMeta)},
+			},
 			Users: UsersRepos{
 				Users: &users.UserRepository{Repository: drel.NewRepository(engine, users.UserMeta)},
 			},
@@ -128,6 +134,7 @@ type TxRepos struct {
 	JobRuns        *jobs.TxJobRunRepository
 	Messages       *messages.TxMessageRepository
 	Reactions      *messages.TxReactionRepository
+	Tokens         *tokens.TxTokenRepository
 	Users          *users.TxUserRepository
 	Modules        TxModules
 }
@@ -153,6 +160,7 @@ func (db *DB) Tx(ctx context.Context) TxRepos {
 		JobRuns:        &jobs.TxJobRunRepository{TxRepository: drel.NewTxRepository(tx, jobs.JobRunMeta)},
 		Messages:       &messages.TxMessageRepository{TxRepository: drel.NewTxRepository(tx, messages.MessageMeta)},
 		Reactions:      &messages.TxReactionRepository{TxRepository: drel.NewTxRepository(tx, messages.ReactionMeta)},
+		Tokens:         &tokens.TxTokenRepository{TxRepository: drel.NewTxRepository(tx, tokens.TokenMeta)},
 		Users:          &users.TxUserRepository{TxRepository: drel.NewTxRepository(tx, users.UserMeta)},
 		Modules: TxModules{
 			Apps: AppsTxRepos{
@@ -190,6 +198,9 @@ func (db *DB) Tx(ctx context.Context) TxRepos {
 			Messages: MessagesTxRepos{
 				Messages:  &messages.TxMessageRepository{TxRepository: drel.NewTxRepository(tx, messages.MessageMeta)},
 				Reactions: &messages.TxReactionRepository{TxRepository: drel.NewTxRepository(tx, messages.ReactionMeta)},
+			},
+			Tokens: TokensTxRepos{
+				Tokens: &tokens.TxTokenRepository{TxRepository: drel.NewTxRepository(tx, tokens.TokenMeta)},
 			},
 			Users: UsersTxRepos{
 				Users: &users.TxUserRepository{TxRepository: drel.NewTxRepository(tx, users.UserMeta)},
@@ -310,6 +321,16 @@ type MessagesTxRepos struct {
 	Reactions *messages.TxReactionRepository
 }
 
+// TokensRepos holds the untracked repositories of the "tokens" module.
+type TokensRepos struct {
+	Tokens *tokens.TokenRepository
+}
+
+// TokensTxRepos holds the tracked repositories of the "tokens" module.
+type TokensTxRepos struct {
+	Tokens *tokens.TxTokenRepository
+}
+
 // UsersRepos holds the untracked repositories of the "users" module.
 type UsersRepos struct {
 	Users *users.UserRepository
@@ -333,6 +354,7 @@ type Modules struct {
 	Hooks        HooksRepos
 	Jobs         JobsRepos
 	Messages     MessagesRepos
+	Tokens       TokensRepos
 	Users        UsersRepos
 }
 
@@ -349,6 +371,7 @@ type TxModules struct {
 	Hooks        HooksTxRepos
 	Jobs         JobsTxRepos
 	Messages     MessagesTxRepos
+	Tokens       TokensTxRepos
 	Users        UsersTxRepos
 }
 
