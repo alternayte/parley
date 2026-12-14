@@ -31,6 +31,7 @@ import (
 	"github.com/alternayte/parley/internal/db"
 	"github.com/alternayte/parley/internal/delivery"
 	enrichment "github.com/alternayte/parley/internal/enrichment"
+	"github.com/alternayte/parley/internal/events"
 	files "github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/hooks"
 	"github.com/alternayte/parley/internal/ingest"
@@ -346,6 +347,16 @@ func documentPayloads(api huma.API) {
 			RequestBody: &huma.RequestBody{Required: true, Content: map[string]*huma.MediaType{"application/json": {Schema: body}}},
 			Responses:   map[string]*huma.Response{"200": res}}}
 	}
+	// Webhook and bridge payloads carry the event log kinds; typing never leaves the socket.
+	kinds := []any{}
+	for _, k := range events.Kinds {
+		kinds = append(kinds, string(k))
+	}
+	for _, sc := range []*huma.Schema{webhook, bridge} {
+		if named := reg.SchemaFromRef(sc.Ref); named != nil && named.Properties["type"] != nil {
+			named.Properties["type"].Enum = kinds
+		}
+	}
 	api.OpenAPI().Webhooks = map[string]*huma.PathItem{
 		"event":      call("webhookEvent", "A signed event to a webhook URL (X-Parley-Signature, X-Parley-Timestamp, X-Parley-Delivery-Id)", webhook, nil),
 		"beforeSend": call("beforeSendHook", "A signed before-send hook call; the answer allows, rejects or rewrites the message", hookReq, hookAns),
@@ -369,7 +380,19 @@ func documentSocket(api huma.API) {
 		reg.Schema(reflect.TypeFor[realtime.ConnectionOK](), true, "ConnectionOK"),
 		reg.Schema(reflect.TypeFor[render.Event](), true, "Event"),
 		reg.Schema(reflect.TypeFor[render.SeqSkip](), true, "SeqSkip"),
+		reg.Schema(reflect.TypeFor[realtime.HealthCheck](), true, "HealthCheck"),
+		reg.Schema(reflect.TypeFor[realtime.TokenExpiring](), true, "TokenExpiring"),
+		reg.Schema(reflect.TypeFor[realtime.ResyncRequired](), true, "ResyncRequired"),
 	}}
+	// Event.type lists every event type: the event log kinds and the typing events of the socket.
+	types := []any{}
+	for _, k := range events.Kinds {
+		types = append(types, string(k))
+	}
+	types = append(types, realtime.TypingStart, realtime.TypingStop)
+	if ev := reg.Map()["Event"]; ev != nil && ev.Properties["type"] != nil {
+		ev.Properties["type"].Enum = types
+	}
 	api.OpenAPI().AddOperation(&huma.Operation{
 		OperationID: "connect",
 		Method:      http.MethodGet,
@@ -377,7 +400,7 @@ func documentSocket(api huma.API) {
 		Tags:        []string{"Realtime"},
 		Summary:     "Open the realtime WebSocket",
 		Description: "Upgrade to a WebSocket with subprotocol parley.v1. Send an auth frame {type, api_key, token} within 5 s. " +
-			"The server answers connection.ok, then sends events. Close codes: 1012 restart, 4000 bad request, 4001 authentication, " +
+			"The server answers connection.ok, then sends events, health.check, token.expiring, seq.skip and resync.required frames. Close codes: 1012 restart, 4000 bad request, 4001 authentication, " +
 			"4003 forbidden, 4008 frame rate, 4009 too many sockets, 4010 slow consumer.",
 		Security: []map[string][]string{},
 		Responses: map[string]*huma.Response{

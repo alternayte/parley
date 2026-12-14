@@ -35,7 +35,7 @@ func (Event) parleyPayload() {}
 
 // SeqSkip is a contentless placeholder for a seq the viewer may not see (D-08). It has no other field.
 type SeqSkip struct {
-	Type string `json:"type"`
+	Type string `json:"type" enum:"seq.skip"`
 	CID  string `json:"cid"`
 	Seq  int64  `json:"seq"`
 }

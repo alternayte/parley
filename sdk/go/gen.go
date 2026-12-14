@@ -37,6 +37,45 @@ const (
 	AttachmentTypeUrl  AttachmentType = "url"
 )
 
+// Defines values for BridgePayloadType.
+const (
+	BridgePayloadTypeChannelCreated             BridgePayloadType = "channel.created"
+	BridgePayloadTypeChannelDeleted             BridgePayloadType = "channel.deleted"
+	BridgePayloadTypeChannelHidden              BridgePayloadType = "channel.hidden"
+	BridgePayloadTypeChannelLegalHoldChanged    BridgePayloadType = "channel.legal_hold_changed"
+	BridgePayloadTypeChannelStageChanged        BridgePayloadType = "channel.stage_changed"
+	BridgePayloadTypeChannelTruncated           BridgePayloadType = "channel.truncated"
+	BridgePayloadTypeChannelUpdated             BridgePayloadType = "channel.updated"
+	BridgePayloadTypeChannelVisible             BridgePayloadType = "channel.visible"
+	BridgePayloadTypeFlagNew                    BridgePayloadType = "flag.new"
+	BridgePayloadTypeMemberAdded                BridgePayloadType = "member.added"
+	BridgePayloadTypeMemberRemoved              BridgePayloadType = "member.removed"
+	BridgePayloadTypeMemberUpdated              BridgePayloadType = "member.updated"
+	BridgePayloadTypeMessageDeleted             BridgePayloadType = "message.deleted"
+	BridgePayloadTypeMessageNew                 BridgePayloadType = "message.new"
+	BridgePayloadTypeMessageRead                BridgePayloadType = "message.read"
+	BridgePayloadTypeMessageUpdated             BridgePayloadType = "message.updated"
+	BridgePayloadTypeNotificationDeleted        BridgePayloadType = "notification.deleted"
+	BridgePayloadTypeNotificationEmailRequested BridgePayloadType = "notification.email_requested"
+	BridgePayloadTypeNotificationNew            BridgePayloadType = "notification.new"
+	BridgePayloadTypeNotificationPushRequested  BridgePayloadType = "notification.push_requested"
+	BridgePayloadTypeNotificationRead           BridgePayloadType = "notification.read"
+	BridgePayloadTypeReactionDeleted            BridgePayloadType = "reaction.deleted"
+	BridgePayloadTypeReactionNew                BridgePayloadType = "reaction.new"
+	BridgePayloadTypeReportNew                  BridgePayloadType = "report.new"
+	BridgePayloadTypeUserBanned                 BridgePayloadType = "user.banned"
+	BridgePayloadTypeUserDeleted                BridgePayloadType = "user.deleted"
+	BridgePayloadTypeUserPresenceChanged        BridgePayloadType = "user.presence.changed"
+	BridgePayloadTypeUserUnbanned               BridgePayloadType = "user.unbanned"
+	BridgePayloadTypeUserUpdated                BridgePayloadType = "user.updated"
+	BridgePayloadTypeWebhookTest                BridgePayloadType = "webhook.test"
+)
+
+// Defines values for ConnectionOKType.
+const (
+	ConnectionOKTypeConnectionOk ConnectionOKType = "connection.ok"
+)
+
 // Defines values for CreateTokenInBodyKind.
 const (
 	CreateTokenInBodyKindAgent  CreateTokenInBodyKind = "agent"
@@ -83,6 +122,42 @@ const (
 	ErasureViewStatusPendingHold ErasureViewStatus = "pending_hold"
 )
 
+// Defines values for EventType.
+const (
+	EventTypeChannelCreated             EventType = "channel.created"
+	EventTypeChannelDeleted             EventType = "channel.deleted"
+	EventTypeChannelHidden              EventType = "channel.hidden"
+	EventTypeChannelLegalHoldChanged    EventType = "channel.legal_hold_changed"
+	EventTypeChannelStageChanged        EventType = "channel.stage_changed"
+	EventTypeChannelTruncated           EventType = "channel.truncated"
+	EventTypeChannelUpdated             EventType = "channel.updated"
+	EventTypeChannelVisible             EventType = "channel.visible"
+	EventTypeFlagNew                    EventType = "flag.new"
+	EventTypeMemberAdded                EventType = "member.added"
+	EventTypeMemberRemoved              EventType = "member.removed"
+	EventTypeMemberUpdated              EventType = "member.updated"
+	EventTypeMessageDeleted             EventType = "message.deleted"
+	EventTypeMessageNew                 EventType = "message.new"
+	EventTypeMessageRead                EventType = "message.read"
+	EventTypeMessageUpdated             EventType = "message.updated"
+	EventTypeNotificationDeleted        EventType = "notification.deleted"
+	EventTypeNotificationEmailRequested EventType = "notification.email_requested"
+	EventTypeNotificationNew            EventType = "notification.new"
+	EventTypeNotificationPushRequested  EventType = "notification.push_requested"
+	EventTypeNotificationRead           EventType = "notification.read"
+	EventTypeReactionDeleted            EventType = "reaction.deleted"
+	EventTypeReactionNew                EventType = "reaction.new"
+	EventTypeReportNew                  EventType = "report.new"
+	EventTypeTypingStart                EventType = "typing.start"
+	EventTypeTypingStop                 EventType = "typing.stop"
+	EventTypeUserBanned                 EventType = "user.banned"
+	EventTypeUserDeleted                EventType = "user.deleted"
+	EventTypeUserPresenceChanged        EventType = "user.presence.changed"
+	EventTypeUserUnbanned               EventType = "user.unbanned"
+	EventTypeUserUpdated                EventType = "user.updated"
+	EventTypeWebhookTest                EventType = "webhook.test"
+)
+
 // Defines values for ExportBodyView.
 const (
 	ExportBodyViewEmpty  ExportBodyView = ""
@@ -108,6 +183,11 @@ const (
 	ExportViewViewFull   ExportViewView = "full"
 	ExportViewViewMember ExportViewView = "member"
 	ExportViewViewUser   ExportViewView = "user"
+)
+
+// Defines values for HealthCheckType.
+const (
+	HealthCheckTypeHealthCheck HealthCheckType = "health.check"
 )
 
 // Defines values for HistoryItemType.
@@ -223,11 +303,26 @@ const (
 	ParticipantLevelHidden ParticipantLevel = "hidden"
 )
 
+// Defines values for ResyncRequiredType.
+const (
+	ResyncRequiredTypeResyncRequired ResyncRequiredType = "resync.required"
+)
+
+// Defines values for SeqSkipType.
+const (
+	SeqSkipTypeSeqSkip SeqSkipType = "seq.skip"
+)
+
 // Defines values for SetRoleInBodyChannelRole.
 const (
 	SetRoleInBodyChannelRoleMember    SetRoleInBodyChannelRole = "member"
 	SetRoleInBodyChannelRoleModerator SetRoleInBodyChannelRole = "moderator"
 	SetRoleInBodyChannelRoleOwner     SetRoleInBodyChannelRole = "owner"
+)
+
+// Defines values for TokenExpiringType.
+const (
+	TokenExpiringTypeTokenExpiring TokenExpiringType = "token.expiring"
 )
 
 // Defines values for UpdateAppInBodyStatus.
@@ -265,6 +360,40 @@ const (
 	UserPatchRoleAdmin     UserPatchRole = "admin"
 	UserPatchRoleModerator UserPatchRole = "moderator"
 	UserPatchRoleUser      UserPatchRole = "user"
+)
+
+// Defines values for WebhookPayloadType.
+const (
+	WebhookPayloadTypeChannelCreated             WebhookPayloadType = "channel.created"
+	WebhookPayloadTypeChannelDeleted             WebhookPayloadType = "channel.deleted"
+	WebhookPayloadTypeChannelHidden              WebhookPayloadType = "channel.hidden"
+	WebhookPayloadTypeChannelLegalHoldChanged    WebhookPayloadType = "channel.legal_hold_changed"
+	WebhookPayloadTypeChannelStageChanged        WebhookPayloadType = "channel.stage_changed"
+	WebhookPayloadTypeChannelTruncated           WebhookPayloadType = "channel.truncated"
+	WebhookPayloadTypeChannelUpdated             WebhookPayloadType = "channel.updated"
+	WebhookPayloadTypeChannelVisible             WebhookPayloadType = "channel.visible"
+	WebhookPayloadTypeFlagNew                    WebhookPayloadType = "flag.new"
+	WebhookPayloadTypeMemberAdded                WebhookPayloadType = "member.added"
+	WebhookPayloadTypeMemberRemoved              WebhookPayloadType = "member.removed"
+	WebhookPayloadTypeMemberUpdated              WebhookPayloadType = "member.updated"
+	WebhookPayloadTypeMessageDeleted             WebhookPayloadType = "message.deleted"
+	WebhookPayloadTypeMessageNew                 WebhookPayloadType = "message.new"
+	WebhookPayloadTypeMessageRead                WebhookPayloadType = "message.read"
+	WebhookPayloadTypeMessageUpdated             WebhookPayloadType = "message.updated"
+	WebhookPayloadTypeNotificationDeleted        WebhookPayloadType = "notification.deleted"
+	WebhookPayloadTypeNotificationEmailRequested WebhookPayloadType = "notification.email_requested"
+	WebhookPayloadTypeNotificationNew            WebhookPayloadType = "notification.new"
+	WebhookPayloadTypeNotificationPushRequested  WebhookPayloadType = "notification.push_requested"
+	WebhookPayloadTypeNotificationRead           WebhookPayloadType = "notification.read"
+	WebhookPayloadTypeReactionDeleted            WebhookPayloadType = "reaction.deleted"
+	WebhookPayloadTypeReactionNew                WebhookPayloadType = "reaction.new"
+	WebhookPayloadTypeReportNew                  WebhookPayloadType = "report.new"
+	WebhookPayloadTypeUserBanned                 WebhookPayloadType = "user.banned"
+	WebhookPayloadTypeUserDeleted                WebhookPayloadType = "user.deleted"
+	WebhookPayloadTypeUserPresenceChanged        WebhookPayloadType = "user.presence.changed"
+	WebhookPayloadTypeUserUnbanned               WebhookPayloadType = "user.unbanned"
+	WebhookPayloadTypeUserUpdated                WebhookPayloadType = "user.updated"
+	WebhookPayloadTypeWebhookTest                WebhookPayloadType = "webhook.test"
 )
 
 // Defines values for WebhookSettingsDisclosure.
@@ -468,11 +597,14 @@ type BridgePayload struct {
 	ReadCount *int64 `json:"read_count,omitempty"`
 
 	// Reason channel.stage_changed: stage, signed or upgraded
-	Reason *string      `json:"reason,omitempty"`
-	Seq    *int64       `json:"seq,omitempty"`
-	Type   string       `json:"type"`
-	User   *Participant `json:"user,omitempty"`
+	Reason *string           `json:"reason,omitempty"`
+	Seq    *int64            `json:"seq,omitempty"`
+	Type   BridgePayloadType `json:"type"`
+	User   *Participant      `json:"user,omitempty"`
 }
+
+// BridgePayloadType defines model for BridgePayload.Type.
+type BridgePayloadType string
 
 // Bridges defines model for Bridges.
 type Bridges struct {
@@ -601,13 +733,16 @@ type Config struct {
 
 // ConnectionOK defines model for ConnectionOK.
 type ConnectionOK struct {
-	ConnectionId string      `json:"connection_id"`
-	Cursor       string      `json:"cursor"`
-	HeartbeatS   int64       `json:"heartbeat_s"`
-	ServerTime   time.Time   `json:"server_time"`
-	Type         string      `json:"type"`
-	User         Participant `json:"user"`
+	ConnectionId string           `json:"connection_id"`
+	Cursor       string           `json:"cursor"`
+	HeartbeatS   int64            `json:"heartbeat_s"`
+	ServerTime   time.Time        `json:"server_time"`
+	Type         ConnectionOKType `json:"type"`
+	User         Participant      `json:"user"`
 }
+
+// ConnectionOKType defines model for ConnectionOK.Type.
+type ConnectionOKType string
 
 // ContactList defines model for ContactList.
 type ContactList struct {
@@ -931,9 +1066,12 @@ type Event struct {
 	// Reason channel.stage_changed: stage, signed or upgraded
 	Reason *string      `json:"reason,omitempty"`
 	Seq    *int64       `json:"seq,omitempty"`
-	Type   string       `json:"type"`
+	Type   EventType    `json:"type"`
 	User   *Participant `json:"user,omitempty"`
 }
+
+// EventType defines model for Event.Type.
+type EventType string
 
 // ExportBody defines model for ExportBody.
 type ExportBody struct {
@@ -987,6 +1125,14 @@ type Features struct {
 	Uploads       bool `json:"uploads"`
 	UrlEnrichment bool `json:"url_enrichment"`
 }
+
+// HealthCheck defines model for HealthCheck.
+type HealthCheck struct {
+	Type HealthCheckType `json:"type"`
+}
+
+// HealthCheckType defines model for HealthCheck.Type.
+type HealthCheckType string
 
 // HistoryItem defines model for HistoryItem.
 type HistoryItem struct {
@@ -1604,6 +1750,15 @@ type Report struct {
 	Removed *[]string `json:"removed"`
 }
 
+// ResyncRequired defines model for ResyncRequired.
+type ResyncRequired struct {
+	Reason string             `json:"reason"`
+	Type   ResyncRequiredType `json:"type"`
+}
+
+// ResyncRequiredType defines model for ResyncRequired.Type.
+type ResyncRequiredType string
+
 // RevisionList defines model for RevisionList.
 type RevisionList struct {
 	// Schema A URL to the JSON Schema for this object.
@@ -1691,10 +1846,13 @@ type SendInBody struct {
 
 // SeqSkip defines model for SeqSkip.
 type SeqSkip struct {
-	Cid  string `json:"cid"`
-	Seq  int64  `json:"seq"`
-	Type string `json:"type"`
+	Cid  string      `json:"cid"`
+	Seq  int64       `json:"seq"`
+	Type SeqSkipType `json:"type"`
 }
+
+// SeqSkipType defines model for SeqSkip.Type.
+type SeqSkipType string
 
 // Session defines model for Session.
 type Session struct {
@@ -1864,6 +2022,16 @@ type TestResult struct {
 	NextAction *string `json:"next_action,omitempty"`
 	Ok         bool    `json:"ok"`
 }
+
+// TokenExpiring defines model for TokenExpiring.
+type TokenExpiring struct {
+	// Exp Unix seconds when the current token expires
+	Exp  int64             `json:"exp"`
+	Type TokenExpiringType `json:"type"`
+}
+
+// TokenExpiringType defines model for TokenExpiring.Type.
+type TokenExpiringType string
 
 // TokenListOutBody defines model for TokenListOutBody.
 type TokenListOutBody struct {
@@ -2068,12 +2236,15 @@ type WebhookPayload struct {
 	ReadCount *int64 `json:"read_count,omitempty"`
 
 	// Reason channel.stage_changed: stage, signed or upgraded
-	Reason    *string      `json:"reason,omitempty"`
-	Seq       *int64       `json:"seq,omitempty"`
-	Type      string       `json:"type"`
-	User      *Participant `json:"user,omitempty"`
-	WebhookId string       `json:"webhook_id"`
+	Reason    *string            `json:"reason,omitempty"`
+	Seq       *int64             `json:"seq,omitempty"`
+	Type      WebhookPayloadType `json:"type"`
+	User      *Participant       `json:"user,omitempty"`
+	WebhookId string             `json:"webhook_id"`
 }
+
+// WebhookPayloadType defines model for WebhookPayload.Type.
+type WebhookPayloadType string
 
 // WebhookSettings defines model for WebhookSettings.
 type WebhookSettings struct {

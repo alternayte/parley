@@ -8464,7 +8464,7 @@ namespace Parley.Server.Sdk
         /// Open the realtime WebSocket
         /// </summary>
         /// <remarks>
-        /// Upgrade to a WebSocket with subprotocol parley.v1. Send an auth frame {type, api_key, token} within 5 s. The server answers connection.ok, then sends events. Close codes: 1012 restart, 4000 bad request, 4001 authentication, 4003 forbidden, 4008 frame rate, 4009 too many sockets, 4010 slow consumer.
+        /// Upgrade to a WebSocket with subprotocol parley.v1. Send an auth frame {type, api_key, token} within 5 s. The server answers connection.ok, then sends events, health.check, token.expiring, seq.skip and resync.required frames. Close codes: 1012 restart, 4000 bad request, 4001 authentication, 4003 forbidden, 4008 frame rate, 4009 too many sockets, 4010 slow consumer.
         /// </remarks>
         /// <exception cref="ApiException">A server side error occurred.</exception>
         public virtual System.Threading.Tasks.Task ConnectAsync()
@@ -8477,7 +8477,7 @@ namespace Parley.Server.Sdk
         /// Open the realtime WebSocket
         /// </summary>
         /// <remarks>
-        /// Upgrade to a WebSocket with subprotocol parley.v1. Send an auth frame {type, api_key, token} within 5 s. The server answers connection.ok, then sends events. Close codes: 1012 restart, 4000 bad request, 4001 authentication, 4003 forbidden, 4008 frame rate, 4009 too many sockets, 4010 slow consumer.
+        /// Upgrade to a WebSocket with subprotocol parley.v1. Send an auth frame {type, api_key, token} within 5 s. The server answers connection.ok, then sends events, health.check, token.expiring, seq.skip and resync.required frames. Close codes: 1012 restart, 4000 bad request, 4001 authentication, 4003 forbidden, 4008 frame rate, 4009 too many sockets, 4010 slow consumer.
         /// </remarks>
         /// <exception cref="ApiException">A server side error occurred.</exception>
         public virtual async System.Threading.Tasks.Task ConnectAsync(System.Threading.CancellationToken cancellationToken)
@@ -9094,7 +9094,10 @@ namespace Parley.Server.Sdk
                         var status_ = (int)response_.StatusCode;
                         if (status_ == 200 || status_ == 206)
                         {
-                            return default(FileResponse)!;
+                            var responseStream_ = response_.Content == null ? System.IO.Stream.Null : await ReadAsStreamAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            var fileResponse_ = new FileResponse(status_, headers_, responseStream_, null, response_);
+                            disposeClient_ = false; disposeResponse_ = false; // response and client are disposed by FileResponse
+                            return fileResponse_;
                         }
                         else
                         {
@@ -14422,7 +14425,8 @@ namespace Parley.Server.Sdk
 
         [System.Text.Json.Serialization.JsonPropertyName("type")]
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
-        public string Type { get; set; } = default!;
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<BridgePayloadType>))]
+        public BridgePayloadType Type { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonPropertyName("user")]
         public Participant? User { get; set; } = default!;
@@ -14780,7 +14784,8 @@ namespace Parley.Server.Sdk
 
         [System.Text.Json.Serialization.JsonPropertyName("type")]
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
-        public string Type { get; set; } = default!;
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ConnectionOKType>))]
+        public ConnectionOKType Type { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonPropertyName("user")]
         [System.ComponentModel.DataAnnotations.Required]
@@ -15511,7 +15516,8 @@ namespace Parley.Server.Sdk
 
         [System.Text.Json.Serialization.JsonPropertyName("type")]
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
-        public string Type { get; set; } = default!;
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<EventType>))]
+        public EventType Type { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonPropertyName("user")]
         public Participant? User { get; set; } = default!;
@@ -15619,6 +15625,17 @@ namespace Parley.Server.Sdk
 
         [System.Text.Json.Serialization.JsonPropertyName("url_enrichment")]
         public bool Url_enrichment { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class HealthCheck
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("type")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<HealthCheckType>))]
+        public HealthCheckType Type { get; set; } = default!;
 
     }
 
@@ -17051,6 +17068,21 @@ namespace Parley.Server.Sdk
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ResyncRequired
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("reason")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Reason { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("type")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ResyncRequiredType>))]
+        public ResyncRequiredType Type { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class RevisionList
     {
 
@@ -17272,7 +17304,8 @@ namespace Parley.Server.Sdk
 
         [System.Text.Json.Serialization.JsonPropertyName("type")]
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
-        public string Type { get; set; } = default!;
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<SeqSkipType>))]
+        public SeqSkipType Type { get; set; } = default!;
 
     }
 
@@ -17731,6 +17764,23 @@ namespace Parley.Server.Sdk
 
         [System.Text.Json.Serialization.JsonPropertyName("ok")]
         public bool Ok { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class TokenExpiring
+    {
+
+        /// <summary>
+        /// Unix seconds when the current token expires
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("exp")]
+        public long Exp { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("type")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<TokenExpiringType>))]
+        public TokenExpiringType Type { get; set; } = default!;
 
     }
 
@@ -18227,7 +18277,8 @@ namespace Parley.Server.Sdk
 
         [System.Text.Json.Serialization.JsonPropertyName("type")]
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
-        public string Type { get; set; } = default!;
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<WebhookPayloadType>))]
+        public WebhookPayloadType Type { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonPropertyName("user")]
         public Participant? User { get; set; } = default!;
@@ -18817,6 +18868,111 @@ namespace Parley.Server.Sdk
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum BridgePayloadType
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"message.new")]
+        Message_new = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"message.updated")]
+        Message_updated = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"message.deleted")]
+        Message_deleted = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"message.read")]
+        Message_read = 3,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"reaction.new")]
+        Reaction_new = 4,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"reaction.deleted")]
+        Reaction_deleted = 5,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"channel.created")]
+        Channel_created = 6,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"channel.updated")]
+        Channel_updated = 7,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"channel.deleted")]
+        Channel_deleted = 8,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"channel.truncated")]
+        Channel_truncated = 9,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"channel.hidden")]
+        Channel_hidden = 10,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"channel.visible")]
+        Channel_visible = 11,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"channel.stage_changed")]
+        Channel_stage_changed = 12,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"member.added")]
+        Member_added = 13,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"member.removed")]
+        Member_removed = 14,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"member.updated")]
+        Member_updated = 15,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"user.presence.changed")]
+        User_presence_changed = 16,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"user.updated")]
+        User_updated = 17,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"user.banned")]
+        User_banned = 18,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"user.unbanned")]
+        User_unbanned = 19,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"user.deleted")]
+        User_deleted = 20,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"notification.new")]
+        Notification_new = 21,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"notification.read")]
+        Notification_read = 22,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"notification.deleted")]
+        Notification_deleted = 23,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"flag.new")]
+        Flag_new = 24,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"report.new")]
+        Report_new = 25,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"notification.push_requested")]
+        Notification_push_requested = 26,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"notification.email_requested")]
+        Notification_email_requested = 27,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"channel.legal_hold_changed")]
+        Channel_legal_hold_changed = 28,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"webhook.test")]
+        Webhook_test = 29,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum ConnectionOKType
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"connection.ok")]
+        Connection_ok = 0,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public enum CreateTokenInBodyKind
     {
 
@@ -18936,6 +19092,108 @@ namespace Parley.Server.Sdk
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum EventType
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"message.new")]
+        Message_new = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"message.updated")]
+        Message_updated = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"message.deleted")]
+        Message_deleted = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"message.read")]
+        Message_read = 3,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"reaction.new")]
+        Reaction_new = 4,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"reaction.deleted")]
+        Reaction_deleted = 5,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"channel.created")]
+        Channel_created = 6,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"channel.updated")]
+        Channel_updated = 7,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"channel.deleted")]
+        Channel_deleted = 8,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"channel.truncated")]
+        Channel_truncated = 9,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"channel.hidden")]
+        Channel_hidden = 10,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"channel.visible")]
+        Channel_visible = 11,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"channel.stage_changed")]
+        Channel_stage_changed = 12,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"member.added")]
+        Member_added = 13,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"member.removed")]
+        Member_removed = 14,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"member.updated")]
+        Member_updated = 15,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"user.presence.changed")]
+        User_presence_changed = 16,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"user.updated")]
+        User_updated = 17,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"user.banned")]
+        User_banned = 18,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"user.unbanned")]
+        User_unbanned = 19,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"user.deleted")]
+        User_deleted = 20,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"notification.new")]
+        Notification_new = 21,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"notification.read")]
+        Notification_read = 22,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"notification.deleted")]
+        Notification_deleted = 23,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"flag.new")]
+        Flag_new = 24,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"report.new")]
+        Report_new = 25,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"notification.push_requested")]
+        Notification_push_requested = 26,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"notification.email_requested")]
+        Notification_email_requested = 27,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"channel.legal_hold_changed")]
+        Channel_legal_hold_changed = 28,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"webhook.test")]
+        Webhook_test = 29,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"typing.start")]
+        Typing_start = 30,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"typing.stop")]
+        Typing_stop = 31,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public enum ExportBodyView
     {
 
@@ -18989,6 +19247,15 @@ namespace Parley.Server.Sdk
 
         [System.Runtime.Serialization.EnumMember(Value = @"user")]
         User = 2,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum HealthCheckType
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"health.check")]
+        Health_check = 0,
 
     }
 
@@ -19230,6 +19497,24 @@ namespace Parley.Server.Sdk
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum ResyncRequiredType
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"resync.required")]
+        Resync_required = 0,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum SeqSkipType
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"seq.skip")]
+        Seq_skip = 0,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public enum SetRoleInBodyChannel_role
     {
 
@@ -19241,6 +19526,15 @@ namespace Parley.Server.Sdk
 
         [System.Runtime.Serialization.EnumMember(Value = @"owner")]
         Owner = 2,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum TokenExpiringType
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"token.expiring")]
+        Token_expiring = 0,
 
     }
 
@@ -19322,6 +19616,102 @@ namespace Parley.Server.Sdk
 
         [System.Runtime.Serialization.EnumMember(Value = @"admin")]
         Admin = 2,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum WebhookPayloadType
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"message.new")]
+        Message_new = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"message.updated")]
+        Message_updated = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"message.deleted")]
+        Message_deleted = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"message.read")]
+        Message_read = 3,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"reaction.new")]
+        Reaction_new = 4,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"reaction.deleted")]
+        Reaction_deleted = 5,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"channel.created")]
+        Channel_created = 6,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"channel.updated")]
+        Channel_updated = 7,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"channel.deleted")]
+        Channel_deleted = 8,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"channel.truncated")]
+        Channel_truncated = 9,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"channel.hidden")]
+        Channel_hidden = 10,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"channel.visible")]
+        Channel_visible = 11,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"channel.stage_changed")]
+        Channel_stage_changed = 12,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"member.added")]
+        Member_added = 13,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"member.removed")]
+        Member_removed = 14,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"member.updated")]
+        Member_updated = 15,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"user.presence.changed")]
+        User_presence_changed = 16,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"user.updated")]
+        User_updated = 17,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"user.banned")]
+        User_banned = 18,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"user.unbanned")]
+        User_unbanned = 19,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"user.deleted")]
+        User_deleted = 20,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"notification.new")]
+        Notification_new = 21,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"notification.read")]
+        Notification_read = 22,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"notification.deleted")]
+        Notification_deleted = 23,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"flag.new")]
+        Flag_new = 24,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"report.new")]
+        Report_new = 25,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"notification.push_requested")]
+        Notification_push_requested = 26,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"notification.email_requested")]
+        Notification_email_requested = 27,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"channel.legal_hold_changed")]
+        Channel_legal_hold_changed = 28,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"webhook.test")]
+        Webhook_test = 29,
 
     }
 

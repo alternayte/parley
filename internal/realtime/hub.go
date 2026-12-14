@@ -90,7 +90,7 @@ func (h *Hub) Run(ctx context.Context) error {
 			continue
 		}
 		if h.Tailer != nil && h.Tailer.TakeOutage() > 5*time.Second {
-			h.Broadcast(map[string]string{"type": "resync.required", "reason": "event_source_outage"})
+			h.Broadcast(ResyncRequired{Type: "resync.required", Reason: "event_source_outage"})
 		}
 		for _, r := range rows {
 			if err := h.dispatch(ctx, r); err != nil && ctx.Err() == nil {

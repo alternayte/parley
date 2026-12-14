@@ -9,6 +9,9 @@
       "type": "integer"
     },
     "type": {
+      "enum": [
+        "seq.skip"
+      ],
       "type": "string"
     }
   },

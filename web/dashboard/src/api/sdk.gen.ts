@@ -1227,7 +1227,7 @@ export const uploadFile = <ThrowOnError extends boolean = false>(options: Option
 /**
  * Open the realtime WebSocket
  *
- * Upgrade to a WebSocket with subprotocol parley.v1. Send an auth frame {type, api_key, token} within 5 s. The server answers connection.ok, then sends events. Close codes: 1012 restart, 4000 bad request, 4001 authentication, 4003 forbidden, 4008 frame rate, 4009 too many sockets, 4010 slow consumer.
+ * Upgrade to a WebSocket with subprotocol parley.v1. Send an auth frame {type, api_key, token} within 5 s. The server answers connection.ok, then sends events, health.check, token.expiring, seq.skip and resync.required frames. Close codes: 1012 restart, 4000 bad request, 4001 authentication, 4003 forbidden, 4008 frame rate, 4009 too many sockets, 4010 slow consumer.
  */
 export const connect = <ThrowOnError extends boolean = false>(options?: Options<ConnectData, ThrowOnError>): RequestResult<unknown, unknown, ThrowOnError> => (options?.client ?? client).get<unknown, unknown, ThrowOnError>({ url: '/v1/connect', ...options });
 

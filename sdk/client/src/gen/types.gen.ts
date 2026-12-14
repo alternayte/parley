@@ -157,7 +157,7 @@ export type BridgePayload = {
      */
     reason?: string;
     seq?: number;
-    type: string;
+    type: 'message.new' | 'message.updated' | 'message.deleted' | 'message.read' | 'reaction.new' | 'reaction.deleted' | 'channel.created' | 'channel.updated' | 'channel.deleted' | 'channel.truncated' | 'channel.hidden' | 'channel.visible' | 'channel.stage_changed' | 'member.added' | 'member.removed' | 'member.updated' | 'user.presence.changed' | 'user.updated' | 'user.banned' | 'user.unbanned' | 'user.deleted' | 'notification.new' | 'notification.read' | 'notification.deleted' | 'flag.new' | 'report.new' | 'notification.push_requested' | 'notification.email_requested' | 'channel.legal_hold_changed' | 'webhook.test';
     user?: Participant;
 };
 
@@ -307,7 +307,7 @@ export type ConnectionOk = {
     cursor: string;
     heartbeat_s: number;
     server_time: string;
-    type: string;
+    type: 'connection.ok';
     user: Participant;
 };
 
@@ -676,7 +676,7 @@ export type Event = {
      */
     reason?: string;
     seq?: number;
-    type: string;
+    type: 'message.new' | 'message.updated' | 'message.deleted' | 'message.read' | 'reaction.new' | 'reaction.deleted' | 'channel.created' | 'channel.updated' | 'channel.deleted' | 'channel.truncated' | 'channel.hidden' | 'channel.visible' | 'channel.stage_changed' | 'member.added' | 'member.removed' | 'member.updated' | 'user.presence.changed' | 'user.updated' | 'user.banned' | 'user.unbanned' | 'user.deleted' | 'notification.new' | 'notification.read' | 'notification.deleted' | 'flag.new' | 'report.new' | 'notification.push_requested' | 'notification.email_requested' | 'channel.legal_hold_changed' | 'webhook.test' | 'typing.start' | 'typing.stop';
     user?: Participant;
 };
 
@@ -723,6 +723,10 @@ export type Features = {
     typing: boolean;
     uploads: boolean;
     url_enrichment: boolean;
+};
+
+export type HealthCheck = {
+    type: 'health.check';
 };
 
 export type HistoryItem = {
@@ -1338,6 +1342,11 @@ export type Report = {
     removed: Array<string> | null;
 };
 
+export type ResyncRequired = {
+    reason: string;
+    type: 'resync.required';
+};
+
 export type RevisionList = {
     /**
      * A URL to the JSON Schema for this object.
@@ -1430,7 +1439,7 @@ export type SendInBody = {
 export type SeqSkip = {
     cid: string;
     seq: number;
-    type: string;
+    type: 'seq.skip';
 };
 
 export type Session = {
@@ -1607,6 +1616,14 @@ export type TestResult = {
      */
     next_action?: string;
     ok: boolean;
+};
+
+export type TokenExpiring = {
+    /**
+     * Unix seconds when the current token expires
+     */
+    exp: number;
+    type: 'token.expiring';
 };
 
 export type TokenListOutBody = {
@@ -1824,7 +1841,7 @@ export type WebhookPayload = {
      */
     reason?: string;
     seq?: number;
-    type: string;
+    type: 'message.new' | 'message.updated' | 'message.deleted' | 'message.read' | 'reaction.new' | 'reaction.deleted' | 'channel.created' | 'channel.updated' | 'channel.deleted' | 'channel.truncated' | 'channel.hidden' | 'channel.visible' | 'channel.stage_changed' | 'member.added' | 'member.removed' | 'member.updated' | 'user.presence.changed' | 'user.updated' | 'user.banned' | 'user.unbanned' | 'user.deleted' | 'notification.new' | 'notification.read' | 'notification.deleted' | 'flag.new' | 'report.new' | 'notification.push_requested' | 'notification.email_requested' | 'channel.legal_hold_changed' | 'webhook.test';
     user?: Participant;
     webhook_id: string;
 };
@@ -1948,7 +1965,7 @@ export type BridgePayloadWritable = {
      */
     reason?: string;
     seq?: number;
-    type: string;
+    type: 'message.new' | 'message.updated' | 'message.deleted' | 'message.read' | 'reaction.new' | 'reaction.deleted' | 'channel.created' | 'channel.updated' | 'channel.deleted' | 'channel.truncated' | 'channel.hidden' | 'channel.visible' | 'channel.stage_changed' | 'member.added' | 'member.removed' | 'member.updated' | 'user.presence.changed' | 'user.updated' | 'user.banned' | 'user.unbanned' | 'user.deleted' | 'notification.new' | 'notification.read' | 'notification.deleted' | 'flag.new' | 'report.new' | 'notification.push_requested' | 'notification.email_requested' | 'channel.legal_hold_changed' | 'webhook.test';
     user?: ParticipantWritable;
 };
 
@@ -2047,7 +2064,7 @@ export type ConnectionOkWritable = {
     cursor: string;
     heartbeat_s: number;
     server_time: string;
-    type: string;
+    type: 'connection.ok';
     user: ParticipantWritable;
 };
 
@@ -2269,7 +2286,7 @@ export type EventWritable = {
      */
     reason?: string;
     seq?: number;
-    type: string;
+    type: 'message.new' | 'message.updated' | 'message.deleted' | 'message.read' | 'reaction.new' | 'reaction.deleted' | 'channel.created' | 'channel.updated' | 'channel.deleted' | 'channel.truncated' | 'channel.hidden' | 'channel.visible' | 'channel.stage_changed' | 'member.added' | 'member.removed' | 'member.updated' | 'user.presence.changed' | 'user.updated' | 'user.banned' | 'user.unbanned' | 'user.deleted' | 'notification.new' | 'notification.read' | 'notification.deleted' | 'flag.new' | 'report.new' | 'notification.push_requested' | 'notification.email_requested' | 'channel.legal_hold_changed' | 'webhook.test' | 'typing.start' | 'typing.stop';
     user?: ParticipantWritable;
 };
 
@@ -2881,7 +2898,7 @@ export type WebhookPayloadWritable = {
      */
     reason?: string;
     seq?: number;
-    type: string;
+    type: 'message.new' | 'message.updated' | 'message.deleted' | 'message.read' | 'reaction.new' | 'reaction.deleted' | 'channel.created' | 'channel.updated' | 'channel.deleted' | 'channel.truncated' | 'channel.hidden' | 'channel.visible' | 'channel.stage_changed' | 'member.added' | 'member.removed' | 'member.updated' | 'user.presence.changed' | 'user.updated' | 'user.banned' | 'user.unbanned' | 'user.deleted' | 'notification.new' | 'notification.read' | 'notification.deleted' | 'flag.new' | 'report.new' | 'notification.push_requested' | 'notification.email_requested' | 'channel.legal_hold_changed' | 'webhook.test';
     user?: ParticipantWritable;
     webhook_id: string;
 };

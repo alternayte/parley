@@ -428,6 +428,38 @@
             "type": "integer"
           },
           "type": {
+            "enum": [
+              "message.new",
+              "message.updated",
+              "message.deleted",
+              "message.read",
+              "reaction.new",
+              "reaction.deleted",
+              "channel.created",
+              "channel.updated",
+              "channel.deleted",
+              "channel.truncated",
+              "channel.hidden",
+              "channel.visible",
+              "channel.stage_changed",
+              "member.added",
+              "member.removed",
+              "member.updated",
+              "user.presence.changed",
+              "user.updated",
+              "user.banned",
+              "user.unbanned",
+              "user.deleted",
+              "notification.new",
+              "notification.read",
+              "notification.deleted",
+              "flag.new",
+              "report.new",
+              "notification.push_requested",
+              "notification.email_requested",
+              "channel.legal_hold_changed",
+              "webhook.test"
+            ],
             "type": "string"
           },
           "user": {
@@ -928,6 +960,9 @@
             "type": "string"
           },
           "type": {
+            "enum": [
+              "connection.ok"
+            ],
             "type": "string"
           },
           "user": {
@@ -1838,6 +1873,40 @@
             "type": "integer"
           },
           "type": {
+            "enum": [
+              "message.new",
+              "message.updated",
+              "message.deleted",
+              "message.read",
+              "reaction.new",
+              "reaction.deleted",
+              "channel.created",
+              "channel.updated",
+              "channel.deleted",
+              "channel.truncated",
+              "channel.hidden",
+              "channel.visible",
+              "channel.stage_changed",
+              "member.added",
+              "member.removed",
+              "member.updated",
+              "user.presence.changed",
+              "user.updated",
+              "user.banned",
+              "user.unbanned",
+              "user.deleted",
+              "notification.new",
+              "notification.read",
+              "notification.deleted",
+              "flag.new",
+              "report.new",
+              "notification.push_requested",
+              "notification.email_requested",
+              "channel.legal_hold_changed",
+              "webhook.test",
+              "typing.start",
+              "typing.stop"
+            ],
             "type": "string"
           },
           "user": {
@@ -1979,6 +2048,21 @@
           "search",
           "url_enrichment",
           "mutes"
+        ],
+        "type": "object"
+      },
+      "HealthCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "enum": [
+              "health.check"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
         ],
         "type": "object"
       },
@@ -3737,6 +3821,25 @@
         ],
         "type": "object"
       },
+      "ResyncRequired": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "resync.required"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "reason"
+        ],
+        "type": "object"
+      },
       "RevisionList": {
         "additionalProperties": false,
         "properties": {
@@ -4007,6 +4110,9 @@
             "type": "integer"
           },
           "type": {
+            "enum": [
+              "seq.skip"
+            ],
             "type": "string"
           }
         },
@@ -4520,6 +4626,27 @@
         },
         "required": [
           "ok"
+        ],
+        "type": "object"
+      },
+      "TokenExpiring": {
+        "additionalProperties": false,
+        "properties": {
+          "exp": {
+            "description": "Unix seconds when the current token expires",
+            "format": "int64",
+            "type": "integer"
+          },
+          "type": {
+            "enum": [
+              "token.expiring"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "exp"
         ],
         "type": "object"
       },
@@ -5143,6 +5270,38 @@
             "type": "integer"
           },
           "type": {
+            "enum": [
+              "message.new",
+              "message.updated",
+              "message.deleted",
+              "message.read",
+              "reaction.new",
+              "reaction.deleted",
+              "channel.created",
+              "channel.updated",
+              "channel.deleted",
+              "channel.truncated",
+              "channel.hidden",
+              "channel.visible",
+              "channel.stage_changed",
+              "member.added",
+              "member.removed",
+              "member.updated",
+              "user.presence.changed",
+              "user.updated",
+              "user.banned",
+              "user.unbanned",
+              "user.deleted",
+              "notification.new",
+              "notification.read",
+              "notification.deleted",
+              "flag.new",
+              "report.new",
+              "notification.push_requested",
+              "notification.email_requested",
+              "channel.legal_hold_changed",
+              "webhook.test"
+            ],
             "type": "string"
           },
           "user": {
@@ -10191,7 +10350,7 @@
     },
     "/v1/connect": {
       "get": {
-        "description": "Upgrade to a WebSocket with subprotocol parley.v1. Send an auth frame {type, api_key, token} within 5 s. The server answers connection.ok, then sends events. Close codes: 1012 restart, 4000 bad request, 4001 authentication, 4003 forbidden, 4008 frame rate, 4009 too many sockets, 4010 slow consumer.",
+        "description": "Upgrade to a WebSocket with subprotocol parley.v1. Send an auth frame {type, api_key, token} within 5 s. The server answers connection.ok, then sends events, health.check, token.expiring, seq.skip and resync.required frames. Close codes: 1012 restart, 4000 bad request, 4001 authentication, 4003 forbidden, 4008 frame rate, 4009 too many sockets, 4010 slow consumer.",
         "operationId": "connect",
         "responses": {
           "101": {
@@ -10207,6 +10366,15 @@
                     },
                     {
                       "$ref": "#/components/schemas/SeqSkip"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HealthCheck"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TokenExpiring"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ResyncRequired"
                     }
                   ]
                 }
@@ -10490,7 +10658,13 @@
         "responses": {
           "200": {
             "content": {
-              "application/zip": {}
+              "application/zip": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
             },
             "description": "The ZIP",
             "headers": {

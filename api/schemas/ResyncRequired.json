@@ -1,0 +1,19 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "reason": {
+      "type": "string"
+    },
+    "type": {
+      "enum": [
+        "resync.required"
+      ],
+      "type": "string"
+    }
+  },
+  "required": [
+    "type",
+    "reason"
+  ],
+  "type": "object"
+}

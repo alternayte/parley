@@ -207,7 +207,7 @@ func (h *Hub) renderTyping(ctx context.Context, f relayFrame) (starts, stops map
 			if ref.Level() == disclosure.Hidden || (blocks.Has(v, f.User) && ref.Level() == disclosure.Full) {
 				continue
 			}
-			for typ, into := range map[string]map[ids.UserID][]byte{"typing.start": starts, "typing.stop": stops} {
+			for typ, into := range map[string]map[ids.UserID][]byte{TypingStart: starts, TypingStop: stops} {
 				b, err := json.Marshal(render.Event{Type: typ, CID: f.CID, CreatedAt: now, User: &ref, ParentID: f.Parent})
 				if err != nil {
 					return err

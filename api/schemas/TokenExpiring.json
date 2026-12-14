@@ -1,0 +1,21 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "exp": {
+      "description": "Unix seconds when the current token expires",
+      "format": "int64",
+      "type": "integer"
+    },
+    "type": {
+      "enum": [
+        "token.expiring"
+      ],
+      "type": "string"
+    }
+  },
+  "required": [
+    "type",
+    "exp"
+  ],
+  "type": "object"
+}

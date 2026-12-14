@@ -238,7 +238,7 @@ func (s *Server) exportRoutes(api huma.API) {
 		})
 	handlePublic(s, api, huma.Operation{OperationID: "downloadExport", Method: http.MethodGet, Path: "/v1/exports/{app_id}/{export_id}/download",
 		Tags: []string{"Records"}, Summary: "Download an export with its signed link",
-		Responses: map[string]*huma.Response{"200": {Description: "The ZIP", Content: map[string]*huma.MediaType{"application/zip": {}}}}},
+		Responses: map[string]*huma.Response{"200": {Description: "The ZIP", Content: map[string]*huma.MediaType{"application/zip": {Schema: &huma.Schema{Type: "string", Format: "binary"}}}}}},
 		func(ctx context.Context, in *exportDownloadIn) (*exportDownloadOut, error) {
 			app, err1 := uuid.Parse(in.AppID)
 			id, err2 := uuid.Parse(in.ExportID)

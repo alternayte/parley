@@ -76,9 +76,32 @@ type clientFrame struct {
 	ParentID string          `json:"parent_id"`
 }
 
+// The typing event types (Appendix C).
+const (
+	TypingStart = "typing.start"
+	TypingStop  = "typing.stop"
+)
+
+// HealthCheck is the server's heartbeat frame; the client answers with its own health.check.
+type HealthCheck struct {
+	Type string `json:"type" enum:"health.check"`
+}
+
+// TokenExpiring tells the client to send a fresh token before exp (§8.1).
+type TokenExpiring struct {
+	Type string `json:"type" enum:"token.expiring"`
+	Exp  int64  `json:"exp" doc:"Unix seconds when the current token expires"`
+}
+
+// ResyncRequired tells every client to reload its channels and history, then sync again.
+type ResyncRequired struct {
+	Type   string `json:"type" enum:"resync.required"`
+	Reason string `json:"reason"`
+}
+
 // ConnectionOK is the first server frame of an authenticated socket.
 type ConnectionOK struct {
-	Type         string                    `json:"type"`
+	Type         string                    `json:"type" enum:"connection.ok"`
 	ConnectionID string                    `json:"connection_id"`
 	User         disclosure.ParticipantRef `json:"user"`
 	ServerTime   time.Time                 `json:"server_time"`
@@ -225,7 +248,7 @@ func (s *Socket) serve(parent context.Context, origin string) {
 		}
 		switch f.Type {
 		case "ping":
-			s.sendJSON(map[string]string{"type": "health.check"})
+			s.sendJSON(HealthCheck{Type: "health.check"})
 		case "auth.refresh":
 			np, err := s.hub.Auth.Authenticate(ctx, s.apiKey, f.Token)
 			if err != nil || np.Server || np.UserID != s.user {
@@ -235,12 +258,12 @@ func (s *Socket) serve(parent context.Context, origin string) {
 			s.mu.Lock()
 			s.token, s.expires = f.Token, np.Claims.Expires
 			s.mu.Unlock()
-		case "typing.start", "typing.stop":
+		case TypingStart, TypingStop:
 			if f.CID == "" || len(f.CID) > 130 || len(f.ParentID) > 36 {
 				s.close(CloseBadRequest, "typing needs a cid")
 				return
 			}
-			s.hub.clientTyping(ctx, s, f.CID, f.ParentID, f.Type == "typing.start")
+			s.hub.clientTyping(ctx, s, f.CID, f.ParentID, f.Type == TypingStart)
 		default:
 			s.close(CloseBadRequest, "unknown frame type")
 			return
@@ -313,7 +336,7 @@ func (s *Socket) watch(ctx context.Context) {
 				}
 				if exp.Sub(now) <= 60*time.Second && !warned.Equal(*exp) {
 					warned = *exp
-					s.sendJSON(map[string]any{"type": "token.expiring", "exp": exp.Unix()})
+					s.sendJSON(TokenExpiring{Type: "token.expiring", Exp: exp.Unix()})
 				}
 			}
 			if now.Sub(lastCheck) >= RecheckInterval {
