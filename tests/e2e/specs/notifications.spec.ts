@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { client } from "../lib/socket";
-import { exampleOrigin, server, state, unique, useExample } from "../lib/stack";
+import { exampleOrigin, fakes, server, state, unique, useExample } from "../lib/stack";
 import { signIn } from "../lib/widget";
 
 test.beforeAll(async () => {
@@ -69,4 +69,55 @@ test("SCN-NTF-001 a server call notifies 3 users; group_key replaces; read, read
   ben.disconnect();
   rae.disconnect();
   await page.context().close();
+});
+
+test("SCN-NTF-005 the client SDK registers an APNs device; an offline member gets a push; a removed device gets none", async () => {
+  const { acme } = state();
+  const id = unique("dev");
+  const creds = (await (await fetch(fakes + "/apns/credentials")).json()) as { key_p8: string; key_id: string; team_id: string };
+  const provider = await server<{ id: string }>(acme, "POST", "/v1/push-providers", {
+    kind: "apns",
+    name: id,
+    apns: { key_p8: creds.key_p8, key_id: creds.key_id, team_id: creds.team_id, bundle_id: "com.example.chat", environment: "sandbox" },
+  });
+  const web = await server<{ id: string; public_key: string }>(acme, "POST", "/v1/push-providers", {
+    kind: "webpush",
+    name: id,
+    webpush: { subject: "mailto:ops@example.com" },
+  });
+  try {
+    const users = ["ana", "ben"].map((n) => ({ id: `${id}-${n}`, name: `${n} ${id}` }));
+    await server(acme, "POST", "/v1/users", { users });
+    const cid = `messaging:${id}`;
+    await server(acme, "POST", "/v1/channels", { type: "messaging", id, members: users.map((u) => ({ user_id: u.id })) });
+
+    const ben = await client(acme, users[1]!.id);
+    expect(await ben.webPushKey()).toBe(web.public_key);
+    const token = Buffer.from(id.padEnd(32, "x").slice(0, 32)).toString("hex");
+    const device = await ben.registerDevice({ kind: "apns", token, providerName: id });
+    expect((await ben.listDevices()).map((d) => d.id)).toEqual([device.id]);
+    expect(device.token_last4).toBe(token.slice(-4));
+    await ben.setNotifyLevel(cid, "all");
+    ben.disconnect();
+
+    type Push = { Token: string; Payload: { aps?: { alert?: unknown } } };
+    const pushes = async () => {
+      const all = (await (await fetch(fakes + "/deliveries")).json()) as { apns: Push[] | null };
+      return (all.apns ?? []).filter((d) => d.Token === token);
+    };
+    await server(acme, "POST", `/v1/channels/messaging/${id}/messages`, { user_id: users[0]!.id, text: "The draft is ready." });
+    await expect.poll(async () => (await pushes()).length, { timeout: 30_000 }).toBe(1);
+    expect(JSON.stringify((await pushes())[0]!.Payload.aps?.alert)).toContain("The draft is ready.");
+
+    const again = await client(acme, users[1]!.id);
+    await again.removeDevice(device.id);
+    expect(await again.listDevices()).toEqual([]);
+    again.disconnect();
+    await server(acme, "POST", `/v1/channels/messaging/${id}/messages`, { user_id: users[0]!.id, text: "Second note." });
+    await new Promise((r) => setTimeout(r, 5_000));
+    expect((await pushes()).length).toBe(1);
+  } finally {
+    await server(acme, "DELETE", `/v1/push-providers/${provider.id}`);
+    await server(acme, "DELETE", `/v1/push-providers/${web.id}`);
+  }
 });

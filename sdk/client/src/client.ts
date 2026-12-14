@@ -2,6 +2,7 @@ import type {
   ChannelItem,
   ChannelPage,
   ConnectionOk,
+  DeviceView,
   Event,
   HistoryItem,
   Message,
@@ -11,6 +12,7 @@ import type {
   Problem,
   SeqSkip,
   UploadView,
+  WebPushSubscription,
 } from "./gen/types.gen.ts";
 import { createClient, type Client } from "./gen/client/index.ts";
 import * as api from "./gen/sdk.gen.ts";
@@ -426,6 +428,42 @@ export class ParleyClient {
   /** Stores preferences for the listed categories. Use the category "messages" for chat message push and email. */
   async setNotificationPreferences(preferences: NotificationPref[]): Promise<NotificationPref[]> {
     return (await this.#call(api.setNotificationPreferences({ client: this.#api, body: { preferences } }))).preferences ?? [];
+  }
+
+  /**
+   * Registers this device for push. For APNs and FCM pass the device token; for Web Push pass the browser's
+   * PushSubscription (its toJSON() value). providerName picks a provider when the app has several of one kind.
+   */
+  async registerDevice(
+    input:
+      | { kind: "apns" | "fcm"; token: string; providerName?: string }
+      | { kind: "webpush"; subscription: WebPushSubscription; providerName?: string },
+  ): Promise<DeviceView> {
+    const body =
+      input.kind === "webpush"
+        ? { kind: input.kind, subscription: input.subscription, provider_name: input.providerName }
+        : { kind: input.kind, token: input.token, provider_name: input.providerName };
+    return this.#call(api.registerDevice({ client: this.#api, body }));
+  }
+
+  /** The user's registered devices. Tokens show only their last four characters. */
+  async listDevices(): Promise<DeviceView[]> {
+    return (await this.#call(api.listDevices({ client: this.#api }))).devices ?? [];
+  }
+
+  /** Removes a device, for example at sign-out, so that it gets no more push. */
+  async removeDevice(id: string): Promise<void> {
+    await this.#call(api.removeDevice({ client: this.#api, path: { device_id: id } }));
+  }
+
+  /** The VAPID public key of the app, for PushManager.subscribe({ applicationServerKey }). */
+  async webPushKey(): Promise<string> {
+    return (await this.#call(api.getWebPushKey({ client: this.#api }))).public_key;
+  }
+
+  /** Sets which messages of a channel give this user a push and a digest line: all, mentions or none. */
+  async setNotifyLevel(cid: string, level: "all" | "mentions" | "none"): Promise<void> {
+    await this.#call(api.setNotifyLevel({ client: this.#api, path: path(cid), body: { level } }));
   }
 
   async #refreshTotal(): Promise<void> {
