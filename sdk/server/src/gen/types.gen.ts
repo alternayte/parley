@@ -770,7 +770,7 @@ export type ExportBody = {
     /**
      * full (a server token or an auditor) or member (with as_user). Default: member with as_user, else full.
      */
-    view?: 'full' | 'member' | '';
+    view?: 'full' | 'member';
 };
 
 export type ExportView = {
@@ -948,7 +948,7 @@ export type HookTestResult = {
     /**
      * The answer of the hook
      */
-    action?: 'allow' | 'reject' | 'rewrite' | '';
+    action?: 'allow' | 'reject' | 'rewrite';
     /**
      * What went wrong, in one plain sentence
      */
@@ -1114,7 +1114,7 @@ export type Member = {
 };
 
 export type MemberIn = {
-    channel_role?: 'member' | 'moderator' | 'owner' | '';
+    channel_role?: 'member' | 'moderator' | 'owner';
     /**
      * Policy channels: the party of the member. Leave out for the policy's default party.
      */
@@ -2482,7 +2482,7 @@ export type ExportBodyWritable = {
     /**
      * full (a server token or an auditor) or member (with as_user). Default: member with as_user, else full.
      */
-    view?: 'full' | 'member' | '';
+    view?: 'full' | 'member';
 };
 
 export type ExportViewWritable = {
@@ -2580,7 +2580,7 @@ export type HookTestResultWritable = {
     /**
      * The answer of the hook
      */
-    action?: 'allow' | 'reject' | 'rewrite' | '';
+    action?: 'allow' | 'reject' | 'rewrite';
     /**
      * What went wrong, in one plain sentence
      */
@@ -4882,7 +4882,7 @@ export type ListChannelsData = {
          * Channel IDs in type:id form
          */
         cid?: Array<string> | null;
-        has_unread?: 'true' | 'false' | '';
+        has_unread?: 'true' | 'false';
         last_visible_after?: string;
         last_visible_before?: string;
         member?: string;
@@ -4890,7 +4890,7 @@ export type ListChannelsData = {
          * A JSON object; each top-level key must be equal
          */
         custom?: string;
-        sort?: 'last_visible_at' | 'created_at' | 'unread_count' | '';
+        sort?: 'last_visible_at' | 'created_at' | 'unread_count';
         limit?: number;
         cursor?: string;
     };
@@ -6695,7 +6695,7 @@ export type DeleteUserData = {
         /**
          * hard deletes the user's data; anonymize keeps standard messages under a tombstone ID. Default: the app setting on_user_delete.
          */
-        mode?: 'hard' | 'anonymize' | '';
+        mode?: 'hard' | 'anonymize';
     };
     url: '/v1/users/{user_id}';
 };
@@ -7128,7 +7128,7 @@ export type ListWebhookDeliveriesData = {
         /**
          * Only attempts with this result
          */
-        status?: 'delivered' | 'failed' | 'dead' | 'skipped' | '';
+        status?: 'delivered' | 'failed' | 'dead' | 'skipped';
         /**
          * An ID cursor: attempts older than this ID
          */

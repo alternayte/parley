@@ -36,7 +36,7 @@ if (!res.IsSuccessStatusCode || !text.Contains($"\"messaging:{run}-net\"")) thro
 
 var body = Convert.FromBase64String(Env("WEBHOOK_BODY_B64"));
 var ev = ParleyWebhooks.Verify(Env("WEBHOOK_SECRET"), body, Env("WEBHOOK_SIG"), Env("WEBHOOK_TS"));
-if (ev.Type != "webhook.test") throw new Exception("the typed event has type " + ev.Type);
+if (ev.Type != WebhookPayloadType.Webhook_test) throw new Exception("the typed event has type " + ev.Type);
 var changed = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(body).TrimEnd().TrimEnd('}') + " }");
 try
 {

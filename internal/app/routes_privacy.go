@@ -46,7 +46,7 @@ type holdOut struct{ Body HoldState }
 
 type deleteUserIn struct {
 	UserPath
-	Mode string `query:"mode" enum:"hard,anonymize," doc:"hard deletes the user's data; anonymize keeps standard messages under a tombstone ID. Default: the app setting on_user_delete."`
+	Mode string `query:"mode" enum:"hard,anonymize" doc:"hard deletes the user's data; anonymize keeps standard messages under a tombstone ID. Default: the app setting on_user_delete."`
 }
 
 // ErasureView is an erasure request. It names the user only by a keyed hash (§16).

@@ -177,7 +177,6 @@ const (
 
 // Defines values for ExportBodyView.
 const (
-	ExportBodyViewEmpty  ExportBodyView = ""
 	ExportBodyViewFull   ExportBodyView = "full"
 	ExportBodyViewMember ExportBodyView = "member"
 )
@@ -235,7 +234,6 @@ const (
 // Defines values for HookTestResultAction.
 const (
 	HookTestResultActionAllow   HookTestResultAction = "allow"
-	HookTestResultActionEmpty   HookTestResultAction = ""
 	HookTestResultActionReject  HookTestResultAction = "reject"
 	HookTestResultActionRewrite HookTestResultAction = "rewrite"
 )
@@ -263,7 +261,6 @@ const (
 
 // Defines values for MemberInChannelRole.
 const (
-	MemberInChannelRoleEmpty     MemberInChannelRole = ""
 	MemberInChannelRoleMember    MemberInChannelRole = "member"
 	MemberInChannelRoleModerator MemberInChannelRole = "moderator"
 	MemberInChannelRoleOwner     MemberInChannelRole = "owner"
@@ -460,7 +457,6 @@ const (
 
 // Defines values for ListChannelsParamsHasUnread.
 const (
-	ListChannelsParamsHasUnreadEmpty ListChannelsParamsHasUnread = ""
 	ListChannelsParamsHasUnreadFalse ListChannelsParamsHasUnread = "false"
 	ListChannelsParamsHasUnreadTrue  ListChannelsParamsHasUnread = "true"
 )
@@ -468,7 +464,6 @@ const (
 // Defines values for ListChannelsParamsSort.
 const (
 	ListChannelsParamsSortCreatedAt     ListChannelsParamsSort = "created_at"
-	ListChannelsParamsSortEmpty         ListChannelsParamsSort = ""
 	ListChannelsParamsSortLastVisibleAt ListChannelsParamsSort = "last_visible_at"
 	ListChannelsParamsSortUnreadCount   ListChannelsParamsSort = "unread_count"
 )
@@ -476,7 +471,6 @@ const (
 // Defines values for DeleteUserParamsMode.
 const (
 	DeleteUserParamsModeAnonymize DeleteUserParamsMode = "anonymize"
-	DeleteUserParamsModeEmpty     DeleteUserParamsMode = ""
 	DeleteUserParamsModeHard      DeleteUserParamsMode = "hard"
 )
 
@@ -484,7 +478,6 @@ const (
 const (
 	ListWebhookDeliveriesParamsStatusDead      ListWebhookDeliveriesParamsStatus = "dead"
 	ListWebhookDeliveriesParamsStatusDelivered ListWebhookDeliveriesParamsStatus = "delivered"
-	ListWebhookDeliveriesParamsStatusEmpty     ListWebhookDeliveriesParamsStatus = ""
 	ListWebhookDeliveriesParamsStatusFailed    ListWebhookDeliveriesParamsStatus = "failed"
 	ListWebhookDeliveriesParamsStatusSkipped   ListWebhookDeliveriesParamsStatus = "skipped"
 )

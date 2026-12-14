@@ -19416,14 +19416,13 @@ namespace Parley.Server.Sdk
     public enum Has_unread
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"true")]
         [System.Runtime.Serialization.EnumMember(Value = @"true")]
         True = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"false")]
         [System.Runtime.Serialization.EnumMember(Value = @"false")]
         False = 1,
-
-        [System.Runtime.Serialization.EnumMember(Value = @"")]
-        Empty = 2,
 
     }
 
@@ -19431,17 +19430,17 @@ namespace Parley.Server.Sdk
     public enum Sort
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"last_visible_at")]
         [System.Runtime.Serialization.EnumMember(Value = @"last_visible_at")]
         Last_visible_at = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"created_at")]
         [System.Runtime.Serialization.EnumMember(Value = @"created_at")]
         Created_at = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"unread_count")]
         [System.Runtime.Serialization.EnumMember(Value = @"unread_count")]
         Unread_count = 2,
-
-        [System.Runtime.Serialization.EnumMember(Value = @"")]
-        Empty = 3,
 
     }
 
@@ -19452,14 +19451,13 @@ namespace Parley.Server.Sdk
     public enum Mode
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"hard")]
         [System.Runtime.Serialization.EnumMember(Value = @"hard")]
         Hard = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"anonymize")]
         [System.Runtime.Serialization.EnumMember(Value = @"anonymize")]
         Anonymize = 1,
-
-        [System.Runtime.Serialization.EnumMember(Value = @"")]
-        Empty = 2,
 
     }
 
@@ -19470,20 +19468,21 @@ namespace Parley.Server.Sdk
     public enum Status
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"delivered")]
         [System.Runtime.Serialization.EnumMember(Value = @"delivered")]
         Delivered = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"failed")]
         [System.Runtime.Serialization.EnumMember(Value = @"failed")]
         Failed = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"dead")]
         [System.Runtime.Serialization.EnumMember(Value = @"dead")]
         Dead = 2,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"skipped")]
         [System.Runtime.Serialization.EnumMember(Value = @"skipped")]
         Skipped = 3,
-
-        [System.Runtime.Serialization.EnumMember(Value = @"")]
-        Empty = 4,
 
     }
 
@@ -19491,12 +19490,15 @@ namespace Parley.Server.Sdk
     public enum AccessTokenViewKind
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"person")]
         [System.Runtime.Serialization.EnumMember(Value = @"person")]
         Person = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"agent")]
         [System.Runtime.Serialization.EnumMember(Value = @"agent")]
         Agent = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"ci")]
         [System.Runtime.Serialization.EnumMember(Value = @"ci")]
         Ci = 2,
 
@@ -19506,9 +19508,11 @@ namespace Parley.Server.Sdk
     public enum AttachmentType
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"file")]
         [System.Runtime.Serialization.EnumMember(Value = @"file")]
         File = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"url")]
         [System.Runtime.Serialization.EnumMember(Value = @"url")]
         Url = 1,
 
@@ -19518,93 +19522,123 @@ namespace Parley.Server.Sdk
     public enum BridgePayloadType
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"message.new")]
         [System.Runtime.Serialization.EnumMember(Value = @"message.new")]
         Message_new = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"message.updated")]
         [System.Runtime.Serialization.EnumMember(Value = @"message.updated")]
         Message_updated = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"message.deleted")]
         [System.Runtime.Serialization.EnumMember(Value = @"message.deleted")]
         Message_deleted = 2,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"message.read")]
         [System.Runtime.Serialization.EnumMember(Value = @"message.read")]
         Message_read = 3,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"reaction.new")]
         [System.Runtime.Serialization.EnumMember(Value = @"reaction.new")]
         Reaction_new = 4,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"reaction.deleted")]
         [System.Runtime.Serialization.EnumMember(Value = @"reaction.deleted")]
         Reaction_deleted = 5,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel.created")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel.created")]
         Channel_created = 6,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel.updated")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel.updated")]
         Channel_updated = 7,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel.deleted")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel.deleted")]
         Channel_deleted = 8,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel.truncated")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel.truncated")]
         Channel_truncated = 9,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel.hidden")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel.hidden")]
         Channel_hidden = 10,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel.visible")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel.visible")]
         Channel_visible = 11,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel.stage_changed")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel.stage_changed")]
         Channel_stage_changed = 12,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"member.added")]
         [System.Runtime.Serialization.EnumMember(Value = @"member.added")]
         Member_added = 13,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"member.removed")]
         [System.Runtime.Serialization.EnumMember(Value = @"member.removed")]
         Member_removed = 14,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"member.updated")]
         [System.Runtime.Serialization.EnumMember(Value = @"member.updated")]
         Member_updated = 15,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"user.presence.changed")]
         [System.Runtime.Serialization.EnumMember(Value = @"user.presence.changed")]
         User_presence_changed = 16,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"user.updated")]
         [System.Runtime.Serialization.EnumMember(Value = @"user.updated")]
         User_updated = 17,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"user.banned")]
         [System.Runtime.Serialization.EnumMember(Value = @"user.banned")]
         User_banned = 18,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"user.unbanned")]
         [System.Runtime.Serialization.EnumMember(Value = @"user.unbanned")]
         User_unbanned = 19,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"user.deleted")]
         [System.Runtime.Serialization.EnumMember(Value = @"user.deleted")]
         User_deleted = 20,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"notification.new")]
         [System.Runtime.Serialization.EnumMember(Value = @"notification.new")]
         Notification_new = 21,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"notification.read")]
         [System.Runtime.Serialization.EnumMember(Value = @"notification.read")]
         Notification_read = 22,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"notification.deleted")]
         [System.Runtime.Serialization.EnumMember(Value = @"notification.deleted")]
         Notification_deleted = 23,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"flag.new")]
         [System.Runtime.Serialization.EnumMember(Value = @"flag.new")]
         Flag_new = 24,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"report.new")]
         [System.Runtime.Serialization.EnumMember(Value = @"report.new")]
         Report_new = 25,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"notification.push_requested")]
         [System.Runtime.Serialization.EnumMember(Value = @"notification.push_requested")]
         Notification_push_requested = 26,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"notification.email_requested")]
         [System.Runtime.Serialization.EnumMember(Value = @"notification.email_requested")]
         Notification_email_requested = 27,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel.legal_hold_changed")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel.legal_hold_changed")]
         Channel_legal_hold_changed = 28,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"webhook.test")]
         [System.Runtime.Serialization.EnumMember(Value = @"webhook.test")]
         Webhook_test = 29,
 
@@ -19614,12 +19648,15 @@ namespace Parley.Server.Sdk
     public enum ChangeAction
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"create")]
         [System.Runtime.Serialization.EnumMember(Value = @"create")]
         Create = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"update")]
         [System.Runtime.Serialization.EnumMember(Value = @"update")]
         Update = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"upgrade")]
         [System.Runtime.Serialization.EnumMember(Value = @"upgrade")]
         Upgrade = 2,
 
@@ -19629,21 +19666,27 @@ namespace Parley.Server.Sdk
     public enum ChangeKind
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"settings")]
         [System.Runtime.Serialization.EnumMember(Value = @"settings")]
         Settings = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"policy_template")]
         [System.Runtime.Serialization.EnumMember(Value = @"policy_template")]
         Policy_template = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel_type")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel_type")]
         Channel_type = 2,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"webhook")]
         [System.Runtime.Serialization.EnumMember(Value = @"webhook")]
         Webhook = 3,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"hook")]
         [System.Runtime.Serialization.EnumMember(Value = @"hook")]
         Hook = 4,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel")]
         Channel = 5,
 
@@ -19653,6 +19696,7 @@ namespace Parley.Server.Sdk
     public enum ConnectionOKType
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"connection.ok")]
         [System.Runtime.Serialization.EnumMember(Value = @"connection.ok")]
         Connection_ok = 0,
 
@@ -19662,12 +19706,15 @@ namespace Parley.Server.Sdk
     public enum CreateTokenInBodyKind
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"person")]
         [System.Runtime.Serialization.EnumMember(Value = @"person")]
         Person = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"agent")]
         [System.Runtime.Serialization.EnumMember(Value = @"agent")]
         Agent = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"ci")]
         [System.Runtime.Serialization.EnumMember(Value = @"ci")]
         Ci = 2,
 
@@ -19677,12 +19724,15 @@ namespace Parley.Server.Sdk
     public enum DefinitionName_guard
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"off")]
         [System.Runtime.Serialization.EnumMember(Value = @"off")]
         Off = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"warn")]
         [System.Runtime.Serialization.EnumMember(Value = @"warn")]
         Warn = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"block")]
         [System.Runtime.Serialization.EnumMember(Value = @"block")]
         Block = 2,
 
@@ -19692,9 +19742,11 @@ namespace Parley.Server.Sdk
     public enum DefinitionServer_view
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"full")]
         [System.Runtime.Serialization.EnumMember(Value = @"full")]
         Full = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"handles")]
         [System.Runtime.Serialization.EnumMember(Value = @"handles")]
         Handles = 1,
 
@@ -19704,15 +19756,19 @@ namespace Parley.Server.Sdk
     public enum DeviceRequestViewStatus
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"pending")]
         [System.Runtime.Serialization.EnumMember(Value = @"pending")]
         Pending = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"approved")]
         [System.Runtime.Serialization.EnumMember(Value = @"approved")]
         Approved = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"denied")]
         [System.Runtime.Serialization.EnumMember(Value = @"denied")]
         Denied = 2,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"used")]
         [System.Runtime.Serialization.EnumMember(Value = @"used")]
         Used = 3,
 
@@ -19722,6 +19778,7 @@ namespace Parley.Server.Sdk
     public enum DeviceTokenToken_type
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"Bearer")]
         [System.Runtime.Serialization.EnumMember(Value = @"Bearer")]
         Bearer = 0,
 
@@ -19731,9 +19788,11 @@ namespace Parley.Server.Sdk
     public enum ErasureViewMode
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"hard")]
         [System.Runtime.Serialization.EnumMember(Value = @"hard")]
         Hard = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"anonymize")]
         [System.Runtime.Serialization.EnumMember(Value = @"anonymize")]
         Anonymize = 1,
 
@@ -19743,12 +19802,15 @@ namespace Parley.Server.Sdk
     public enum ErasureViewStatus
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"erasing")]
         [System.Runtime.Serialization.EnumMember(Value = @"erasing")]
         Erasing = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"pending_hold")]
         [System.Runtime.Serialization.EnumMember(Value = @"pending_hold")]
         Pending_hold = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"done")]
         [System.Runtime.Serialization.EnumMember(Value = @"done")]
         Done = 2,
 
@@ -19781,99 +19843,131 @@ namespace Parley.Server.Sdk
     public enum EventType
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"message.new")]
         [System.Runtime.Serialization.EnumMember(Value = @"message.new")]
         Message_new = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"message.updated")]
         [System.Runtime.Serialization.EnumMember(Value = @"message.updated")]
         Message_updated = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"message.deleted")]
         [System.Runtime.Serialization.EnumMember(Value = @"message.deleted")]
         Message_deleted = 2,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"message.read")]
         [System.Runtime.Serialization.EnumMember(Value = @"message.read")]
         Message_read = 3,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"reaction.new")]
         [System.Runtime.Serialization.EnumMember(Value = @"reaction.new")]
         Reaction_new = 4,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"reaction.deleted")]
         [System.Runtime.Serialization.EnumMember(Value = @"reaction.deleted")]
         Reaction_deleted = 5,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel.created")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel.created")]
         Channel_created = 6,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel.updated")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel.updated")]
         Channel_updated = 7,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel.deleted")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel.deleted")]
         Channel_deleted = 8,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel.truncated")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel.truncated")]
         Channel_truncated = 9,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel.hidden")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel.hidden")]
         Channel_hidden = 10,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel.visible")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel.visible")]
         Channel_visible = 11,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel.stage_changed")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel.stage_changed")]
         Channel_stage_changed = 12,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"member.added")]
         [System.Runtime.Serialization.EnumMember(Value = @"member.added")]
         Member_added = 13,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"member.removed")]
         [System.Runtime.Serialization.EnumMember(Value = @"member.removed")]
         Member_removed = 14,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"member.updated")]
         [System.Runtime.Serialization.EnumMember(Value = @"member.updated")]
         Member_updated = 15,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"user.presence.changed")]
         [System.Runtime.Serialization.EnumMember(Value = @"user.presence.changed")]
         User_presence_changed = 16,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"user.updated")]
         [System.Runtime.Serialization.EnumMember(Value = @"user.updated")]
         User_updated = 17,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"user.banned")]
         [System.Runtime.Serialization.EnumMember(Value = @"user.banned")]
         User_banned = 18,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"user.unbanned")]
         [System.Runtime.Serialization.EnumMember(Value = @"user.unbanned")]
         User_unbanned = 19,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"user.deleted")]
         [System.Runtime.Serialization.EnumMember(Value = @"user.deleted")]
         User_deleted = 20,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"notification.new")]
         [System.Runtime.Serialization.EnumMember(Value = @"notification.new")]
         Notification_new = 21,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"notification.read")]
         [System.Runtime.Serialization.EnumMember(Value = @"notification.read")]
         Notification_read = 22,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"notification.deleted")]
         [System.Runtime.Serialization.EnumMember(Value = @"notification.deleted")]
         Notification_deleted = 23,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"flag.new")]
         [System.Runtime.Serialization.EnumMember(Value = @"flag.new")]
         Flag_new = 24,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"report.new")]
         [System.Runtime.Serialization.EnumMember(Value = @"report.new")]
         Report_new = 25,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"notification.push_requested")]
         [System.Runtime.Serialization.EnumMember(Value = @"notification.push_requested")]
         Notification_push_requested = 26,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"notification.email_requested")]
         [System.Runtime.Serialization.EnumMember(Value = @"notification.email_requested")]
         Notification_email_requested = 27,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel.legal_hold_changed")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel.legal_hold_changed")]
         Channel_legal_hold_changed = 28,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"webhook.test")]
         [System.Runtime.Serialization.EnumMember(Value = @"webhook.test")]
         Webhook_test = 29,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"typing.start")]
         [System.Runtime.Serialization.EnumMember(Value = @"typing.start")]
         Typing_start = 30,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"typing.stop")]
         [System.Runtime.Serialization.EnumMember(Value = @"typing.stop")]
         Typing_stop = 31,
 
@@ -19883,14 +19977,13 @@ namespace Parley.Server.Sdk
     public enum ExportBodyView
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"full")]
         [System.Runtime.Serialization.EnumMember(Value = @"full")]
         Full = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"member")]
         [System.Runtime.Serialization.EnumMember(Value = @"member")]
         Member = 1,
-
-        [System.Runtime.Serialization.EnumMember(Value = @"")]
-        Empty = 2,
 
     }
 
@@ -19898,9 +19991,11 @@ namespace Parley.Server.Sdk
     public enum ExportViewKind
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel")]
         Channel = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"user")]
         [System.Runtime.Serialization.EnumMember(Value = @"user")]
         User = 1,
 
@@ -19910,12 +20005,15 @@ namespace Parley.Server.Sdk
     public enum ExportViewStatus
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"pending")]
         [System.Runtime.Serialization.EnumMember(Value = @"pending")]
         Pending = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"done")]
         [System.Runtime.Serialization.EnumMember(Value = @"done")]
         Done = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"failed")]
         [System.Runtime.Serialization.EnumMember(Value = @"failed")]
         Failed = 2,
 
@@ -19925,12 +20023,15 @@ namespace Parley.Server.Sdk
     public enum ExportViewView
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"full")]
         [System.Runtime.Serialization.EnumMember(Value = @"full")]
         Full = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"member")]
         [System.Runtime.Serialization.EnumMember(Value = @"member")]
         Member = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"user")]
         [System.Runtime.Serialization.EnumMember(Value = @"user")]
         User = 2,
 
@@ -19940,6 +20041,7 @@ namespace Parley.Server.Sdk
     public enum HealthCheckType
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"health.check")]
         [System.Runtime.Serialization.EnumMember(Value = @"health.check")]
         Health_check = 0,
 
@@ -19949,9 +20051,11 @@ namespace Parley.Server.Sdk
     public enum HistoryItemType
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"message")]
         [System.Runtime.Serialization.EnumMember(Value = @"message")]
         Message = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"seq.skip")]
         [System.Runtime.Serialization.EnumMember(Value = @"seq.skip")]
         Seq_skip = 1,
 
@@ -19961,9 +20065,11 @@ namespace Parley.Server.Sdk
     public enum HookFailure_mode
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"allow")]
         [System.Runtime.Serialization.EnumMember(Value = @"allow")]
         Allow = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"reject")]
         [System.Runtime.Serialization.EnumMember(Value = @"reject")]
         Reject = 1,
 
@@ -19973,9 +20079,11 @@ namespace Parley.Server.Sdk
     public enum HookBodyFailure_mode
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"allow")]
         [System.Runtime.Serialization.EnumMember(Value = @"allow")]
         Allow = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"reject")]
         [System.Runtime.Serialization.EnumMember(Value = @"reject")]
         Reject = 1,
 
@@ -19985,12 +20093,15 @@ namespace Parley.Server.Sdk
     public enum HookMessageType
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"regular")]
         [System.Runtime.Serialization.EnumMember(Value = @"regular")]
         Regular = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"reply")]
         [System.Runtime.Serialization.EnumMember(Value = @"reply")]
         Reply = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"system")]
         [System.Runtime.Serialization.EnumMember(Value = @"system")]
         System = 2,
 
@@ -20000,17 +20111,17 @@ namespace Parley.Server.Sdk
     public enum HookTestResultAction
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"allow")]
         [System.Runtime.Serialization.EnumMember(Value = @"allow")]
         Allow = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"reject")]
         [System.Runtime.Serialization.EnumMember(Value = @"reject")]
         Reject = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"rewrite")]
         [System.Runtime.Serialization.EnumMember(Value = @"rewrite")]
         Rewrite = 2,
-
-        [System.Runtime.Serialization.EnumMember(Value = @"")]
-        Empty = 3,
 
     }
 
@@ -20018,9 +20129,11 @@ namespace Parley.Server.Sdk
     public enum HookViewFailure_mode
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"allow")]
         [System.Runtime.Serialization.EnumMember(Value = @"allow")]
         Allow = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"reject")]
         [System.Runtime.Serialization.EnumMember(Value = @"reject")]
         Reject = 1,
 
@@ -20030,12 +20143,15 @@ namespace Parley.Server.Sdk
     public enum HookViewState
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"active")]
         [System.Runtime.Serialization.EnumMember(Value = @"active")]
         Active = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"paused")]
         [System.Runtime.Serialization.EnumMember(Value = @"paused")]
         Paused = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"disabled")]
         [System.Runtime.Serialization.EnumMember(Value = @"disabled")]
         Disabled = 2,
 
@@ -20045,15 +20161,19 @@ namespace Parley.Server.Sdk
     public enum LogEntryStatus
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"delivered")]
         [System.Runtime.Serialization.EnumMember(Value = @"delivered")]
         Delivered = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"failed")]
         [System.Runtime.Serialization.EnumMember(Value = @"failed")]
         Failed = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"dead")]
         [System.Runtime.Serialization.EnumMember(Value = @"dead")]
         Dead = 2,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"skipped")]
         [System.Runtime.Serialization.EnumMember(Value = @"skipped")]
         Skipped = 3,
 
@@ -20063,17 +20183,17 @@ namespace Parley.Server.Sdk
     public enum MemberInChannel_role
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"member")]
         [System.Runtime.Serialization.EnumMember(Value = @"member")]
         Member = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"moderator")]
         [System.Runtime.Serialization.EnumMember(Value = @"moderator")]
         Moderator = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"owner")]
         [System.Runtime.Serialization.EnumMember(Value = @"owner")]
         Owner = 2,
-
-        [System.Runtime.Serialization.EnumMember(Value = @"")]
-        Empty = 3,
 
     }
 
@@ -20081,9 +20201,11 @@ namespace Parley.Server.Sdk
     public enum MetadataEdit_history
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"none")]
         [System.Runtime.Serialization.EnumMember(Value = @"none")]
         None = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"auditors")]
         [System.Runtime.Serialization.EnumMember(Value = @"auditors")]
         Auditors = 1,
 
@@ -20093,9 +20215,11 @@ namespace Parley.Server.Sdk
     public enum MetadataFile_names
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"replace")]
         [System.Runtime.Serialization.EnumMember(Value = @"replace")]
         Replace = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"keep")]
         [System.Runtime.Serialization.EnumMember(Value = @"keep")]
         Keep = 1,
 
@@ -20105,9 +20229,11 @@ namespace Parley.Server.Sdk
     public enum MetadataMember_list
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"own_party_only")]
         [System.Runtime.Serialization.EnumMember(Value = @"own_party_only")]
         Own_party_only = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"rendered")]
         [System.Runtime.Serialization.EnumMember(Value = @"rendered")]
         Rendered = 1,
 
@@ -20117,9 +20243,11 @@ namespace Parley.Server.Sdk
     public enum MetadataPresence
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"none")]
         [System.Runtime.Serialization.EnumMember(Value = @"none")]
         None = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"rendered")]
         [System.Runtime.Serialization.EnumMember(Value = @"rendered")]
         Rendered = 1,
 
@@ -20129,9 +20257,11 @@ namespace Parley.Server.Sdk
     public enum MetadataReaction_authors
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"counts")]
         [System.Runtime.Serialization.EnumMember(Value = @"counts")]
         Counts = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"rendered")]
         [System.Runtime.Serialization.EnumMember(Value = @"rendered")]
         Rendered = 1,
 
@@ -20141,12 +20271,15 @@ namespace Parley.Server.Sdk
     public enum MetadataReceipts
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"none")]
         [System.Runtime.Serialization.EnumMember(Value = @"none")]
         None = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"count")]
         [System.Runtime.Serialization.EnumMember(Value = @"count")]
         Count = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"rendered")]
         [System.Runtime.Serialization.EnumMember(Value = @"rendered")]
         Rendered = 2,
 
@@ -20156,12 +20289,15 @@ namespace Parley.Server.Sdk
     public enum MetadataTimestamps
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"hour")]
         [System.Runtime.Serialization.EnumMember(Value = @"hour")]
         Hour = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"minute")]
         [System.Runtime.Serialization.EnumMember(Value = @"minute")]
         Minute = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"exact")]
         [System.Runtime.Serialization.EnumMember(Value = @"exact")]
         Exact = 2,
 
@@ -20171,9 +20307,11 @@ namespace Parley.Server.Sdk
     public enum MetadataTyping
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"none")]
         [System.Runtime.Serialization.EnumMember(Value = @"none")]
         None = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"rendered")]
         [System.Runtime.Serialization.EnumMember(Value = @"rendered")]
         Rendered = 1,
 
@@ -20183,12 +20321,15 @@ namespace Parley.Server.Sdk
     public enum ParticipantLevel
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"full")]
         [System.Runtime.Serialization.EnumMember(Value = @"full")]
         Full = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"alias")]
         [System.Runtime.Serialization.EnumMember(Value = @"alias")]
         Alias = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"hidden")]
         [System.Runtime.Serialization.EnumMember(Value = @"hidden")]
         Hidden = 2,
 
@@ -20198,6 +20339,7 @@ namespace Parley.Server.Sdk
     public enum ResyncRequiredType
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"resync.required")]
         [System.Runtime.Serialization.EnumMember(Value = @"resync.required")]
         Resync_required = 0,
 
@@ -20207,6 +20349,7 @@ namespace Parley.Server.Sdk
     public enum SeqSkipType
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"seq.skip")]
         [System.Runtime.Serialization.EnumMember(Value = @"seq.skip")]
         Seq_skip = 0,
 
@@ -20216,12 +20359,15 @@ namespace Parley.Server.Sdk
     public enum SetRoleInBodyChannel_role
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"member")]
         [System.Runtime.Serialization.EnumMember(Value = @"member")]
         Member = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"moderator")]
         [System.Runtime.Serialization.EnumMember(Value = @"moderator")]
         Moderator = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"owner")]
         [System.Runtime.Serialization.EnumMember(Value = @"owner")]
         Owner = 2,
 
@@ -20231,6 +20377,7 @@ namespace Parley.Server.Sdk
     public enum TokenExpiringType
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"token.expiring")]
         [System.Runtime.Serialization.EnumMember(Value = @"token.expiring")]
         Token_expiring = 0,
 
@@ -20240,12 +20387,15 @@ namespace Parley.Server.Sdk
     public enum UpdateAppInBodyStatus
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"active")]
         [System.Runtime.Serialization.EnumMember(Value = @"active")]
         Active = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"suspended")]
         [System.Runtime.Serialization.EnumMember(Value = @"suspended")]
         Suspended = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"deleted")]
         [System.Runtime.Serialization.EnumMember(Value = @"deleted")]
         Deleted = 2,
 
@@ -20255,15 +20405,19 @@ namespace Parley.Server.Sdk
     public enum UploadReportScrub
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"pending")]
         [System.Runtime.Serialization.EnumMember(Value = @"pending")]
         Pending = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"done")]
         [System.Runtime.Serialization.EnumMember(Value = @"done")]
         Done = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"refused")]
         [System.Runtime.Serialization.EnumMember(Value = @"refused")]
         Refused = 2,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"not_needed")]
         [System.Runtime.Serialization.EnumMember(Value = @"not_needed")]
         Not_needed = 3,
 
@@ -20273,15 +20427,19 @@ namespace Parley.Server.Sdk
     public enum UploadViewScrub
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"pending")]
         [System.Runtime.Serialization.EnumMember(Value = @"pending")]
         Pending = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"done")]
         [System.Runtime.Serialization.EnumMember(Value = @"done")]
         Done = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"refused")]
         [System.Runtime.Serialization.EnumMember(Value = @"refused")]
         Refused = 2,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"not_needed")]
         [System.Runtime.Serialization.EnumMember(Value = @"not_needed")]
         Not_needed = 3,
 
@@ -20291,12 +20449,15 @@ namespace Parley.Server.Sdk
     public enum UserInputRole
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"user")]
         [System.Runtime.Serialization.EnumMember(Value = @"user")]
         User = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"moderator")]
         [System.Runtime.Serialization.EnumMember(Value = @"moderator")]
         Moderator = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"admin")]
         [System.Runtime.Serialization.EnumMember(Value = @"admin")]
         Admin = 2,
 
@@ -20306,12 +20467,15 @@ namespace Parley.Server.Sdk
     public enum UserPatchRole
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"user")]
         [System.Runtime.Serialization.EnumMember(Value = @"user")]
         User = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"moderator")]
         [System.Runtime.Serialization.EnumMember(Value = @"moderator")]
         Moderator = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"admin")]
         [System.Runtime.Serialization.EnumMember(Value = @"admin")]
         Admin = 2,
 
@@ -20321,9 +20485,11 @@ namespace Parley.Server.Sdk
     public enum WebhookDisclosure
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"full")]
         [System.Runtime.Serialization.EnumMember(Value = @"full")]
         Full = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"handles")]
         [System.Runtime.Serialization.EnumMember(Value = @"handles")]
         Handles = 1,
 
@@ -20333,12 +20499,15 @@ namespace Parley.Server.Sdk
     public enum WebhookStatus
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"active")]
         [System.Runtime.Serialization.EnumMember(Value = @"active")]
         Active = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"paused")]
         [System.Runtime.Serialization.EnumMember(Value = @"paused")]
         Paused = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"disabled")]
         [System.Runtime.Serialization.EnumMember(Value = @"disabled")]
         Disabled = 2,
 
@@ -20348,93 +20517,123 @@ namespace Parley.Server.Sdk
     public enum WebhookPayloadType
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"message.new")]
         [System.Runtime.Serialization.EnumMember(Value = @"message.new")]
         Message_new = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"message.updated")]
         [System.Runtime.Serialization.EnumMember(Value = @"message.updated")]
         Message_updated = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"message.deleted")]
         [System.Runtime.Serialization.EnumMember(Value = @"message.deleted")]
         Message_deleted = 2,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"message.read")]
         [System.Runtime.Serialization.EnumMember(Value = @"message.read")]
         Message_read = 3,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"reaction.new")]
         [System.Runtime.Serialization.EnumMember(Value = @"reaction.new")]
         Reaction_new = 4,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"reaction.deleted")]
         [System.Runtime.Serialization.EnumMember(Value = @"reaction.deleted")]
         Reaction_deleted = 5,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel.created")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel.created")]
         Channel_created = 6,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel.updated")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel.updated")]
         Channel_updated = 7,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel.deleted")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel.deleted")]
         Channel_deleted = 8,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel.truncated")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel.truncated")]
         Channel_truncated = 9,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel.hidden")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel.hidden")]
         Channel_hidden = 10,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel.visible")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel.visible")]
         Channel_visible = 11,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel.stage_changed")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel.stage_changed")]
         Channel_stage_changed = 12,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"member.added")]
         [System.Runtime.Serialization.EnumMember(Value = @"member.added")]
         Member_added = 13,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"member.removed")]
         [System.Runtime.Serialization.EnumMember(Value = @"member.removed")]
         Member_removed = 14,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"member.updated")]
         [System.Runtime.Serialization.EnumMember(Value = @"member.updated")]
         Member_updated = 15,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"user.presence.changed")]
         [System.Runtime.Serialization.EnumMember(Value = @"user.presence.changed")]
         User_presence_changed = 16,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"user.updated")]
         [System.Runtime.Serialization.EnumMember(Value = @"user.updated")]
         User_updated = 17,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"user.banned")]
         [System.Runtime.Serialization.EnumMember(Value = @"user.banned")]
         User_banned = 18,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"user.unbanned")]
         [System.Runtime.Serialization.EnumMember(Value = @"user.unbanned")]
         User_unbanned = 19,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"user.deleted")]
         [System.Runtime.Serialization.EnumMember(Value = @"user.deleted")]
         User_deleted = 20,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"notification.new")]
         [System.Runtime.Serialization.EnumMember(Value = @"notification.new")]
         Notification_new = 21,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"notification.read")]
         [System.Runtime.Serialization.EnumMember(Value = @"notification.read")]
         Notification_read = 22,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"notification.deleted")]
         [System.Runtime.Serialization.EnumMember(Value = @"notification.deleted")]
         Notification_deleted = 23,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"flag.new")]
         [System.Runtime.Serialization.EnumMember(Value = @"flag.new")]
         Flag_new = 24,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"report.new")]
         [System.Runtime.Serialization.EnumMember(Value = @"report.new")]
         Report_new = 25,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"notification.push_requested")]
         [System.Runtime.Serialization.EnumMember(Value = @"notification.push_requested")]
         Notification_push_requested = 26,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"notification.email_requested")]
         [System.Runtime.Serialization.EnumMember(Value = @"notification.email_requested")]
         Notification_email_requested = 27,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel.legal_hold_changed")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel.legal_hold_changed")]
         Channel_legal_hold_changed = 28,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"webhook.test")]
         [System.Runtime.Serialization.EnumMember(Value = @"webhook.test")]
         Webhook_test = 29,
 
@@ -20444,9 +20643,11 @@ namespace Parley.Server.Sdk
     public enum WebhookSettingsDisclosure
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"full")]
         [System.Runtime.Serialization.EnumMember(Value = @"full")]
         Full = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"handles")]
         [System.Runtime.Serialization.EnumMember(Value = @"handles")]
         Handles = 1,
 
@@ -20456,12 +20657,15 @@ namespace Parley.Server.Sdk
     public enum WebhookSettingsStatus
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"active")]
         [System.Runtime.Serialization.EnumMember(Value = @"active")]
         Active = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"paused")]
         [System.Runtime.Serialization.EnumMember(Value = @"paused")]
         Paused = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"disabled")]
         [System.Runtime.Serialization.EnumMember(Value = @"disabled")]
         Disabled = 2,
 
@@ -20471,9 +20675,11 @@ namespace Parley.Server.Sdk
     public enum WebhookViewDisclosure
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"full")]
         [System.Runtime.Serialization.EnumMember(Value = @"full")]
         Full = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"handles")]
         [System.Runtime.Serialization.EnumMember(Value = @"handles")]
         Handles = 1,
 
@@ -20483,12 +20689,15 @@ namespace Parley.Server.Sdk
     public enum WebhookViewStatus
     {
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"active")]
         [System.Runtime.Serialization.EnumMember(Value = @"active")]
         Active = 0,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"paused")]
         [System.Runtime.Serialization.EnumMember(Value = @"paused")]
         Paused = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"disabled")]
         [System.Runtime.Serialization.EnumMember(Value = @"disabled")]
         Disabled = 2,
 

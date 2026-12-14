@@ -18,8 +18,7 @@
       "description": "full (a server token or an auditor) or member (with as_user). Default: member with as_user, else full.",
       "enum": [
         "full",
-        "member",
-        ""
+        "member"
       ],
       "type": "string"
     }

@@ -11,4 +11,8 @@
     <RootNamespace>Parley.Server.Sdk</RootNamespace>
     <NoWarn>$(NoWarn);CS8618;CS8603;CS8604;CS8600;CS8625;CS0108;CS0114;CS0472;CS1573;CS1591;CS8765</NoWarn>
   </PropertyGroup>
+  <!-- JsonStringEnumMemberName (event type names such as message.new) needs System.Text.Json 9 on net8.0. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+    <PackageReference Include="System.Text.Json" Version="9.0.0" />
+  </ItemGroup>
 </Project>

@@ -1999,8 +1999,7 @@
             "description": "full (a server token or an auditor) or member (with as_user). Default: member with as_user, else full.",
             "enum": [
               "full",
-              "member",
-              ""
+              "member"
             ],
             "type": "string"
           }
@@ -2474,8 +2473,7 @@
             "enum": [
               "allow",
               "reject",
-              "rewrite",
-              ""
+              "rewrite"
             ],
             "type": "string"
           },
@@ -2904,8 +2902,7 @@
             "enum": [
               "member",
               "moderator",
-              "owner",
-              ""
+              "owner"
             ],
             "type": "string"
           },
@@ -8652,8 +8649,7 @@
             "schema": {
               "enum": [
                 "true",
-                "false",
-                ""
+                "false"
               ],
               "type": "string"
             }
@@ -8703,8 +8699,7 @@
               "enum": [
                 "last_visible_at",
                 "created_at",
-                "unread_count",
-                ""
+                "unread_count"
               ],
               "type": "string"
             }
@@ -12668,8 +12663,7 @@
               "description": "hard deletes the user's data; anonymize keeps standard messages under a tombstone ID. Default: the app setting on_user_delete.",
               "enum": [
                 "hard",
-                "anonymize",
-                ""
+                "anonymize"
               ],
               "type": "string"
             }
@@ -13561,8 +13555,7 @@
                 "delivered",
                 "failed",
                 "dead",
-                "skipped",
-                ""
+                "skipped"
               ],
               "type": "string"
             }

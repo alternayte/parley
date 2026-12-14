@@ -15,7 +15,7 @@ var importOrder = []string{
 	"ids", "db", "jobs", "outbound", "events", "audit", "apps", "records", "tokens", "users", "auth", "disclosure",
 	"channeltypes", "channels", "modrules", "files", "messages", "search", "enrichment", "hooks", "moderation",
 	"notifications", "render", "timeline", "records/export", "realtime", "delivery", "bridges", "ingest", "privacy",
-	"usage", "dashboard", "config", "cli", "mcp",
+	"usage", "dashboard", "config", "backup", "cli", "mcp",
 }
 
 // exempt packages wire or test the features: they may import any of them.

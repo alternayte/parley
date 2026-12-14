@@ -24,7 +24,7 @@ import (
 
 // ExportBody asks for a transcript export (§10.5).
 type ExportBody struct {
-	View          string `json:"view,omitempty" enum:"full,member," doc:"full (a server token or an auditor) or member (with as_user). Default: member with as_user, else full."`
+	View          string `json:"view,omitempty" enum:"full,member" doc:"full (a server token or an auditor) or member (with as_user). Default: member with as_user, else full."`
 	IncludeRecord bool   `json:"include_record,omitempty" doc:"With view full in a record channel: add the raw record log and the anchors"`
 }
 

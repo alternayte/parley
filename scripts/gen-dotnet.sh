@@ -8,6 +8,6 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e DOTNET_CLI_TELEMETRY_OPTO
   -v "$PWD:/repo" -w /repo/sdk/dotnet "$image" sh -c '
     dotnet tool restore >/dev/null 2>&1 &&
     dotnet nswag openapi2csclient /input:../../api/openapi-3.0.json /output:src/Generated.cs \
-      /namespace:Parley.Server.Sdk /className:ParleyApi /jsonLibrary:SystemTextJson /generateClientInterfaces:false \
+      /namespace:Parley.Server.Sdk /className:ParleyApi /jsonLibrary:SystemTextJson /jsonLibraryVersion:9.0 /generateClientInterfaces:false \
       /useBaseUrl:false /injectHttpClient:true /disposeHttpClient:false /generateOptionalPropertiesAsNullable:true \
       /generateNullableReferenceTypes:true /operationGenerationMode:SingleClientFromOperationId >/dev/null'

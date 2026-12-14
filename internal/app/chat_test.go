@@ -154,7 +154,14 @@ func TestSCN_CHAT_014_SyncAndInbox(t *testing.T) {
 	ana.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": "before"}).Decode(t, &first)
 	ana.must(http.StatusOK, "POST", "/v1/messages/"+first.ID+"/reactions", map[string]any{"type": "like"})
 
-	cursor := connectionCursor(t, n, f.Acme, testkit.ID("ben"))
+	// The connection cursor is the tailer's position, which may lag the commits above under load. One sync from it
+	// returns a cursor at the current snapshot: the baseline that the checks below count from.
+	var base struct {
+		Cursor string `json:"cursor"`
+	}
+	ben.must(http.StatusOK, "POST", "/v1/sync", map[string]any{"channel_cids": []string{"messaging:t1", "messaging:t2"},
+		"cursor": connectionCursor(t, n, f.Acme, testkit.ID("ben"))}).Decode(t, &base)
+	cursor := base.Cursor
 
 	var ids []string
 	for i := range 10 {

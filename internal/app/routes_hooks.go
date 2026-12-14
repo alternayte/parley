@@ -61,7 +61,7 @@ type hookOut struct{ Body HookView }
 // HookTestResult is the answer of a hook test with a sample message.
 type HookTestResult struct {
 	OK         bool   `json:"ok"`
-	Action     string `json:"action,omitempty" enum:"allow,reject,rewrite," doc:"The answer of the hook"`
+	Action     string `json:"action,omitempty" enum:"allow,reject,rewrite" doc:"The answer of the hook"`
 	Reason     string `json:"reason,omitempty"`
 	Error      string `json:"error,omitempty" doc:"What went wrong, in one plain sentence"`
 	NextAction string `json:"next_action,omitempty"`

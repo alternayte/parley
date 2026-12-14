@@ -32,12 +32,12 @@ type listChannelsIn struct {
 	AsUser
 	Type              []string  `query:"type" doc:"Channel types"`
 	CID               []string  `query:"cid" doc:"Channel IDs in type:id form"`
-	HasUnread         string    `query:"has_unread" enum:"true,false,"`
+	HasUnread         string    `query:"has_unread" enum:"true,false"`
 	LastVisibleAfter  time.Time `query:"last_visible_after"`
 	LastVisibleBefore time.Time `query:"last_visible_before"`
 	Member            string    `query:"member" maxLength:"255"`
 	Custom            string    `query:"custom" doc:"A JSON object; each top-level key must be equal"`
-	Sort              string    `query:"sort" enum:"last_visible_at,created_at,unread_count," default:""`
+	Sort              string    `query:"sort" enum:"last_visible_at,created_at,unread_count"`
 	Limit             int       `query:"limit" minimum:"1" maximum:"50" default:"20"`
 	Cursor            string    `query:"cursor"`
 }
@@ -51,7 +51,7 @@ type channelListOut struct{ Body timeline.ChannelPage }
 
 type memberIn struct {
 	UserID      string `json:"user_id" minLength:"1" maxLength:"255"`
-	ChannelRole string `json:"channel_role,omitempty" enum:"member,moderator,owner,"`
+	ChannelRole string `json:"channel_role,omitempty" enum:"member,moderator,owner"`
 	Party       string `json:"party,omitempty" maxLength:"32" doc:"Policy channels: the party of the member. Leave out for the policy's default party."`
 }
 

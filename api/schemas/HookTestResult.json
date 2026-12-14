@@ -15,8 +15,7 @@
       "enum": [
         "allow",
         "reject",
-        "rewrite",
-        ""
+        "rewrite"
       ],
       "type": "string"
     },

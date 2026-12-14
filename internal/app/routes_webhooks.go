@@ -75,7 +75,7 @@ type webhookTestOut struct{ Body delivery.TestResult }
 
 type deliveriesIn struct {
 	WebhookPath
-	Status string `query:"status" enum:"delivered,failed,dead,skipped," doc:"Only attempts with this result"`
+	Status string `query:"status" enum:"delivered,failed,dead,skipped" doc:"Only attempts with this result"`
 	Before int64  `query:"before" doc:"An ID cursor: attempts older than this ID"`
 	Limit  int    `query:"limit" minimum:"0" maximum:"200" doc:"At most 200; default 50"`
 }

@@ -5,8 +5,7 @@
       "enum": [
         "member",
         "moderator",
-        "owner",
-        ""
+        "owner"
       ],
       "type": "string"
     },
