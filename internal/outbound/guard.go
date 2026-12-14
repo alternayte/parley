@@ -11,7 +11,12 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
+	"os"
+	"sync"
 	"time"
+
+	"golang.org/x/net/http/httpproxy"
 )
 
 // ErrRefused means the guard refused the target address.
@@ -41,8 +46,39 @@ type Guard struct {
 	Lookup func(ctx context.Context, host string) ([]netip.Addr, error)
 	// Dial opens a connection to a checked IP literal and port; nil uses a net.Dialer. Tests route it to fixtures.
 	Dial func(ctx context.Context, network, addr string) (net.Conn, error)
-	// RootCAs replaces the system roots when set (a private CA, or the fixture CA in tests).
+	// RootCAs replaces the system roots when set: the system roots plus PARLEY_EXTRA_CA_FILE, or the fixture CA.
 	RootCAs *x509.CertPool
+	// Proxy picks the proxy for a target URL (HTTP_PROXY, HTTPS_PROXY, NO_PROXY), or nil for none (C-07).
+	Proxy func(*url.URL) (*url.URL, error)
+
+	proxies sync.Map // host:port of the proxies in use: dialled without the check
+}
+
+// ProxyFromConfig returns the proxy function of the proxy variables, or nil when none is set.
+func ProxyFromConfig(httpProxy, httpsProxy, noProxy string) func(*url.URL) (*url.URL, error) {
+	if httpProxy == "" && httpsProxy == "" {
+		return nil
+	}
+	return (&httpproxy.Config{HTTPProxy: httpProxy, HTTPSProxy: httpsProxy, NoProxy: noProxy}).ProxyFunc()
+}
+
+// RootPool returns the system roots plus the certificates of a PEM file, or nil (the system roots) for no file.
+func RootPool(extraFile string) (*x509.CertPool, error) {
+	if extraFile == "" {
+		return nil, nil
+	}
+	pemData, err := os.ReadFile(extraFile)
+	if err != nil {
+		return nil, fmt.Errorf("PARLEY_EXTRA_CA_FILE: %w", err)
+	}
+	pool, err := x509.SystemCertPool()
+	if err != nil || pool == nil {
+		pool = x509.NewCertPool()
+	}
+	if !pool.AppendCertsFromPEM(pemData) {
+		return nil, fmt.Errorf("PARLEY_EXTRA_CA_FILE %s holds no PEM certificate", extraFile)
+	}
+	return pool, nil
 }
 
 // Check reports why an address is refused, or nil.
@@ -106,6 +142,11 @@ func (g *Guard) Resolve(ctx context.Context, host string) ([]netip.Addr, error) 
 // DialContext resolves and checks the host, then connects to a checked IP literal, so a second DNS answer cannot
 // change the target (no DNS rebinding).
 func (g *Guard) DialContext(ctx context.Context, network, addr string) (net.Conn, error) {
+	if _, ok := g.proxies.Load(addr); ok {
+		// The operator's proxy: Client checked the target of the request before it chose the proxy.
+		d := &net.Dialer{Timeout: 5 * time.Second}
+		return d.DialContext(ctx, network, addr)
+	}
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
 		return nil, err
@@ -130,13 +171,14 @@ func (g *Guard) DialContext(ctx context.Context, network, addr string) (net.Conn
 	return nil, last
 }
 
-// Client returns an HTTP client whose every connection, redirects included, passes the guard. It uses no proxy:
-// a proxy would resolve the name itself.
+// Client returns an HTTP client whose every connection, redirects included, passes the guard. Through a proxy,
+// the guard resolves and checks the target host of each request before it is sent; the proxy resolves the name
+// again, so the proxy must refuse private addresses as well (docs/security.md).
 func (g *Guard) Client(timeout time.Duration, maxRedirects int) *http.Client {
 	return &http.Client{
 		Timeout: timeout,
 		Transport: &http.Transport{
-			Proxy:                 nil,
+			Proxy:                 g.proxyFor,
 			DialContext:           g.DialContext,
 			ForceAttemptHTTP2:     true,
 			MaxIdleConns:          20,
@@ -155,6 +197,29 @@ func (g *Guard) Client(timeout time.Duration, maxRedirects int) *http.Client {
 			return nil
 		},
 	}
+}
+
+// proxyFor is the Proxy of the client transport: it checks the target, then names the proxy.
+func (g *Guard) proxyFor(req *http.Request) (*url.URL, error) {
+	if g.Proxy == nil {
+		return nil, nil
+	}
+	p, err := g.Proxy(req.URL)
+	if err != nil || p == nil {
+		return nil, err
+	}
+	if _, err := g.Resolve(req.Context(), req.URL.Hostname()); err != nil {
+		return nil, err
+	}
+	port := p.Port()
+	if port == "" {
+		port = map[string]string{"https": "443", "socks5": "1080"}[p.Scheme]
+		if port == "" {
+			port = "80"
+		}
+	}
+	g.proxies.Store(net.JoinHostPort(p.Hostname(), port), struct{}{})
+	return p, nil
 }
 
 // Describe turns an outbound call error into one plain sentence for the deliveries log and test results.

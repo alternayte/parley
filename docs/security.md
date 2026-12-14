@@ -71,3 +71,11 @@ Browser requests and WebSocket connections from another origin need that origin 
 ## Client addresses
 
 Parley limits requests without credentials by the client address. By default the client address is the address of the TCP peer, and Parley ignores `X-Forwarded-For`. Behind a load balancer or an ingress, set `PARLEY_TRUSTED_PROXIES` to the addresses or CIDR prefixes of the proxies, separated by commas. Parley then reads `X-Forwarded-For` from the right and uses the first address that is not a trusted proxy. A client cannot choose its address with this header, because Parley ignores the entries left of the last untrusted hop.
+
+## Outbound connections
+
+Webhooks, the before-send hook, URL previews and JWKS fetches go through the outbound guard. The guard refuses cloud metadata addresses always, and loopback, private, link-local and CGNAT addresses unless `PARLEY_ALLOW_PRIVATE_NETWORKS` is `true`. It resolves a host name once and connects to the checked address, so a second DNS answer cannot change the target.
+
+`HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` send these calls through a proxy. The guard then resolves and checks the target host before each request, redirects included, and connects to the proxy without a check. The proxy resolves the host name again. Configure the proxy to refuse private and metadata addresses as well.
+
+`PARLEY_EXTRA_CA_FILE` names a PEM file of CA certificates. Outbound TLS trusts them together with the system roots. A bad file stops the node at start.

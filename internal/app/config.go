@@ -33,6 +33,20 @@ type Config struct {
 	AnchorKey          string
 	AnchorKeyFile      string
 	DashboardDir       string // serve the SPA from disk instead of the embedded build (development)
+	HTTPProxy          string // HTTP_PROXY: outbound proxy for http URLs (C-07)
+	HTTPSProxy         string // HTTPS_PROXY: outbound proxy for https URLs
+	NoProxy            string // NO_PROXY: hosts that skip the proxy
+	ExtraCAFile        string // PARLEY_EXTRA_CA_FILE: PEM certificates that outbound TLS trusts with the system roots
+}
+
+// envAny returns the first set variable of keys.
+func envAny(keys ...string) string {
+	for _, k := range keys {
+		if v := env(k, ""); v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 func env(k, def string) string {
@@ -75,6 +89,10 @@ func LoadConfig() (Config, error) {
 		AnchorKey:          env("PARLEY_ANCHOR_KEY", ""),
 		AnchorKeyFile:      env("PARLEY_ANCHOR_KEY_FILE", ""),
 		DashboardDir:       env("PARLEY_DASHBOARD_DIR", ""),
+		HTTPProxy:          envAny("HTTP_PROXY", "http_proxy"),
+		HTTPSProxy:         envAny("HTTPS_PROXY", "https_proxy"),
+		NoProxy:            envAny("NO_PROXY", "no_proxy"),
+		ExtraCAFile:        env("PARLEY_EXTRA_CA_FILE", ""),
 	}
 	var err error
 	if c.TrustedProxies, err = parseProxies(env("PARLEY_TRUSTED_PROXIES", "")); err != nil {

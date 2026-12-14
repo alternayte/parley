@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/alternayte/parley/internal/app"
 	"github.com/alternayte/parley/internal/db"
+	"github.com/alternayte/parley/internal/outbound"
 )
 
 // defaultReleaseFeed is the feed that the release pipeline publishes with every release.
@@ -74,7 +76,13 @@ func readFeed(ctx context.Context, src string) ([]Release, error) {
 			return nil, rerr
 		}
 		req.Header.Set("User-Agent", "parley/"+app.Version)
-		res, derr := (&http.Client{Timeout: 15 * time.Second}).Do(req)
+		roots, rerr := outbound.RootPool(os.Getenv("PARLEY_EXTRA_CA_FILE"))
+		if rerr != nil {
+			return nil, rerr
+		}
+		client := &http.Client{Timeout: 15 * time.Second, Transport: &http.Transport{Proxy: http.ProxyFromEnvironment,
+			TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12}}}
+		res, derr := client.Do(req)
 		if derr != nil {
 			return nil, fmt.Errorf("read the release feed %s: %w", src, derr)
 		}

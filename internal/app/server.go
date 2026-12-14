@@ -107,22 +107,33 @@ func New(ctx context.Context, cfg Config, log *slog.Logger) (*Server, error) {
 		d.Close()
 		return nil, err
 	}
+	roots, err := outbound.RootPool(cfg.ExtraCAFile)
+	if err != nil {
+		accounts.Close()
+		d.Close()
+		return nil, err
+	}
+	proxy := outbound.ProxyFromConfig(cfg.HTTPProxy, cfg.HTTPSProxy, cfg.NoProxy)
+	// guard is the outbound guard of one caller (SI-12, C-07); each caller has its own, so tests can tune one.
+	guard := func() *outbound.Guard {
+		return &outbound.Guard{AllowPrivate: cfg.AllowPrivateNets, RootCAs: roots, Proxy: proxy}
+	}
 	s := &Server{Config: cfg, Log: log, DB: d, Keys: keys, Accounts: accounts, Metrics: NewMetrics(), Limits: auth.NewLimiter(), Store: store, Tools: files.DefaultTools(), Anchor: anchor}
 	s.Apps = &apps.Service{DB: d, Keys: keys}
-	s.Auth = &auth.Authenticator{DB: d, Apps: s.Apps, JWKS: &auth.JWKS{Guard: &outbound.Guard{AllowPrivate: cfg.AllowPrivateNets}}}
+	s.Auth = &auth.Authenticator{DB: d, Apps: s.Apps, JWKS: &auth.JWKS{Guard: guard()}}
 	s.Listener = &realtime.Listener{DSN: dsn, Log: log}
 	s.Waker = &realtime.Waker{DSN: dsn, Log: log}
 	d.OnEventCommit(s.Waker.Poke)
 	s.Tailer = &realtime.Tailer{DB: d, Wake: s.Listener.Subscribe(), Log: log}
-	s.Enricher = enrichment.New(d, &outbound.Guard{AllowPrivate: cfg.AllowPrivateNets}, log)
+	s.Enricher = enrichment.New(d, guard(), log)
 	s.Enricher.Store, s.Enricher.Tools, s.Enricher.Keys = store, &s.Tools, keys
 	s.Relay = &realtime.Relay{DSN: dsn, Log: log}
 	s.Hub = &realtime.Hub{DB: d, Keys: s.Keys, Auth: s.Auth, Source: s.Tailer, Tailer: s.Tailer, Log: log, NodeID: uuid.New(), Relay: s.Relay}
 	s.Listener.OnRelay = s.Hub.HandleRelay
 	s.Dispatcher = &delivery.Dispatcher{DB: d, Keys: s.Keys, Log: log, Wake: s.Listener.Subscribe()}
-	s.Deliverer = &delivery.Deliverer{DB: d, Keys: s.Keys, Guard: &outbound.Guard{AllowPrivate: cfg.AllowPrivateNets},
+	s.Deliverer = &delivery.Deliverer{DB: d, Keys: s.Keys, Guard: guard(),
 		Token: cfg.DeliverToken, Log: log, Results: s.Metrics.deliverResult}
-	s.Hooks = &hooks.Caller{DB: d, Keys: s.Keys, Guard: &outbound.Guard{AllowPrivate: cfg.AllowPrivateNets}, Log: log,
+	s.Hooks = &hooks.Caller{DB: d, Keys: s.Keys, Guard: guard(), Log: log,
 		Observe: s.Metrics.hookCall}
 	// The pull client names the QueueBox inbox table without a schema (D-07).
 	qdsn, err := db.WithSearchPath(cfg.DatabaseURL, "queuebox")

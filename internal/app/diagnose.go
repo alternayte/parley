@@ -194,7 +194,7 @@ func checkQueueBoxHealth(ctx context.Context, client *http.Client, base string) 
 		return errors.New("PARLEY_QUEUEBOX_URL is not set: set it to the QueueBox HTTP address")
 	}
 	if client == nil {
-		client = http.DefaultClient
+		client = internalClient(3 * time.Second)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/health/ready", nil)
 	if err != nil {
@@ -209,6 +209,12 @@ func checkQueueBoxHealth(ctx context.Context, client *http.Client, base string) 
 		return fmt.Errorf("QueueBox health at %s is HTTP %d", base, res.StatusCode)
 	}
 	return nil
+}
+
+// internalClient calls services of the instance itself (QueueBox): never through the outbound proxy (C-07 covers
+// calls that leave the instance).
+func internalClient(timeout time.Duration) *http.Client {
+	return &http.Client{Timeout: timeout, Transport: &http.Transport{Proxy: nil, MaxIdleConns: 4, IdleConnTimeout: 30 * time.Second}}
 }
 
 // checkStore writes, reads and deletes one small object.

@@ -265,7 +265,7 @@ func (s *Server) replay(ctx context.Context, b ReplayBody) (int, error) {
 	}
 	r.Header.Set("Authorization", "Bearer "+s.Config.QueueBoxAdminToken)
 	r.Header.Set("Content-Type", "application/json")
-	res, err := http.DefaultClient.Do(r)
+	res, err := internalClient(10 * time.Second).Do(r)
 	if err != nil {
 		return 0, NewProblem("unavailable", "QueueBox is not reachable: "+err.Error(), "")
 	}

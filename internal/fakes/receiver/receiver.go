@@ -3,10 +3,18 @@
 package receiver
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/hex"
+	"encoding/pem"
 	"io"
+	"math/big"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -133,4 +141,44 @@ func Verify(secret string, q Request, tolerance time.Duration) bool {
 	mac.Write(q.Body)
 	want := "v1=" + hex.EncodeToString(mac.Sum(nil))
 	return hmac.Equal([]byte(want), []byte(q.Header.Get("X-Parley-Signature")))
+}
+
+// NewTLSOnAll starts a receiver with TLS on every interface. Its certificate names host and is signed by a new
+// private CA, whose PEM it returns, so a test trusts it only through the extra CA setting.
+func NewTLSOnAll(host string) (*Receiver, int, []byte, error) {
+	caKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return nil, 0, nil, err
+	}
+	now := time.Now()
+	caTpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "Parley test CA"}, NotBefore: now.Add(-time.Hour),
+		NotAfter: now.Add(24 * time.Hour), IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign}
+	caDER, err := x509.CreateCertificate(rand.Reader, caTpl, caTpl, &caKey.PublicKey, caKey)
+	if err != nil {
+		return nil, 0, nil, err
+	}
+	ca, _ := x509.ParseCertificate(caDER)
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return nil, 0, nil, err
+	}
+	leafTpl := &x509.Certificate{SerialNumber: big.NewInt(2), Subject: pkix.Name{CommonName: host}, DNSNames: []string{host},
+		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(24 * time.Hour), KeyUsage: x509.KeyUsageDigitalSignature,
+		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
+	leafDER, err := x509.CreateCertificate(rand.Reader, leafTpl, ca, &key.PublicKey, caKey)
+	if err != nil {
+		return nil, 0, nil, err
+	}
+	l, err := net.Listen("tcp", "0.0.0.0:0")
+	if err != nil {
+		return nil, 0, nil, err
+	}
+	r := &Receiver{fail: map[string]int{}, notify: make(chan struct{}, 1)}
+	r.Server = httptest.NewUnstartedServer(r)
+	_ = r.Server.Listener.Close()
+	r.Server.Listener = l
+	r.Server.TLS = &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{leafDER}, PrivateKey: key}}, MinVersion: tls.VersionTLS12}
+	r.Server.StartTLS()
+	caPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: caDER})
+	return r, l.Addr().(*net.TCPAddr).Port, caPEM, nil
 }
