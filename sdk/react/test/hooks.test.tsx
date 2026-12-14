@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { ParleyProvider, useChannel, useChannels, useInbox, useMessages, useThread, useTyping } from "../src/index.ts";
 
-const ana = { id: "ana", name: "Ana", level: "full" };
-const ben = { id: "ben", name: "Ben", level: "full" };
+const ana = { id: "ana", name: "Ana", level: "full" as const };
+const ben = { id: "ben", name: "Ben", level: "full" as const };
 
 function message(seq: number, text: string, extra: Partial<Message> = {}): Message {
   const at = new Date(Date.UTC(2026, 0, 1, 0, 0, seq)).toISOString();
