@@ -102,8 +102,9 @@ type ResetResult struct {
 	Skipped    int64 `json:"skipped" doc:"Committed events that no cursor had passed; their deliveries are lost"`
 }
 
-// Reset sets every cursor of consumer to the current snapshot and stores the reset time, so client cursors from
-// before it give resync_required (§17 cursor safety). Run it with the owner connection in one transaction.
+// Reset sets every cursor of consumer to the current snapshot, moves the events of the old snapshot history into the
+// past, and stores the reset time, so client cursors from before it give resync_required (§17 cursor safety). Run it
+// with the owner connection in one transaction, with no node running.
 func Reset(ctx context.Context, consumer string) (ResetResult, error) {
 	tx := drel.MustFromContext(ctx)
 	n, err := Partitions(ctx)
@@ -134,6 +135,14 @@ func Reset(ctx context.Context, consumer string) (ResetResult, error) {
 		if err := SaveCheckpoint(ctx, consumer, p, now); err != nil {
 			return out, err
 		}
+	}
+	// Events of the old snapshot history (a restored backup, a moved cluster) carry transaction IDs of the old
+	// cluster. An ID that the new snapshot does not show as committed would look pending until the new cluster
+	// reaches it, and the dispatcher and the socket tailers would then send the event again. Those events are in the
+	// past now: give them the frozen transaction ID, which every snapshot shows as committed.
+	if _, err := tx.Exec(ctx, `UPDATE event_log SET xid = '2'::xid8 WHERE NOT pg_visible_in_snapshot(xid, $1::pg_snapshot)`,
+		now.Prev); err != nil {
+		return out, fmt.Errorf("move the old events into the past: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `UPDATE dispatch_config SET reset_at = now()`); err != nil {
 		return out, fmt.Errorf("store the reset time: %w", err)

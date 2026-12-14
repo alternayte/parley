@@ -138,6 +138,10 @@ func TestSCN_CORE_004_Doctor(t *testing.T) {
 			t.Fatalf("start with a future cursor: %v", err)
 		}
 
+		// An event of the old history whose transaction ID is ahead of this cluster (a restored backup of a cluster
+		// with more transactions): after the reset it is in the past, so nothing waits for it or sends it again.
+		f.DBT.Admin(t, `INSERT INTO parley.event_log (xid, kind, dispatch_partition, created_at) VALUES ('900000001', 'message.new', 0, now() - interval '10 minutes')`)
+
 		// parley dispatch reset: the node starts, and a client cursor from before the reset gets resync_required.
 		before := events.Cursor{Prev: "1:1:", At: time.Now().Add(-time.Minute).Unix()}.Encode()
 		owner, err := db.Open(ctx, f.DBT.OwnerDSN)
@@ -153,6 +157,9 @@ func TestSCN_CORE_004_Doctor(t *testing.T) {
 		}
 		if c := byName(app.Diagnose(ctx, in))["dispatch_cursors"]; !c.Pass {
 			t.Fatalf("dispatch_cursors after reset %+v", c)
+		}
+		if c := byName(app.Diagnose(ctx, in))["event_tailer"]; !c.Pass {
+			t.Fatalf("event_tailer after reset with an event of the old history %+v", c)
 		}
 		n := startNode(t, f.Env, "all", nil)
 		n.server(t, f.Acme).must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": "messaging", "id": "r1", "members": members("ana")})

@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cli, compose, createToken, node1, people, project, root, server, sessionCookie, state } from "../lib/stack";
+import { cli, compose, createToken, node1, people, project, root, newAdminSession, server, state } from "../lib/stack";
 
 interface Check {
   name: string;
@@ -18,11 +18,20 @@ interface Diagnosis {
   migrations_pending: string[];
 }
 
-/** Runs docker compose for the second, empty stack that the restore goes into. */
+/** Runs docker compose for the second, empty stack that the restore goes into, with its own fakes (no real services). */
 function restoreStack(args: string[], env: Record<string, string> = {}): string {
-  return execFileSync("docker", ["compose", "-p", `${project}-restore`, "-f", join(root, "deploy/compose.yaml"), ...args], {
+  const files = ["-f", join(root, "deploy/compose.yaml"), "-f", join(root, "deploy/compose.fakes.yaml")];
+  return execFileSync("docker", ["compose", "-p", `${project}-restore`, ...files, ...args], {
     encoding: "utf8",
-    env: { ...process.env, PARLEY_PORT: "18180", PARLEY_2_PORT: "18190", PARLEY_PUBLIC_URL: "http://localhost:18180", ...env },
+    env: {
+      ...process.env,
+      PARLEY_PORT: "18180",
+      PARLEY_2_PORT: "18190",
+      PARLEY_PUBLIC_URL: "http://localhost:18180",
+      PARLEY_FAKES_PORT: "19200",
+      PARLEY_MAILPIT_PORT: "18125",
+      ...env,
+    },
     stdio: ["pipe", "pipe", "pipe"],
     timeout: 300_000,
   });
@@ -50,7 +59,7 @@ test("SCN-AGT-006 doctor --json and /v1/admin/status report every check; upgrade
   expect(doctor.checks.filter((c) => !c.pass)).toEqual([]);
   expect(doctor.migrations_pending).toEqual([]);
 
-  const admin = await createToken(await sessionCookie(), { name: "e2e-operate", kind: "agent", scopes: ["read", "admin"] });
+  const admin = await createToken(await newAdminSession("restore"), { name: "e2e-operate", kind: "agent", scopes: ["read", "admin"] });
   const res = await fetch(node1 + "/v1/admin/status", { headers: { Authorization: `Bearer ${admin}` } });
   expect(res.status).toBe(200);
   const status = (await res.json()) as Diagnosis;
@@ -127,10 +136,17 @@ test("SCN-AGT-006 doctor --json and /v1/admin/status report every check; upgrade
     expect(texts).toEqual(["first before the backup", "second before the backup"]);
     const probe = restoreStack(["exec", "-T", "parley", "cat", "/data/e2e/probe.txt"]);
     expect(probe.trim()).toBe("backup-probe");
-    const after = JSON.parse(restoreStack(["exec", "-T", "parley", "sh", "/etc/parley/env.sh", "doctor", "--json"])) as Diagnosis;
+    // doctor exits 1 when a check fails; parse its output then too, so the assertion names the check.
+    let out: string;
+    try {
+      out = restoreStack(["exec", "-T", "parley", "sh", "/etc/parley/env.sh", "doctor", "--json"]);
+    } catch (err) {
+      out = String((err as { stdout?: string }).stdout ?? "");
+    }
+    const after = JSON.parse(out) as Diagnosis;
     expect(after.checks.filter((c) => !c.pass)).toEqual([]);
   } finally {
     rmSync(host, { recursive: true, force: true });
-    restoreStack(["down", "-v", "--remove-orphans"]);
+    if (process.env.PARLEY_E2E_KEEP !== "1") restoreStack(["down", "-v", "--remove-orphans"]);
   }
 });

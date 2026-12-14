@@ -26,11 +26,26 @@ async function freshCode(secret: string, used: Set<string>): Promise<string> {
   }
 }
 
-async function signIn(page: Page, email: string, password: string, base = node1): Promise<void> {
-  await page.goto(base + "/");
+async function signIn(page: Page, email: string, password: string): Promise<void> {
+  await page.goto(node1 + "/");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
+}
+
+/** Opens the dashboard with the operator session of global setup, so a spec does not use up the sign-in limit. */
+async function useSession(page: Page, base = node1): Promise<void> {
+  const host = new URL(base).hostname;
+  await page.context().addCookies(
+    state()
+      .operator.cookie.split("; ")
+      .map((c) => {
+        const i = c.indexOf("=");
+        return { name: c.slice(0, i), value: c.slice(i + 1), domain: host, path: "/" };
+      }),
+  );
+  await page.goto(base + "/");
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
 }
 
 async function enrolTOTP(page: Page, used: Set<string>): Promise<string> {
@@ -97,13 +112,12 @@ test("SCN-APP-001 bootstrap link, password and TOTP sign-in, cookie flags and th
 test("SCN-UX-005 an admin sets up an app with a double-blind channel type, a webhook and APNs through the dashboard", async ({ page }) => {
   test.setTimeout(180_000);
   // The webhook receiver is on the Compose network, so this node allows private networks; the other nodes do not.
-  const extra = new ExtraNode();
+  const extra = new ExtraNode("ux5", 18096);
   await extra.start({ PARLEY_ALLOW_PRIVATE_NETWORKS: "true", PARLEY_PUBLIC_URL: extra.url });
   try {
     const base = extra.url;
-    const { operator } = state();
     const creds = (await (await fetch(fakes + "/apns/credentials")).json()) as { key_p8: string; key_id: string; team_id: string };
-    await signIn(page, operator.email, operator.password, base);
+    await useSession(page, base);
 
     await page.getByLabel("App name").fill("ux5");
     await page.getByRole("button", { name: "Create app" }).click();
@@ -160,6 +174,11 @@ test("SCN-UX-005 an admin sets up an app with a double-blind channel type, a web
     await expect(page.locator(".preview")).toContainText("Seen as a member of Author");
     await expect(page.locator(".preview")).toContainText("Section 3 needs a source.");
     await expect(page.locator(".preview")).not.toContainText("ux5-reviewer");
+
+    // A backup of this stack is restored into a stack without the fakes (SCN-AGT-006): remove the provider.
+    await page.getByRole("link", { name: "Push and email" }).click();
+    await apns.getByRole("button", { name: "Delete provider" }).click();
+    await expect(apns).toHaveCount(0);
   } finally {
     extra.remove();
   }
@@ -168,7 +187,6 @@ test("SCN-UX-005 an admin sets up an app with a double-blind channel type, a web
 test("SCN-UX-006 wrong SMTP, APNs, FCM, webhook and JWKS settings each show a plain error with one next action", async ({ page }) => {
   test.setTimeout(150_000);
   record(page);
-  const { operator } = state();
   const creds = (await (await fetch(fakes + "/apns/credentials")).json()) as {
     key_p8: string;
     key_id: string;
@@ -177,7 +195,7 @@ test("SCN-UX-006 wrong SMTP, APNs, FCM, webhook and JWKS settings each show a pl
   };
   const wrongAccount = await (await fetch(fakes + "/fcm/service-account?wrong=1")).text();
   const account = await (await fetch(fakes + "/fcm/service-account")).text();
-  await signIn(page, operator.email, operator.password);
+  await useSession(page);
 
   /** Expects the alert of a failed test: a plain error and one next action. */
   const failed = async (scope: ReturnType<Page["locator"]>) => {
@@ -264,9 +282,11 @@ test("SCN-UX-006 wrong SMTP, APNs, FCM, webhook and JWKS settings each show a pl
   const apns = page.getByRole("article", { name: "APNs (iOS) default" });
   await apns.getByRole("button", { name: "Test provider" }).click();
   await expect(apns.getByText("The credentials work.")).toBeVisible();
-  // The doctor check of SCN-AGT-006 tests every stored provider: remove the wrong one.
-  await wrongApns.getByRole("button", { name: "Delete provider" }).click();
-  await expect(wrongApns).toHaveCount(0);
+  // SCN-AGT-006 runs the doctor here and in a restored stack without the fakes: remove what this spec stored.
+  for (const p of [wrongApns, apns, fcm]) {
+    await p.getByRole("button", { name: "Delete provider" }).click();
+    await expect(p).toHaveCount(0);
+  }
 
   // The app SMTP override: a private address that the outbound guard refuses at save.
   await page.getByLabel("SMTP host").fill("mailpit");
@@ -275,6 +295,10 @@ test("SCN-UX-006 wrong SMTP, APNs, FCM, webhook and JWKS settings each show a pl
   await page.getByLabel("From", { exact: true }).fill("Acme Chat <chat@example.com>");
   await page.getByRole("button", { name: "Save SMTP settings" }).click();
   await expect(page.getByRole("alert")).toBeVisible();
+
+  await page.getByRole("link", { name: "Instance" }).click();
+  await page.getByRole("button", { name: "Delete SMTP settings" }).click();
+  await expect(page.getByRole("button", { name: "Delete SMTP settings" })).toHaveCount(0);
 });
 
 test("SCN-AGT-001 every dashboard call matches an operation of the OpenAPI document", async ({ page }) => {

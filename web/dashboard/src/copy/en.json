@@ -362,7 +362,7 @@
   "app.jwksURL": "JWKS URL",
   "app.jwksIssuer": "Issuer (iss)",
   "app.jwksAudience": "Audience (aud)",
-  "app.jwksClaim": "Claim with the user ID (default sub)",
+  "app.jwksClaim": "Subject claim (default sub)",
   "app.jwksTest": "Test the JWKS URL",
   "app.jwksSave": "Save JWKS settings",
   "push.newProvider": "New provider"

@@ -202,14 +202,22 @@ export async function useExample(name: keyof typeof examples): Promise<void> {
 
 /** A third node with role `all`, which a spec may stop. It shares the stack's database and QueueBox. */
 export class ExtraNode {
-  readonly name = `${project}-extra`;
-  readonly url = "http://localhost:18095";
+  readonly name: string;
+  readonly url: string;
+  readonly #port: number;
+
+  /** suffix and port keep extra nodes of specs that run at the same time apart. */
+  constructor(suffix = "extra", port = 18095) {
+    this.name = `${project}-${suffix}`;
+    this.url = `http://localhost:${port}`;
+    this.#port = port;
+  }
 
   /** Starts the node; env adds environment variables, for example PARLEY_ALLOW_PRIVATE_NETWORKS. */
   async start(env: Record<string, string> = {}): Promise<void> {
     execFileSync("docker", ["rm", "-f", this.name], { stdio: "ignore" });
     const vars = Object.entries(env).flatMap(([k, v]) => ["-e", `${k}=${v}`]);
-    compose(["run", "-d", "--no-deps", "--name", this.name, "-p", "18095:8080", ...vars, "parley", "serve"]);
+    compose(["run", "-d", "--no-deps", "--name", this.name, "-p", `${this.#port}:8080`, ...vars, "parley", "serve"]);
     const end = Date.now() + 60_000;
     for (;;) {
       try {
@@ -251,6 +259,26 @@ export class ExtraNode {
 /** The session cookie of the stack operator, made once by global setup. */
 export async function sessionCookie(): Promise<string> {
   return state().operator.cookie;
+}
+
+/**
+ * Makes a new instance admin through the CLI and returns its session cookie. A spec that runs after SCN-AGT-001, which
+ * resets the operator password and so ends the operator session, uses it.
+ */
+export async function newAdminSession(label: string): Promise<string> {
+  const email = `${label}-${Date.now().toString(36)}@example.com`;
+  const password = `${label} e2e password 1`;
+  cli(["admin", "create-user", email], password + "\n");
+  const res = await fetch(node1 + "/auth/sign-in/email", {
+    method: "POST",
+    headers: { Origin: node1, "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  if (!res.ok) throw new Error(`sign-in of ${email}: ${res.status} ${await res.text()}`);
+  return res.headers
+    .getSetCookie()
+    .map((c) => c.split(";")[0])
+    .join("; ");
 }
 
 /** Creates an access token with a dashboard session and returns its secret. */
