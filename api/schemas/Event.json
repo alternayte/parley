@@ -21,6 +21,9 @@
     "message": {
       "$ref": "#/components/schemas/Message"
     },
+    "reaction": {
+      "$ref": "#/components/schemas/Reaction"
+    },
     "seq": {
       "format": "int64",
       "type": "integer"

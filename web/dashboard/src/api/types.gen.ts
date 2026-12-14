@@ -278,6 +278,7 @@ export type Event = {
     last_read_seq?: number;
     member?: Member;
     message?: Message;
+    reaction?: Reaction;
     seq?: number;
     type: string;
     user?: Participant;
@@ -400,8 +401,15 @@ export type Message = {
     deleted_at?: string;
     id: string;
     mentioned_users: Array<Participant> | null;
+    /**
+     * The reaction types of the viewer
+     */
+    own_reactions: Array<string> | null;
     parent_id?: string;
     quoted_message_id?: string;
+    reaction_counts: {
+        [key: string]: number;
+    };
     reply_count: number;
     revision: number;
     seq: number;
@@ -467,6 +475,41 @@ export type Problem = {
     status: number;
     title: string;
     type: string;
+};
+
+export type Reaction = {
+    message_id: string;
+    type: string;
+    user: Participant;
+};
+
+export type ReactionInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Replace the user's earlier reactions on the message
+     */
+    enforce_unique?: boolean;
+    /**
+     * Default 1
+     */
+    score?: number;
+    type: string;
+    /**
+     * With a server token: the user who reacts
+     */
+    user_id?: string;
+};
+
+export type ReactionOutBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    message: Message;
+    reaction?: Reaction;
 };
 
 export type ReadInBody = {
@@ -924,6 +967,7 @@ export type EventWritable = {
     last_read_seq?: number;
     member?: MemberWritable;
     message?: MessageWritable;
+    reaction?: ReactionWritable;
     seq?: number;
     type: string;
     user?: ParticipantWritable;
@@ -971,8 +1015,15 @@ export type MessageWritable = {
     deleted_at?: string;
     id: string;
     mentioned_users: Array<ParticipantWritable> | null;
+    /**
+     * The reaction types of the viewer
+     */
+    own_reactions: Array<string> | null;
     parent_id?: string;
     quoted_message_id?: string;
+    reaction_counts: {
+        [key: string]: number;
+    };
     reply_count: number;
     revision: number;
     seq: number;
@@ -1004,6 +1055,33 @@ export type ProblemWritable = {
     status: number;
     title: string;
     type: string;
+};
+
+export type ReactionWritable = {
+    message_id: string;
+    type: string;
+    user: ParticipantWritable;
+};
+
+export type ReactionInBodyWritable = {
+    /**
+     * Replace the user's earlier reactions on the message
+     */
+    enforce_unique?: boolean;
+    /**
+     * Default 1
+     */
+    score?: number;
+    type: string;
+    /**
+     * With a server token: the user who reacts
+     */
+    user_id?: string;
+};
+
+export type ReactionOutBodyWritable = {
+    message: MessageWritable;
+    reaction?: ReactionWritable;
 };
 
 export type ReadInBodyWritable = {
@@ -3084,6 +3162,66 @@ export type UpdateMessageResponses = {
 };
 
 export type UpdateMessageResponse = UpdateMessageResponses[keyof UpdateMessageResponses];
+
+export type RemoveReactionData = {
+    body?: never;
+    path: {
+        message_id: string;
+    };
+    query: {
+        type: string;
+        /**
+         * With a server token: the user whose reaction to remove
+         */
+        user_id?: string;
+    };
+    url: '/v1/messages/{message_id}/reactions';
+};
+
+export type RemoveReactionErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type RemoveReactionError = RemoveReactionErrors[keyof RemoveReactionErrors];
+
+export type RemoveReactionResponses = {
+    /**
+     * OK
+     */
+    200: ReactionOutBody;
+};
+
+export type RemoveReactionResponse = RemoveReactionResponses[keyof RemoveReactionResponses];
+
+export type AddReactionData = {
+    body: ReactionInBodyWritable;
+    path: {
+        message_id: string;
+    };
+    query?: never;
+    url: '/v1/messages/{message_id}/reactions';
+};
+
+export type AddReactionErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type AddReactionError = AddReactionErrors[keyof AddReactionErrors];
+
+export type AddReactionResponses = {
+    /**
+     * OK
+     */
+    200: ReactionOutBody;
+};
+
+export type AddReactionResponse = AddReactionResponses[keyof AddReactionResponses];
 
 export type ListRepliesData = {
     body?: never;

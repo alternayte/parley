@@ -359,10 +359,46 @@ func RenderEvent(ctx context.Context, d *db.DB, r events.Row, viewers []ids.User
 			if err != nil {
 				return err
 			}
+			if err := set.LoadReactions(ctx, []*messages.Message{m}, viewers...); err != nil {
+				return err
+			}
 			for _, v := range viewers {
 				msg := set.Message(render.Viewer{UserID: v}, m)
 				e := base
 				e.Message = &msg
+				if err := put(v, e); err != nil {
+					return err
+				}
+			}
+		case events.ReactionNew, events.ReactionDeleted:
+			id, err := uuid.Parse(r.Refs["message_id"])
+			if err != nil {
+				return err
+			}
+			m, err := messages.Get(ctx, r.AppID, id)
+			if errors.Is(err, messages.ErrNotFound) {
+				return nil // removed since
+			}
+			if err != nil {
+				return err
+			}
+			ch, err := channels.Get(ctx, r.AppID, ids.CID(r.CID))
+			if err != nil {
+				return err
+			}
+			who := ids.UserID(r.Refs["user"])
+			set, err := render.Load(ctx, r.AppID, ch, append(render.People(m), who))
+			if err != nil {
+				return err
+			}
+			if err := set.LoadReactions(ctx, []*messages.Message{m}, viewers...); err != nil {
+				return err
+			}
+			for _, v := range viewers {
+				msg := set.Message(render.Viewer{UserID: v}, m)
+				e := base
+				e.Message = &msg
+				e.Reaction = &render.Reaction{MessageID: id.String(), Type: r.Refs["type"], User: set.Ref(render.Viewer{UserID: v}, who)}
 				if err := put(v, e); err != nil {
 					return err
 				}

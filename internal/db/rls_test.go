@@ -73,7 +73,12 @@ func TestSCN_CORE_011_RowLevelSecurityIsolatesApps(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if _, err = messages.Send(ctx, a.ID(), messages.Caller{Server: true}, messages.SendInput{CID: c.Channel.CID(), UserID: user, Text: "x"}); err != nil {
+			sent, err := messages.Send(ctx, a.ID(), messages.Caller{Server: true}, messages.SendInput{CID: c.Channel.CID(), UserID: user, Text: "x"})
+			if err != nil {
+				return err
+			}
+			if _, err := messages.AddReaction(ctx, a.ID(), messages.Caller{Server: true}, sent.Message.ID(),
+				messages.ReactionInput{Type: "like", UserID: user}); err != nil {
 				return err
 			}
 			name := "Contact"

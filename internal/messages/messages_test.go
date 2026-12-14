@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 
@@ -393,6 +394,67 @@ func TestSCN_CHAT_007_Threads(t *testing.T) {
 		rid := shown.ID()
 		if _, err := messages.Send(ctx, f.Acme.ID(), ana, messages.SendInput{CID: cid, Text: "x", ParentID: &rid}); !errors.Is(err, messages.ErrInvalid) {
 			return fmt.Errorf("reply to reply: %v", err)
+		}
+		return nil
+	})
+}
+
+func TestSCN_CHAT_008_Reactions(t *testing.T) {
+	f := testkit.NewFixture(t)
+	cid := group(t, f, "re1", "ana", "ben")
+	m := send(t, f, ben, messages.SendInput{CID: cid, Text: "react to me"}).Message
+	mid := m.ID()
+	counts := func(ctx context.Context, viewer ids.UserID) (map[string]int, []string, error) {
+		r, err := messages.LoadReactions(ctx, f.Acme.ID(), []*messages.Message{m}, []ids.UserID{viewer})
+		if err != nil {
+			return nil, nil, err
+		}
+		return r.Counts(mid), r.Own(mid, viewer), nil
+	}
+	f.Must(t, func(ctx context.Context) error {
+		if _, err := messages.AddReaction(ctx, f.Acme.ID(), ana, mid, messages.ReactionInput{Type: "like"}); err != nil {
+			return err
+		}
+		if _, err := messages.AddReaction(ctx, f.Acme.ID(), ana, mid, messages.ReactionInput{Type: "love"}); err != nil {
+			return err
+		}
+		// A repeat of the same type changes nothing.
+		if _, err := messages.AddReaction(ctx, f.Acme.ID(), ana, mid, messages.ReactionInput{Type: "like"}); err != nil {
+			return err
+		}
+		if _, err := messages.AddReaction(ctx, f.Acme.ID(), ben, mid, messages.ReactionInput{Type: "like"}); err != nil {
+			return err
+		}
+		c, own, err := counts(ctx, testkit.ID("ana"))
+		if err != nil {
+			return err
+		}
+		if fmt.Sprint(c) != "map[like:2 love:1]" || fmt.Sprint(own) != "[like love]" {
+			return fmt.Errorf("counts %v own %v", c, own)
+		}
+		// enforce_unique replaces the user's earlier reactions.
+		if _, err := messages.AddReaction(ctx, f.Acme.ID(), ana, mid, messages.ReactionInput{Type: "wow", EnforceUnique: true}); err != nil {
+			return err
+		}
+		c, own, err = counts(ctx, testkit.ID("ana"))
+		if err != nil {
+			return err
+		}
+		if fmt.Sprint(c) != "map[like:1 wow:1]" || fmt.Sprint(own) != "[wow]" {
+			return fmt.Errorf("after enforce_unique: counts %v own %v", c, own)
+		}
+		if err := messages.RemoveReaction(ctx, f.Acme.ID(), ana, mid, "wow", ""); err != nil {
+			return err
+		}
+		c, own, err = counts(ctx, testkit.ID("ana"))
+		if err != nil {
+			return err
+		}
+		if fmt.Sprint(c) != "map[like:1]" || len(own) != 0 {
+			return fmt.Errorf("after remove: counts %v own %v", c, own)
+		}
+		if _, err := messages.AddReaction(ctx, f.Acme.ID(), ana, mid, messages.ReactionInput{Type: strings.Repeat("x", 31)}); !errors.Is(err, messages.ErrInvalid) {
+			return fmt.Errorf("long type: %v", err)
 		}
 		return nil
 	})

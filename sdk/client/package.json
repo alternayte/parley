@@ -18,7 +18,7 @@
   "sideEffects": false,
   "engines": { "node": ">=22" },
   "scripts": {
-    "gen": "openapi-ts -i ../../api/openapi.json -o src/gen -p @hey-api/typescript",
+    "gen": "openapi-ts -i ../../api/openapi.json -o src/gen -p @hey-api/client-fetch -p @hey-api/sdk -p @hey-api/typescript",
     "build": "bun build src/index.ts --outdir dist --format esm --target browser --sourcemap=linked && bun build src/index.ts --outfile dist/index.cjs --format cjs --target node && tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   }

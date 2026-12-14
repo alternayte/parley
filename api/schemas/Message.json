@@ -38,11 +38,28 @@
         "null"
       ]
     },
+    "own_reactions": {
+      "description": "The reaction types of the viewer",
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
     "parent_id": {
       "type": "string"
     },
     "quoted_message_id": {
       "type": "string"
+    },
+    "reaction_counts": {
+      "additionalProperties": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "type": "object"
     },
     "reply_count": {
       "format": "int64",
@@ -96,6 +113,8 @@
     "custom",
     "revision",
     "reply_count",
+    "reaction_counts",
+    "own_reactions",
     "thread_participants",
     "created_at",
     "updated_at"

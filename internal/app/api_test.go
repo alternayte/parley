@@ -208,7 +208,7 @@ func TestSCN_APP_009_AllowedOrigins(t *testing.T) {
 	}
 }
 
-func TestSCN_CHAT_002_MessageLengthLimit(t *testing.T) {
+func TestSCN_CHAT_002_ChannelTypeConfig(t *testing.T) {
 	f := testkit.NewFixture(t)
 	n := startNode(t, f.Env, "api", nil)
 	srv := n.server(t, f.Acme)
@@ -216,6 +216,7 @@ func TestSCN_CHAT_002_MessageLengthLimit(t *testing.T) {
 	srv.must(http.StatusOK, "GET", "/v1/channel-types-defaults", nil).Decode(t, &defaults)
 	delete(defaults, "$schema")
 	defaults["max_message_length"] = 100
+	defaults["features"].(map[string]any)["reactions"] = false
 	srv.must(http.StatusCreated, "POST", "/v1/channel-types", map[string]any{"name": "short", "config": defaults})
 	srv.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": "short", "id": "s1", "members": members("ana")})
 	ana := n.user(t, f.Acme, testkit.ID("ana"))
@@ -225,6 +226,9 @@ func TestSCN_CHAT_002_MessageLengthLimit(t *testing.T) {
 	if d, _ := r.JSON(t)["detail"].(string); !strings.Contains(d, "100") {
 		t.Fatalf("the error does not name the limit: %q", d)
 	}
+	var sent struct{ ID string }
+	ana.must(http.StatusOK, "POST", "/v1/channels/short/s1/messages", map[string]any{"text": "hi"}).Decode(t, &sent)
+	checkProblem(t, ana.do("POST", "/v1/messages/"+sent.ID+"/reactions", map[string]any{"type": "like"}), 403, "forbidden")
 }
 
 type channelItem struct {

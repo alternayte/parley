@@ -59,14 +59,22 @@ func TestSCN_RT_002_EventsInOrderOnlyToMembers(t *testing.T) {
 	var sent struct{ ID string }
 	ana.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": "hello"}).Decode(t, &sent)
 	ana.must(http.StatusOK, "PATCH", "/v1/messages/"+sent.ID, map[string]any{"text": "hello again"})
+	ana.must(http.StatusOK, "POST", "/v1/messages/"+sent.ID+"/reactions", map[string]any{"type": "like"})
 	ana.must(http.StatusOK, "DELETE", "/v1/messages/"+sent.ID, nil)
 	srv.must(http.StatusOK, "PATCH", "/v1/users/"+string(testkit.ID("ana")), map[string]any{"name": "Ana Q"})
 
 	var got []string
-	for len(got) < 4 {
+	for len(got) < 5 {
 		fr := ben.next(3 * time.Second)
 		typ, _ := fr["type"].(string)
 		switch typ {
+		case "reaction.new":
+			r := fr["reaction"].(map[string]any)
+			counts := fr["message"].(map[string]any)["reaction_counts"].(map[string]any)
+			if r["type"] != "like" || r["message_id"] != sent.ID || r["user"].(map[string]any)["id"] != string(testkit.ID("ana")) || counts["like"] != 1.0 {
+				t.Fatalf("reaction.new carries %v", fr)
+			}
+			got = append(got, typ)
 		case "message.new", "message.updated", "message.deleted":
 			msg := fr["message"].(map[string]any)
 			if msg["id"] != sent.ID {
@@ -80,7 +88,7 @@ func TestSCN_RT_002_EventsInOrderOnlyToMembers(t *testing.T) {
 			got = append(got, typ)
 		}
 	}
-	want := []string{"message.new", "message.updated", "message.deleted", "user.updated"}
+	want := []string{"message.new", "message.updated", "reaction.new", "message.deleted", "user.updated"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("events %v, want %v", got, want)
 	}

@@ -1,0 +1,20 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "message_id": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string"
+    },
+    "user": {
+      "$ref": "#/components/schemas/Participant"
+    }
+  },
+  "required": [
+    "message_id",
+    "type",
+    "user"
+  ],
+  "type": "object"
+}

@@ -36,3 +36,15 @@ type Message struct {
 	ReplyCount            int        `db:"reply_count"`
 	ThreadParticipants    []string   `db:"thread_participants,type=text[]"`
 }
+
+// Reaction is one reaction of one user on one message (§5 reactions).
+type Reaction struct {
+	drel.Model[uuid.UUID] `db:"table=reactions"`
+	AppID                 uuid.UUID `db:"app_id"`
+	MessageID             uuid.UUID `db:"message_id,references=messages,on_delete=cascade"`
+	CID                   string    `db:"cid"`
+	UserID                *string   `db:"user_id"`
+	SubjectID             *string   `db:"subject_id"`
+	Type                  string    `db:"type"`
+	Score                 int       `db:"score"`
+}

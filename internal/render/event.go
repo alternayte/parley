@@ -17,6 +17,14 @@ type Event struct {
 	Member      *Member                    `json:"member,omitempty"`
 	User        *disclosure.ParticipantRef `json:"user,omitempty"`
 	LastReadSeq int64                      `json:"last_read_seq,omitempty"`
+	Reaction    *Reaction                  `json:"reaction,omitempty"`
+}
+
+// Reaction is one reaction in a reaction.new or reaction.deleted event.
+type Reaction struct {
+	MessageID string                    `json:"message_id"`
+	Type      string                    `json:"type"`
+	User      disclosure.ParticipantRef `json:"user"`
 }
 
 func (Event) parleyPayload() {}

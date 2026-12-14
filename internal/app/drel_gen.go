@@ -23,6 +23,7 @@ type DB struct {
 	Members        *channels.MemberRepository
 	ChannelTypes   *channeltypes.ChannelTypeRepository
 	Messages       *messages.MessageRepository
+	Reactions      *messages.ReactionRepository
 	Users          *users.UserRepository
 	Modules        Modules
 }
@@ -42,6 +43,7 @@ func Open(dsn string, opts ...drel.Option) (*DB, error) {
 		Members:        &channels.MemberRepository{Repository: drel.NewRepository(engine, channels.MemberMeta)},
 		ChannelTypes:   &channeltypes.ChannelTypeRepository{Repository: drel.NewRepository(engine, channeltypes.ChannelTypeMeta)},
 		Messages:       &messages.MessageRepository{Repository: drel.NewRepository(engine, messages.MessageMeta)},
+		Reactions:      &messages.ReactionRepository{Repository: drel.NewRepository(engine, messages.ReactionMeta)},
 		Users:          &users.UserRepository{Repository: drel.NewRepository(engine, users.UserMeta)},
 		Modules: Modules{
 			Apps: AppsRepos{
@@ -58,7 +60,8 @@ func Open(dsn string, opts ...drel.Option) (*DB, error) {
 				ChannelTypes: &channeltypes.ChannelTypeRepository{Repository: drel.NewRepository(engine, channeltypes.ChannelTypeMeta)},
 			},
 			Messages: MessagesRepos{
-				Messages: &messages.MessageRepository{Repository: drel.NewRepository(engine, messages.MessageMeta)},
+				Messages:  &messages.MessageRepository{Repository: drel.NewRepository(engine, messages.MessageMeta)},
+				Reactions: &messages.ReactionRepository{Repository: drel.NewRepository(engine, messages.ReactionMeta)},
 			},
 			Users: UsersRepos{
 				Users: &users.UserRepository{Repository: drel.NewRepository(engine, users.UserMeta)},
@@ -78,6 +81,7 @@ type TxRepos struct {
 	Members        *channels.TxMemberRepository
 	ChannelTypes   *channeltypes.TxChannelTypeRepository
 	Messages       *messages.TxMessageRepository
+	Reactions      *messages.TxReactionRepository
 	Users          *users.TxUserRepository
 	Modules        TxModules
 }
@@ -95,6 +99,7 @@ func (db *DB) Tx(ctx context.Context) TxRepos {
 		Members:        &channels.TxMemberRepository{TxRepository: drel.NewTxRepository(tx, channels.MemberMeta)},
 		ChannelTypes:   &channeltypes.TxChannelTypeRepository{TxRepository: drel.NewTxRepository(tx, channeltypes.ChannelTypeMeta)},
 		Messages:       &messages.TxMessageRepository{TxRepository: drel.NewTxRepository(tx, messages.MessageMeta)},
+		Reactions:      &messages.TxReactionRepository{TxRepository: drel.NewTxRepository(tx, messages.ReactionMeta)},
 		Users:          &users.TxUserRepository{TxRepository: drel.NewTxRepository(tx, users.UserMeta)},
 		Modules: TxModules{
 			Apps: AppsTxRepos{
@@ -111,7 +116,8 @@ func (db *DB) Tx(ctx context.Context) TxRepos {
 				ChannelTypes: &channeltypes.TxChannelTypeRepository{TxRepository: drel.NewTxRepository(tx, channeltypes.ChannelTypeMeta)},
 			},
 			Messages: MessagesTxRepos{
-				Messages: &messages.TxMessageRepository{TxRepository: drel.NewTxRepository(tx, messages.MessageMeta)},
+				Messages:  &messages.TxMessageRepository{TxRepository: drel.NewTxRepository(tx, messages.MessageMeta)},
+				Reactions: &messages.TxReactionRepository{TxRepository: drel.NewTxRepository(tx, messages.ReactionMeta)},
 			},
 			Users: UsersTxRepos{
 				Users: &users.TxUserRepository{TxRepository: drel.NewTxRepository(tx, users.UserMeta)},
@@ -160,12 +166,14 @@ type ChanneltypesTxRepos struct {
 
 // MessagesRepos holds the untracked repositories of the "messages" module.
 type MessagesRepos struct {
-	Messages *messages.MessageRepository
+	Messages  *messages.MessageRepository
+	Reactions *messages.ReactionRepository
 }
 
 // MessagesTxRepos holds the tracked repositories of the "messages" module.
 type MessagesTxRepos struct {
-	Messages *messages.TxMessageRepository
+	Messages  *messages.TxMessageRepository
+	Reactions *messages.TxReactionRepository
 }
 
 // UsersRepos holds the untracked repositories of the "users" module.

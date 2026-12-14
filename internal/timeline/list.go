@@ -220,6 +220,9 @@ func LoadChannelItem(ctx context.Context, appID uuid.UUID, v render.Viewer, cid 
 	}
 	item := &ChannelItem{Channel: set.Channel(v, ch), Members: set.Members(v, ms)}
 	if last != nil {
+		if err := set.LoadReactions(ctx, []*messages.Message{last}, v.UserID); err != nil {
+			return nil, err
+		}
 		lm := set.Message(v, last)
 		item.LastMessage = &lm
 	}

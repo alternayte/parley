@@ -1,0 +1,38 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/ReactionInBody.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "enforce_unique": {
+      "description": "Replace the user's earlier reactions on the message",
+      "type": "boolean"
+    },
+    "score": {
+      "description": "Default 1",
+      "format": "int64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "type": {
+      "maxLength": 30,
+      "minLength": 1,
+      "type": "string"
+    },
+    "user_id": {
+      "description": "With a server token: the user who reacts",
+      "maxLength": 255,
+      "type": "string"
+    }
+  },
+  "required": [
+    "type"
+  ],
+  "type": "object"
+}

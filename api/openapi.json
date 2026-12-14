@@ -836,6 +836,9 @@
           "message": {
             "$ref": "#/components/schemas/Message"
           },
+          "reaction": {
+            "$ref": "#/components/schemas/Reaction"
+          },
           "seq": {
             "format": "int64",
             "type": "integer"
@@ -1263,11 +1266,28 @@
               "null"
             ]
           },
+          "own_reactions": {
+            "description": "The reaction types of the viewer",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "parent_id": {
             "type": "string"
           },
           "quoted_message_id": {
             "type": "string"
+          },
+          "reaction_counts": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "object"
           },
           "reply_count": {
             "format": "int64",
@@ -1321,6 +1341,8 @@
           "custom",
           "revision",
           "reply_count",
+          "reaction_counts",
+          "own_reactions",
           "thread_participants",
           "created_at",
           "updated_at"
@@ -1492,6 +1514,88 @@
           "status",
           "code",
           "next_action"
+        ],
+        "type": "object"
+      },
+      "Reaction": {
+        "additionalProperties": false,
+        "properties": {
+          "message_id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/Participant"
+          }
+        },
+        "required": [
+          "message_id",
+          "type",
+          "user"
+        ],
+        "type": "object"
+      },
+      "ReactionInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/ReactionInBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "enforce_unique": {
+            "description": "Replace the user's earlier reactions on the message",
+            "type": "boolean"
+          },
+          "score": {
+            "description": "Default 1",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": {
+            "maxLength": 30,
+            "minLength": 1,
+            "type": "string"
+          },
+          "user_id": {
+            "description": "With a server token: the user who reacts",
+            "maxLength": 255,
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": "object"
+      },
+      "ReactionOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/ReactionOutBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "message": {
+            "$ref": "#/components/schemas/Message"
+          },
+          "reaction": {
+            "$ref": "#/components/schemas/Reaction"
+          }
+        },
+        "required": [
+          "message"
         ],
         "type": "object"
       },
@@ -6236,6 +6340,140 @@
           }
         ],
         "summary": "Edit the text or custom data of a message",
+        "tags": [
+          "Messages"
+        ]
+      }
+    },
+    "/v1/messages/{message_id}/reactions": {
+      "delete": {
+        "operationId": "removeReaction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "maxLength": 30,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "With a server token: the user whose reaction to remove",
+            "explode": false,
+            "in": "query",
+            "name": "user_id",
+            "schema": {
+              "description": "With a server token: the user whose reaction to remove",
+              "maxLength": 255,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReactionOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Remove a reaction from a message",
+        "tags": [
+          "Messages"
+        ]
+      },
+      "post": {
+        "operationId": "addReaction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReactionInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReactionOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Add a reaction to a message",
         "tags": [
           "Messages"
         ]

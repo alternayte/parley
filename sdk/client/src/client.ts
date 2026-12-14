@@ -9,6 +9,8 @@ import type {
   Problem,
   SeqSkip,
 } from "./gen/types.gen.ts";
+import { createClient, type Client } from "./gen/client/index.ts";
+import * as api from "./gen/sdk.gen.ts";
 import { Store, type StoredMessage } from "./store.ts";
 
 export interface ParleyOptions {
@@ -78,6 +80,7 @@ const MAX_BACKOFF = 30000;
 export class ParleyClient {
   readonly store = new Store();
   #o: Required<Pick<ParleyOptions, "baseUrl" | "apiKey" | "tokenProvider">> & ParleyOptions;
+  #api: Client;
   #token?: string;
   #ws?: WebSocket;
   #state: ConnectionState = "idle";
@@ -93,6 +96,7 @@ export class ParleyClient {
 
   constructor(o: ParleyOptions) {
     this.#o = { ...o, baseUrl: o.baseUrl.replace(/\/+$/, "") };
+    this.#api = createClient({ baseUrl: this.#o.baseUrl, fetch: (input) => this.#fetch(input as Request) });
   }
 
   get state(): ConnectionState {
@@ -115,7 +119,7 @@ export class ParleyClient {
   /** Loads the user and the channel list, then opens the socket. Resolves on connection.ok. */
   async connect(): Promise<void> {
     this.#stopped = false;
-    const me = await this.request<{ user: Participant; total_unread_count: number }>("GET", "/v1/me");
+    const me = await this.#call(api.getMe({ client: this.#api }));
     this.store.setMe(me.user, me.total_unread_count);
     await this.queryChannels({ limit: 30 }, true);
     await new Promise<void>((resolve, reject) => this.#open(resolve, reject));
@@ -134,17 +138,21 @@ export class ParleyClient {
   // ---- REST ----
 
   async queryChannels(q: ListChannelsInput = {}, replaceOrder = false): Promise<ChannelPage> {
-    const p = new URLSearchParams();
-    for (const t of q.type ?? []) p.append("type", t);
-    for (const c of q.cid ?? []) p.append("cid", c);
-    if (q.has_unread !== undefined) p.set("has_unread", String(q.has_unread));
-    if (q.member) p.set("member", q.member);
-    if (q.custom) p.set("custom", JSON.stringify(q.custom));
-    if (q.sort) p.set("sort", q.sort);
-    if (q.limit) p.set("limit", String(q.limit));
-    if (q.cursor) p.set("cursor", q.cursor);
-    const qs = p.toString();
-    const page = await this.request<ChannelPage>("GET", "/v1/channels" + (qs ? "?" + qs : ""));
+    const page = await this.#call(
+      api.listChannels({
+        client: this.#api,
+        query: {
+          type: q.type,
+          cid: q.cid,
+          has_unread: q.has_unread === undefined ? undefined : q.has_unread ? "true" : "false",
+          member: q.member,
+          custom: q.custom ? JSON.stringify(q.custom) : undefined,
+          sort: q.sort,
+          limit: q.limit,
+          cursor: q.cursor,
+        },
+      }),
+    );
     this.store.upsertItems(page.channels ?? [], replaceOrder);
     return page;
   }
@@ -157,31 +165,34 @@ export class ParleyClient {
     members: string[];
     custom?: Record<string, unknown>;
   }): Promise<ChannelItem> {
-    const item = await this.request<ChannelItem>("POST", "/v1/channels", {
-      type: input.type,
-      id: input.id,
-      name: input.name,
-      custom: input.custom,
-      members: input.members.map((user_id) => ({ user_id })),
-    });
+    const item = await this.#call(
+      api.createChannel({
+        client: this.#api,
+        body: {
+          type: input.type,
+          id: input.id,
+          name: input.name,
+          custom: input.custom,
+          members: input.members.map((user_id) => ({ user_id })),
+        },
+      }),
+    );
     this.store.upsertItems([item]);
     return item;
   }
 
   async getChannel(cid: string): Promise<ChannelItem> {
-    const item = await this.request<ChannelItem>("GET", `/v1/channels/${path(cid)}`);
+    const item = await this.#call(api.getChannel({ client: this.#api, path: path(cid) }));
     this.store.upsertItems([item]);
     return item;
   }
 
   /** Loads history. Without options it loads the newest page. */
   async loadHistory(cid: string, page: { before?: number; after?: number; around?: number; limit?: number } = {}): Promise<HistoryItem[]> {
-    const p = new URLSearchParams();
-    for (const [k, v] of Object.entries(page)) if (v !== undefined) p.set(k, String(v));
-    const qs = p.toString();
-    const res = await this.request<{ items: HistoryItem[] }>("GET", `/v1/channels/${path(cid)}/messages` + (qs ? "?" + qs : ""));
-    this.store.applyHistory(cid, res.items);
-    return res.items;
+    const res = await this.#call(api.getHistory({ client: this.#api, path: path(cid), query: page }));
+    const items = res.items ?? [];
+    this.store.applyHistory(cid, items);
+    return items;
   }
 
   /**
@@ -207,6 +218,8 @@ export class ParleyClient {
       revision: 1,
       reply_count: 0,
       thread_participants: [],
+      reaction_counts: {},
+      own_reactions: [],
       created_at: now,
       updated_at: now,
       status: "pending",
@@ -223,7 +236,7 @@ export class ParleyClient {
     let wait = MIN_BACKOFF;
     for (;;) {
       try {
-        const m = await this.request<Message>("POST", `/v1/channels/${path(cid)}/messages`, body);
+        const m = await this.#call(api.sendMessage({ client: this.#api, path: path(cid), body }));
         this.store.applyMessage(cid, m, true);
         return m;
       } catch (err) {
@@ -236,51 +249,73 @@ export class ParleyClient {
   }
 
   async editMessage(id: string, input: { text?: string; custom?: Record<string, unknown> }): Promise<Message> {
-    const m = await this.request<Message>("PATCH", `/v1/messages/${encodeURIComponent(id)}`, input);
+    const m = await this.#call(api.updateMessage({ client: this.#api, path: { message_id: id }, body: input }));
     this.store.applyMessage(m.cid, m, false);
     return m;
   }
 
   async deleteMessage(id: string): Promise<Message> {
-    const m = await this.request<Message>("DELETE", `/v1/messages/${encodeURIComponent(id)}`);
+    const m = await this.#call(api.deleteMessage({ client: this.#api, path: { message_id: id } }));
     this.store.applyMessage(m.cid, m, false);
     return m;
   }
 
+  /** Adds a reaction. With enforceUnique it replaces the user's earlier reactions on the message. */
+  async addReaction(messageId: string, type: string, opts: { score?: number; enforceUnique?: boolean } = {}): Promise<Message> {
+    const res = await this.#call(
+      api.addReaction({
+        client: this.#api,
+        path: { message_id: messageId },
+        body: { type, score: opts.score, enforce_unique: opts.enforceUnique },
+      }),
+    );
+    this.store.applyMessage(res.message.cid, res.message, false);
+    return res.message;
+  }
+
+  async removeReaction(messageId: string, type: string): Promise<Message> {
+    const res = await this.#call(api.removeReaction({ client: this.#api, path: { message_id: messageId }, query: { type } }));
+    this.store.applyMessage(res.message.cid, res.message, false);
+    return res.message;
+  }
+
+  /** Loads the replies of a thread, oldest first. */
+  async loadReplies(parentId: string, page: { after?: number; limit?: number } = {}): Promise<Message[]> {
+    const res = await this.#call(api.listReplies({ client: this.#api, path: { message_id: parentId }, query: page }));
+    return res.messages ?? [];
+  }
+
   /** Marks a channel read up to seq, or to the latest message. */
   async markRead(cid: string, seq?: number): Promise<void> {
-    const res = await this.request<{ last_read_seq: number; total_unread_count: number }>(
-      "POST",
-      `/v1/channels/${path(cid)}/read`,
-      seq ? { seq } : {},
-    );
+    const res = await this.#call(api.markRead({ client: this.#api, path: path(cid), body: seq ? { seq } : {} }));
     this.store.setRead(cid, res.last_read_seq, res.total_unread_count);
   }
 
-  /** Sends one API request with the API key and the current token. A 401 gets one new token and one retry. */
-  async request<T>(method: string, p: string, body?: unknown): Promise<T> {
+  /** Runs one generated API call and returns its data, or throws ParleyError or NetworkError. */
+  async #call<T>(p: Promise<{ data?: T; error?: unknown; response?: Response }>): Promise<T> {
+    const r = await p;
+    if (r.error !== undefined) {
+      if (r.error instanceof NetworkError) throw r.error;
+      throw new ParleyError(r.response?.status ?? 0, r.error as Problem);
+    }
+    return r.data as T;
+  }
+
+  /** The fetch of the generated client: adds the API key and the current token. A 401 gets one new token and one retry. */
+  async #fetch(req: Request): Promise<Response> {
     for (let attempt = 0; ; attempt++) {
       const token = await this.#currentToken(attempt > 0);
+      const r = req.clone();
+      r.headers.set("Parley-Api-Key", this.#o.apiKey);
+      r.headers.set("Authorization", "Bearer " + token);
       let res: Response;
       try {
-        res = await (this.#o.fetch ?? fetch)(this.#o.baseUrl + p, {
-          method,
-          headers: {
-            "Parley-Api-Key": this.#o.apiKey,
-            Authorization: "Bearer " + token,
-            ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-          },
-          body: body !== undefined ? JSON.stringify(body) : undefined,
-        });
+        res = await (this.#o.fetch ?? fetch)(r);
       } catch (err) {
         throw new NetworkError(err instanceof Error ? err.message : String(err));
       }
       if (res.status === 401 && attempt === 0) continue;
-      if (res.status === 204) return undefined as T;
-      const text = await res.text();
-      const data = text ? JSON.parse(text) : undefined;
-      if (!res.ok) throw new ParleyError(res.status, data as Problem);
-      return data as T;
+      return res;
     }
   }
 
@@ -396,6 +431,10 @@ export class ParleyClient {
           if (!ok) void this.#catchUp(e.cid);
         }
         break;
+      case "reaction.new":
+      case "reaction.deleted":
+        if (e.message && e.cid) this.store.applyMessage(e.cid, e.message, false);
+        break;
       case "seq.skip": {
         const s = frame as unknown as SeqSkip;
         this.store.applySkip(s.cid, s.seq);
@@ -453,10 +492,11 @@ export class ParleyClient {
         const st = this.store.channel(cid);
         if (!st) return;
         const from = st.lastSeq;
-        const res = await this.request<{ items: HistoryItem[] }>("GET", `/v1/channels/${path(cid)}/messages?after=${from}&limit=100`);
-        const top = res.items.reduce((max, it) => Math.max(max, it.seq), from);
-        this.store.applyHistory(cid, res.items, top);
-        if (res.items.length < 100) return;
+        const res = await this.#call(api.getHistory({ client: this.#api, path: path(cid), query: { after: from, limit: 100 } }));
+        const items = res.items ?? [];
+        const top = items.reduce((max, it) => Math.max(max, it.seq), from);
+        this.store.applyHistory(cid, items, top);
+        if (items.length < 100) return;
       }
     } catch (err) {
       this.#o.onError?.(err);
@@ -468,7 +508,7 @@ export class ParleyClient {
   async #catchUpAll(): Promise<void> {
     const snap = this.store.snapshot();
     try {
-      const me = await this.request<{ total_unread_count: number }>("GET", "/v1/me");
+      const me = await this.#call(api.getMe({ client: this.#api }));
       this.store.setTotalUnread(me.total_unread_count);
     } catch (err) {
       this.#o.onError?.(err);
@@ -477,10 +517,10 @@ export class ParleyClient {
   }
 }
 
-function path(cid: string): string {
+function path(cid: string): { type: string; id: string } {
   const i = cid.indexOf(":");
   if (i < 0) throw new Error(`channel ID ${cid} is not in type:id form`);
-  return encodeURIComponent(cid.slice(0, i)) + "/" + encodeURIComponent(cid.slice(i + 1));
+  return { type: cid.slice(0, i), id: cid.slice(i + 1) };
 }
 
 function jitter(ms: number): number {

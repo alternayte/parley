@@ -137,6 +137,67 @@
           "default": "NOW()"
         }
       ]
+    },
+    {
+      "name": "reactions",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid PRIMARY KEY",
+          "notNull": true,
+          "pk": true
+        },
+        {
+          "name": "app_id",
+          "type": "uuid",
+          "notNull": true
+        },
+        {
+          "name": "message_id",
+          "type": "uuid",
+          "notNull": true,
+          "ref": "messages",
+          "refColumn": "id",
+          "onDelete": "CASCADE"
+        },
+        {
+          "name": "cid",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "user_id",
+          "type": "text",
+          "notNull": false
+        },
+        {
+          "name": "subject_id",
+          "type": "text",
+          "notNull": false
+        },
+        {
+          "name": "type",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "score",
+          "type": "integer",
+          "notNull": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        }
+      ]
     }
   ]
 }

@@ -93,6 +93,29 @@ type repliesOut struct {
 	}
 }
 
+type reactionIn struct {
+	MessagePath
+	Body struct {
+		Type          string `json:"type" minLength:"1" maxLength:"30"`
+		Score         int    `json:"score,omitempty" minimum:"0" doc:"Default 1"`
+		EnforceUnique bool   `json:"enforce_unique,omitempty" doc:"Replace the user's earlier reactions on the message"`
+		UserID        string `json:"user_id,omitempty" maxLength:"255" doc:"With a server token: the user who reacts"`
+	}
+}
+
+type reactionDeleteIn struct {
+	MessagePath
+	Type   string `query:"type" required:"true" minLength:"1" maxLength:"30"`
+	UserID string `query:"user_id" maxLength:"255" doc:"With a server token: the user whose reaction to remove"`
+}
+
+type reactionOut struct {
+	Body struct {
+		Message  render.Message   `json:"message"`
+		Reaction *render.Reaction `json:"reaction,omitempty"`
+	}
+}
+
 func optUUID(s, field string) (*uuid.UUID, error) {
 	if s == "" {
 		return nil, nil
@@ -112,6 +135,9 @@ func renderOne(ctx context.Context, c *Caller, m *messages.Message) (render.Mess
 	}
 	set, err := render.Load(ctx, c.App.ID(), ch, render.People(m))
 	if err != nil {
+		return render.Message{}, err
+	}
+	if err := set.LoadReactions(ctx, []*messages.Message{m}, c.Viewer().UserID); err != nil {
 		return render.Message{}, err
 	}
 	return set.Message(c.Viewer(), m), nil
@@ -184,6 +210,9 @@ func (s *Server) messageRoutes(api huma.API) {
 				if err != nil {
 					return err
 				}
+				if err := set.LoadReactions(ctx, list, c.Viewer().UserID); err != nil {
+					return err
+				}
 				for _, it := range items {
 					if it.Message == nil {
 						out.Body.Items = append(out.Body.Items, HistoryItem{Type: "seq.skip", Seq: it.Seq})
@@ -250,6 +279,69 @@ func (s *Server) messageRoutes(api huma.API) {
 			})
 			return &messageOut{Body: out}, err
 		})
+	handle(s, api, needAppCaller, huma.Operation{OperationID: "addReaction", Method: http.MethodPost, Path: "/v1/messages/{message_id}/reactions",
+		Tags: tags, Summary: "Add a reaction to a message"},
+		func(ctx context.Context, c *Caller, in *reactionIn) (*reactionOut, error) {
+			id, err := in.id()
+			if err != nil {
+				return nil, err
+			}
+			if !c.AsServer() && in.Body.UserID != "" && ids.UserID(in.Body.UserID) != c.UserID {
+				return nil, NewProblem("forbidden", "user_id must be the caller", "user_id")
+			}
+			out := &reactionOut{}
+			err = s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
+				r, err := messages.AddReaction(ctx, c.App.ID(), c.Messages(), id, messages.ReactionInput{Type: in.Body.Type,
+					Score: in.Body.Score, EnforceUnique: in.Body.EnforceUnique, UserID: ids.UserID(in.Body.UserID)})
+				if err != nil {
+					return err
+				}
+				m, err := messages.Get(ctx, c.App.ID(), id)
+				if err != nil {
+					return err
+				}
+				ch, err := loadChannel(ctx, c, ids.CID(m.CID), channeltypes.ReadChannel)
+				if err != nil {
+					return err
+				}
+				who := ids.UserID(*r.UserID)
+				set, err := render.Load(ctx, c.App.ID(), ch, append(render.People(m), who))
+				if err != nil {
+					return err
+				}
+				if err := set.LoadReactions(ctx, []*messages.Message{m}, c.Viewer().UserID); err != nil {
+					return err
+				}
+				out.Body.Message = set.Message(c.Viewer(), m)
+				out.Body.Reaction = &render.Reaction{MessageID: id.String(), Type: r.Type, User: set.Ref(c.Viewer(), who)}
+				return nil
+			})
+			return out, err
+		})
+	handle(s, api, needAppCaller, huma.Operation{OperationID: "removeReaction", Method: http.MethodDelete, Path: "/v1/messages/{message_id}/reactions",
+		Tags: tags, Summary: "Remove a reaction from a message"},
+		func(ctx context.Context, c *Caller, in *reactionDeleteIn) (*reactionOut, error) {
+			id, err := in.id()
+			if err != nil {
+				return nil, err
+			}
+			if !c.AsServer() && in.UserID != "" && ids.UserID(in.UserID) != c.UserID {
+				return nil, NewProblem("forbidden", "user_id must be the caller", "user_id")
+			}
+			out := &reactionOut{}
+			err = s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
+				if err := messages.RemoveReaction(ctx, c.App.ID(), c.Messages(), id, in.Type, ids.UserID(in.UserID)); err != nil {
+					return err
+				}
+				m, err := messages.Get(ctx, c.App.ID(), id)
+				if err != nil {
+					return err
+				}
+				out.Body.Message, err = renderOne(ctx, c, m)
+				return err
+			})
+			return out, err
+		})
 	handle(s, api, needAppCaller, huma.Operation{OperationID: "listReplies", Method: http.MethodGet, Path: "/v1/messages/{message_id}/replies", Tags: tags,
 		Summary: "List the replies of a thread, oldest first"},
 		func(ctx context.Context, c *Caller, in *repliesIn) (*repliesOut, error) {
@@ -274,6 +366,9 @@ func (s *Server) messageRoutes(api huma.API) {
 				}
 				set, err := render.Load(ctx, c.App.ID(), ch, render.People(list...))
 				if err != nil {
+					return err
+				}
+				if err := set.LoadReactions(ctx, list, c.Viewer().UserID); err != nil {
 					return err
 				}
 				for _, m := range list {

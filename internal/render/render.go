@@ -39,6 +39,8 @@ type Message struct {
 	ClientMsgID        string                      `json:"client_msg_id,omitempty"`
 	Revision           int                         `json:"revision"`
 	ReplyCount         int                         `json:"reply_count"`
+	ReactionCounts     map[string]int              `json:"reaction_counts"`
+	OwnReactions       []string                    `json:"own_reactions" doc:"The reaction types of the viewer"`
 	ThreadParticipants []disclosure.ParticipantRef `json:"thread_participants"`
 	CreatedAt          time.Time                   `json:"created_at"`
 	UpdatedAt          time.Time                   `json:"updated_at"`
@@ -52,6 +54,17 @@ type Set struct {
 	AppID    uuid.UUID
 	View     *disclosure.ChannelView
 	Profiles map[ids.UserID]disclosure.Profile
+	Reacts   *messages.ReactionSet
+}
+
+// LoadReactions loads the reaction counts of the messages and the own reactions of the viewers into the set.
+func (s *Set) LoadReactions(ctx context.Context, list []*messages.Message, viewers ...ids.UserID) error {
+	r, err := messages.LoadReactions(ctx, s.AppID, list, viewers)
+	if err != nil {
+		return err
+	}
+	s.Reacts = r
+	return nil
 }
 
 // Load builds a Set for a channel and the users named.
@@ -117,6 +130,7 @@ func (s *Set) Message(v Viewer, m *messages.Message) Message {
 		Attachments: m.Attachments.Raw, Custom: m.Custom.Object().Raw,
 		CreatedAt: m.CreatedAt(), UpdatedAt: m.UpdatedAt(), DeletedAt: m.DeletedAt,
 		Mentions: s.refs(v, m.Mentions), ThreadParticipants: s.refs(v, m.ThreadParticipants),
+		ReactionCounts: s.Reacts.Counts(m.ID()), OwnReactions: s.Reacts.Own(m.ID(), v.UserID),
 	}
 	if len(out.Attachments) == 0 {
 		out.Attachments = json.RawMessage("[]")
@@ -139,6 +153,8 @@ func (s *Set) Message(v Viewer, m *messages.Message) Message {
 		out.Attachments = json.RawMessage("[]")
 		out.Custom = json.RawMessage("{}")
 		out.Mentions = []disclosure.ParticipantRef{}
+		out.ReactionCounts = map[string]int{}
+		out.OwnReactions = []string{}
 	}
 	return out
 }
