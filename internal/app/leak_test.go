@@ -1,0 +1,778 @@
+package app_test
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"regexp"
+	"slices"
+	"sort"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"github.com/alternayte/parley/internal/auth"
+	"github.com/alternayte/parley/internal/disclosure"
+	"github.com/alternayte/parley/internal/events"
+	"github.com/alternayte/parley/internal/ids"
+	"github.com/alternayte/parley/internal/testkit"
+)
+
+// The leak suite of §24.5 (SCN-SEC-001, SCN-DSC-017). It runs in process against a real node over HTTP and
+// WebSocket: the fault pass needs the resolver's fault injector. The remote content pass runs in the browser
+// (tests/e2e).
+
+// leakOp is one entry of the crawl list. Ops that change or end the channel run in the final step.
+type leakOp struct {
+	crawl func(lc *leakChannel, v *leakViewer) []leakCall
+	final bool
+}
+
+type leakCall struct {
+	method, path string
+	body         any
+}
+
+// crawlList names every user-callable operation of the OpenAPI document (x-parley-caller app or user). The
+// architecture test fails when an operation is missing.
+var crawlList = map[string]leakOp{
+	"listChannelTypes":       {crawl: get("/v1/channel-types")},
+	"getChannelTypeDefaults": {crawl: get("/v1/channel-types-defaults")},
+	"getChannelType": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
+		return []leakCall{{"GET", "/v1/channel-types/" + lc.typ, nil}}
+	}},
+	"listChannels":       {crawl: get("/v1/channels")},
+	"getChannel":         {crawl: chPath("GET", "", nil)},
+	"listChannelMembers": {crawl: chPath("GET", "/members", nil)},
+	"getHistory":         {crawl: chPath("GET", "/messages?limit=100", nil)},
+	"getMessage": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
+		var out []leakCall
+		for _, id := range lc.messageIDs() {
+			out = append(out, leakCall{"GET", "/v1/messages/" + id, nil})
+		}
+		return out
+	}},
+	"listReplies": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
+		var out []leakCall
+		for _, id := range lc.parents {
+			out = append(out, leakCall{"GET", "/v1/messages/" + id + "/replies", nil})
+		}
+		return out
+	}},
+	"getInbox": {crawl: get("/v1/inbox")},
+	"getMe":    {crawl: get("/v1/me")},
+	"searchMessages": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
+		return []leakCall{{"GET", "/v1/search?query=note", nil}, {"GET", "/v1/search?query=secret&cid=" + url.QueryEscape(lc.cid), nil}}
+	}},
+	"sync": {crawl: func(lc *leakChannel, v *leakViewer) []leakCall {
+		return []leakCall{{"POST", "/v1/sync", map[string]any{"channel_cids": []string{lc.cid}, "cursor": v.cursor}}}
+	}},
+	"downloadFile": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
+		var out []leakCall
+		for _, id := range lc.uploads {
+			out = append(out, leakCall{"GET", "/v1/uploads/" + id, nil})
+		}
+		return out
+	}},
+	"getUploadReport": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
+		var out []leakCall
+		for _, id := range lc.uploads {
+			out = append(out, leakCall{"GET", "/v1/uploads/" + id + "/report", nil})
+		}
+		return out
+	}},
+	"listPolicyPresets":   {crawl: get("/v1/policy-presets")},
+	"listPolicyTemplates": {crawl: get("/v1/policy-templates")},
+	"getPolicyTemplate": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
+		return []leakCall{{"GET", "/v1/policy-templates/" + lc.template, nil}}
+	}},
+	"listPolicyVersions": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
+		return []leakCall{{"GET", "/v1/policy-templates/" + lc.template + "/versions", nil}}
+	}},
+	"getPolicyVersion": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
+		return []leakCall{{"GET", "/v1/policy-templates/" + lc.template + "/versions/1", nil}}
+	}},
+	"validatePolicy": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
+		return []leakCall{{"POST", "/v1/policy-templates/validate", map[string]any{"definition": lc.def}}}
+	}},
+	// The session sends these; the crawl repeats them with the viewer's own token.
+	"sendMessage": {crawl: chPath("POST", "/messages", map[string]any{"text": "crawl note"})},
+	"updateMessage": {crawl: func(lc *leakChannel, v *leakViewer) []leakCall {
+		return []leakCall{{"PATCH", "/v1/messages/" + lc.first, map[string]any{"text": "crawl edit"}}}
+	}},
+	"deleteMessage": {crawl: func(lc *leakChannel, v *leakViewer) []leakCall {
+		return []leakCall{{"DELETE", "/v1/messages/" + lc.first, nil}}
+	}},
+	"addReaction": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
+		return []leakCall{{"POST", "/v1/messages/" + lc.first + "/reactions", map[string]any{"type": "crawl"}}}
+	}},
+	"removeReaction": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
+		return []leakCall{{"DELETE", "/v1/messages/" + lc.first + "/reactions?type=crawl", nil}}
+	}},
+	"markRead":    {crawl: chPath("POST", "/read", map[string]any{})},
+	"hideChannel": {crawl: chPath("POST", "/hide", map[string]any{})},
+	"showChannel": {crawl: chPath("POST", "/show", nil)},
+	"signChannel": {final: true, crawl: chPath("POST", "/sign", nil)}, // a signature reveals the signer: the model records it
+	"uploadFile":  {crawl: nil},                                       // the session uploads as each member; its answers are checked like the crawl's
+	"mute": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
+		return []leakCall{{"POST", "/v1/mutes", map[string]any{"cid": lc.cid}}}
+	}},
+	"unmute": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
+		return []leakCall{{"DELETE", "/v1/mutes?cid=" + url.QueryEscape(lc.cid), nil}}
+	}},
+	"block": {crawl: func(lc *leakChannel, v *leakViewer) []leakCall {
+		return []leakCall{{"POST", "/v1/blocks", map[string]any{"user_id": string(lc.outsider)}}}
+	}},
+	"unblock": {crawl: func(lc *leakChannel, v *leakViewer) []leakCall {
+		return []leakCall{{"DELETE", "/v1/blocks?user_id=" + string(lc.outsider), nil}}
+	}},
+	"createChannel": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
+		ms := []map[string]any{}
+		for _, m := range lc.members {
+			ms = append(ms, map[string]any{"user_id": string(m.id)})
+		}
+		return []leakCall{{"POST", "/v1/channels", map[string]any{"type": lc.typ, "members": ms}}}
+	}},
+	"updateChannel": {crawl: chPath("PATCH", "", map[string]any{"name": "crawl"})},
+	"addChannelMembers": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
+		return []leakCall{{"POST", lc.path() + "/members", map[string]any{"members": []map[string]any{{"user_id": string(lc.outsider)}}}}}
+	}},
+	"setChannelMemberRole": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
+		var out []leakCall
+		for _, m := range lc.members {
+			out = append(out, leakCall{"PATCH", lc.path() + "/members/" + string(m.id), map[string]any{"channel_role": "member"}})
+		}
+		return out
+	}},
+	"setChannelMemberParty": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
+		var out []leakCall
+		for _, m := range lc.members {
+			out = append(out, leakCall{"PUT", lc.path() + "/members/" + string(m.id) + "/party", map[string]any{"party": m.party}})
+		}
+		return out
+	}},
+	"upgradeChannelPolicy": {crawl: chPath("POST", "/policy/upgrade", map[string]any{})},
+	"moveChannelStage":     {crawl: chPath("POST", "/stage", map[string]any{"stage": "unknown-stage"})},
+	"removeChannelMember": {final: true, crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
+		var out []leakCall
+		for _, m := range lc.members {
+			out = append(out, leakCall{"DELETE", lc.path() + "/members/" + string(m.id), nil})
+		}
+		return out
+	}},
+	"truncateChannel": {final: true, crawl: chPath("POST", "/truncate", map[string]any{})},
+	"deleteChannel":   {final: true, crawl: chPath("DELETE", "", nil)},
+}
+
+// leakEvents lists every event type of Appendix C.3 and the socket frames. The session makes each one that a
+// route makes in this slice; the others have no emitter yet.
+var leakEvents = map[string]string{
+	string(events.MessageNew): "send", string(events.MessageUpdated): "edit and preview", string(events.MessageDeleted): "delete",
+	string(events.MessageRead): "markRead", string(events.ReactionNew): "addReaction", string(events.ReactionDeleted): "removeReaction",
+	string(events.ChannelCreated): "createChannel", string(events.ChannelUpdated): "updateChannel",
+	string(events.ChannelDeleted): "deleteChannel", string(events.ChannelTruncated): "truncateChannel",
+	string(events.ChannelHidden): "hideChannel", string(events.ChannelVisible): "showChannel",
+	string(events.ChannelStageChanged): "moveChannelStage and signChannel", string(events.MemberAdded): "addChannelMembers",
+	string(events.MemberRemoved): "removeChannelMember", string(events.MemberUpdated): "setChannelMemberRole",
+	string(events.UserPresenceChanged): "connect and disconnect", string(events.UserUpdated): "updateUser",
+	string(events.UserBanned): "no emitter before moderation", string(events.UserUnbanned): "no emitter before moderation",
+	string(events.UserDeleted): "no emitter before erasure (S4)", string(events.NotificationNew): "no emitter before S6",
+	string(events.NotificationRead): "no emitter before S6", string(events.NotificationDeleted): "no emitter before S6",
+	"typing.start": "socket", "typing.stop": "socket", "connection.ok": "socket", "seq.skip": "restricted messages",
+}
+
+func get(path string) func(*leakChannel, *leakViewer) []leakCall {
+	return func(*leakChannel, *leakViewer) []leakCall { return []leakCall{{"GET", path, nil}} }
+}
+
+func chPath(method, suffix string, body any) func(*leakChannel, *leakViewer) []leakCall {
+	return func(lc *leakChannel, _ *leakViewer) []leakCall { return []leakCall{{method, lc.path() + suffix, body}} }
+}
+
+func TestLeakSuiteCoversEveryRouteAndEvent(t *testing.T) {
+	b, err := os.ReadFile("../../api/openapi.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Paths map[string]map[string]struct {
+			OperationID string `json:"operationId"`
+			Caller      string `json:"x-parley-caller"`
+		} `json:"paths"`
+	}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	for _, ops := range doc.Paths {
+		for _, op := range ops {
+			if _, ok := crawlList[op.OperationID]; (op.Caller == "app" || op.Caller == "user") && !ok {
+				t.Errorf("the user-callable operation %s is not in the leak suite's crawl list", op.OperationID)
+			}
+		}
+	}
+	src, err := os.ReadFile("../events/events.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range regexp.MustCompile(`Kind = "([a-z_.]+)"`).FindAllStringSubmatch(string(src), -1) {
+		if _, ok := leakEvents[m[1]]; !ok {
+			t.Errorf("the event type %s is not in the leak suite's event list", m[1])
+		}
+	}
+}
+
+type leakMember struct {
+	id    ids.UserID
+	tok   string
+	party string
+}
+
+type leakViewer struct {
+	leakMember
+	c      *client
+	cursor string
+	ws     *websocket.Conn
+}
+
+type restricted struct {
+	tok      string
+	sender   ids.UserID
+	audience []string
+}
+
+type leakChannel struct {
+	preset, typ, cid, template string
+	def                        *disclosure.Definition
+	members                    []leakMember
+	viewers                    map[ids.UserID]*leakViewer
+	outsider                   ids.UserID
+
+	mu         sync.Mutex
+	stage      string
+	signed     map[ids.UserID]bool
+	restricted []restricted
+	messages   []string
+	parents    []string
+	uploads    []string
+	first      string
+	fault      [2]ids.UserID // the fault pass: this viewer must see this subject as hidden
+	phase      int
+	frames     []leakFrame
+}
+
+type leakFrame struct {
+	viewer ids.UserID
+	phase  int
+	body   []byte
+}
+
+func (lc *leakChannel) path() string {
+	typ, id, _ := strings.Cut(lc.cid, ":")
+	return "/v1/channels/" + typ + "/" + id
+}
+
+func (lc *leakChannel) messageIDs() []string {
+	lc.mu.Lock()
+	defer lc.mu.Unlock()
+	return slices.Clone(lc.messages)
+}
+
+// forbidden returns the strings that viewer must not see: the canary of each member it sees below full, and the
+// token of each restricted message outside its audience.
+func (lc *leakChannel) forbidden(viewer ids.UserID) []string {
+	lc.mu.Lock()
+	defer lc.mu.Unlock()
+	vp := lc.partyOf(viewer)
+	var out []string
+	for _, m := range lc.members {
+		if m.id == viewer || lc.signed[m.id] {
+			continue
+		}
+		if lc.def.Matrix[lc.stage][vp][m.party] != disclosure.Full {
+			out = append(out, m.tok)
+		}
+	}
+	for _, r := range lc.restricted {
+		if r.sender != viewer && !slices.Contains(r.audience, vp) {
+			out = append(out, r.tok)
+		}
+	}
+	if lc.fault[0] == viewer {
+		for _, m := range lc.members {
+			if m.id == lc.fault[1] {
+				out = append(out, m.tok)
+			}
+		}
+	}
+	return out
+}
+
+func (lc *leakChannel) partyOf(id ids.UserID) string {
+	for _, m := range lc.members {
+		if m.id == id {
+			return m.party
+		}
+	}
+	return ""
+}
+
+func token(prefix string) string {
+	b := make([]byte, 6)
+	_, _ = rand.Read(b)
+	return prefix + hex.EncodeToString(b)
+}
+
+// check fails when a forbidden string appears in any byte of a body.
+func (lc *leakChannel) check(t *testing.T, viewer ids.UserID, what string, body []byte) {
+	t.Helper()
+	for _, f := range lc.forbidden(viewer) {
+		if strings.Contains(string(body), f) {
+			t.Errorf("%s at stage %s: viewer %s (%s) sees %s in %s: %.400s", lc.preset, lc.stage, viewer, lc.partyOf(viewer), f, what, body)
+		}
+	}
+}
+
+type leakSuite struct {
+	*reviewFixture
+	t        *testing.T
+	channels []*leakChannel
+	jpeg     []byte
+}
+
+func newLeakSuite(t *testing.T) *leakSuite {
+	rf := newReviewFixture(t)
+	ls := &leakSuite{reviewFixture: rf, t: t, jpeg: testkit.ExifJPEG(t)}
+	outsider := ids.UserID("u_" + token("out"))
+	ls.upsertUser(outsider, token("out"))
+	for i, preset := range disclosure.PresetNames {
+		tpl := rf.Server.must(http.StatusCreated, "POST", "/v1/policy-templates", map[string]any{"name": "leak-" + preset, "preset": preset}).JSON(t)
+		typ := fmt.Sprintf("leak%d", i)
+		rf.Server.must(http.StatusCreated, "POST", "/v1/channel-types", map[string]any{"name": typ, "policy_template_id": tpl["id"]})
+		lc := &leakChannel{preset: preset, typ: typ, cid: typ + ":c1", template: tpl["id"].(string), def: disclosure.Preset(preset),
+			viewers: map[ids.UserID]*leakViewer{}, signed: map[ids.UserID]bool{}, outsider: outsider}
+		lc.stage = lc.def.Stages[0]
+		var ms []map[string]any
+		for _, p := range lc.def.Parties {
+			for range 2 { // two members in every party
+				tok := token("lk")
+				m := leakMember{id: ids.UserID("u_" + tok), tok: tok, party: p.Name}
+				ls.upsertUser(m.id, tok)
+				lc.members = append(lc.members, m)
+				ms = append(ms, map[string]any{"user_id": string(m.id), "party": p.Name})
+			}
+		}
+		rf.Server.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": typ, "id": "c1", "members": ms})
+		for _, m := range lc.members {
+			lc.viewers[m.id] = ls.viewer(lc, m)
+		}
+		ls.channels = append(ls.channels, lc)
+	}
+	return ls
+}
+
+func (ls *leakSuite) upsertUser(id ids.UserID, tok string) {
+	ls.Server.must(http.StatusOK, "POST", "/v1/users", map[string]any{"users": []map[string]any{{
+		"id": string(id), "name": "Leak " + tok, "image": "https://img.test/" + tok + ".png", "email": tok + "@acme.test",
+		"custom": map[string]any{"t": tok}}}})
+}
+
+// viewer connects a member's socket and records every frame with the phase in which it arrived.
+func (ls *leakSuite) viewer(lc *leakChannel, m leakMember) *leakViewer {
+	t := ls.t
+	tok, err := auth.SignUserToken(ls.Acme.Secret, m.id, time.Hour, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := &leakViewer{leakMember: m, c: ls.N.as(t, ls.Acme, tok)}
+	s := dialSocket(t, ls.N, "")
+	s.send(map[string]string{"type": "auth", "api_key": ls.Acme.APIKey, "token": tok})
+	ok := s.next(5 * time.Second)
+	if ok["type"] != "connection.ok" {
+		t.Fatalf("first frame %v", ok)
+	}
+	v.cursor, _ = ok["cursor"].(string)
+	b, _ := json.Marshal(ok)
+	lc.check(t, m.id, "connection.ok", b)
+	v.ws = s.conn
+	go func() {
+		for {
+			_, b, err := s.conn.Read(context.Background())
+			if err != nil {
+				return
+			}
+			lc.mu.Lock()
+			lc.frames = append(lc.frames, leakFrame{viewer: m.id, phase: lc.phase, body: b})
+			lc.mu.Unlock()
+		}
+	}()
+	return v
+}
+
+// drain waits until no socket of the channel got a frame for a moment, then checks the frames of the phase.
+func (lc *leakChannel) drain(t *testing.T) {
+	t.Helper()
+	last := -1
+	for {
+		time.Sleep(250 * time.Millisecond)
+		lc.mu.Lock()
+		n := len(lc.frames)
+		lc.mu.Unlock()
+		if n == last {
+			break
+		}
+		last = n
+	}
+	lc.mu.Lock()
+	frames := lc.frames
+	lc.frames = nil
+	lc.mu.Unlock()
+	for _, f := range frames {
+		lc.check(t, f.viewer, "a socket frame", f.body)
+	}
+}
+
+func (lc *leakChannel) next(stage string, signer ids.UserID) {
+	lc.mu.Lock()
+	defer lc.mu.Unlock()
+	lc.phase++
+	if stage != "" {
+		lc.stage = stage
+	}
+	if signer != "" {
+		lc.signed[signer] = true
+	}
+}
+
+func (lc *leakChannel) record(id string, parent bool) {
+	lc.mu.Lock()
+	defer lc.mu.Unlock()
+	lc.messages = append(lc.messages, id)
+	if parent {
+		lc.parents = append(lc.parents, id)
+	}
+	if lc.first == "" {
+		lc.first = id
+	}
+}
+
+// session makes every event type that routes make in this slice, as the members of the channel.
+func (ls *leakSuite) session(t *testing.T, lc *leakChannel) {
+	server := ls.N.server(t, ls.Acme)
+	send := func(v *leakViewer, body map[string]any) string {
+		r := v.c.do("POST", lc.path()+"/messages", body)
+		lc.check(t, v.id, "the send answer", r.Body)
+		if r.Status != http.StatusOK {
+			t.Fatalf("%s: %s sends %v: %d %s", lc.preset, v.id, body, r.Status, r.Body)
+		}
+		return r.JSON(t)["id"].(string)
+	}
+	var first string
+	for i, m := range lc.members {
+		v := lc.viewers[m.id]
+		id := send(v, map[string]any{"text": "note " + token("n")})
+		lc.record(id, i == 0)
+		if i == 0 {
+			first = id
+		}
+	}
+	// Restricted messages: every audience option of every party.
+	for _, p := range lc.def.Parties {
+		for _, aud := range lc.def.Audiences[p.Name] {
+			sender := lc.viewers[lc.firstOf(p.Name)]
+			tok := token("sec")
+			lc.mu.Lock()
+			lc.restricted = append(lc.restricted, restricted{tok: tok, sender: sender.id, audience: append([]string{p.Name}, aud...)})
+			lc.mu.Unlock()
+			id := send(sender, map[string]any{"text": "secret " + tok, "audience": aud})
+			lc.record(id, true)
+			// A reply in the restricted thread, by a member of the audience.
+			if replier := lc.firstOf(aud[0]); replier != "" {
+				rid := send(lc.viewers[replier], map[string]any{"text": "reply " + token("r"), "parent_id": id})
+				lc.record(rid, false)
+			}
+		}
+	}
+	a, b := lc.viewers[lc.members[1].id], lc.viewers[lc.members[2].id]
+	lc.record(send(a, map[string]any{"text": "thread " + token("t"), "parent_id": first}), false)
+	lc.record(send(b, map[string]any{"text": "quote " + token("q"), "quoted_message_id": first}), false)
+	lc.record(send(b, map[string]any{"text": "see https://docs.test/a"}), false)
+	for _, m := range lc.members {
+		v := lc.viewers[m.id]
+		for _, c := range []leakCall{
+			{"POST", "/v1/messages/" + first + "/reactions", map[string]any{"type": "like"}},
+			{"POST", lc.path() + "/read", map[string]any{}},
+		} {
+			r := v.c.do(c.method, c.path, c.body)
+			lc.check(t, v.id, c.method+" "+c.path, r.Body)
+		}
+		ws := v.ws
+		for _, typ := range []string{"typing.start", "typing.stop"} {
+			b, _ := json.Marshal(map[string]string{"type": typ, "cid": lc.cid})
+			_ = ws.Write(context.Background(), websocket.MessageText, b)
+		}
+	}
+	// An upload whose original name carries the uploader's canary.
+	name := "notes-" + a.tok + ".jpg"
+	if lc.def.NameGuard == "block" {
+		name = "notes.jpg" // the name guard refuses the canary name; SCN-DSC-016 covers that
+	}
+	up := a.c.upload(lc.cid, name, ls.jpeg)
+	lc.check(t, a.id, "the upload answer", up.Body)
+	if up.Status != http.StatusOK {
+		t.Fatalf("%s: upload %d %s", lc.preset, up.Status, up.Body)
+	}
+	upID := up.JSON(t)["id"].(string)
+	lc.mu.Lock()
+	lc.uploads = append(lc.uploads, upID)
+	lc.mu.Unlock()
+	lc.record(send(a, map[string]any{"text": "file", "attachments": []map[string]any{{"upload_id": upID}}, "confirm_name_guard": true}), false)
+	// Edit, a reaction removal, a delete, a user update, a role change, hide and show.
+	edited := send(a, map[string]any{"text": "draft " + token("d")})
+	lc.record(edited, false)
+	a.c.must(http.StatusOK, "PATCH", "/v1/messages/"+edited, map[string]any{"text": "edited " + token("e")})
+	b.c.do("DELETE", "/v1/messages/"+first+"/reactions?type=like", nil)
+	gone := send(b, map[string]any{"text": "gone " + token("g")})
+	b.c.must(http.StatusOK, "DELETE", "/v1/messages/"+gone, nil)
+	server.must(http.StatusOK, "PATCH", "/v1/users/"+string(a.id), map[string]any{"name": "Leak " + a.tok + " v2"})
+	server.must(http.StatusOK, "PATCH", lc.path()+"/members/"+string(b.id), map[string]any{"channel_role": "moderator"})
+	a.c.must(http.StatusNoContent, "POST", lc.path()+"/hide", map[string]any{})
+	a.c.must(http.StatusNoContent, "POST", lc.path()+"/show", nil)
+	server.must(http.StatusOK, "PATCH", lc.path(), map[string]any{"name": "renamed"})
+}
+
+func (lc *leakChannel) firstOf(party string) ids.UserID {
+	for _, m := range lc.members {
+		if m.party == party {
+			return m.id
+		}
+	}
+	return ""
+}
+
+// crawl calls every crawl-list operation as every member and checks each answer.
+func (ls *leakSuite) crawl(t *testing.T, lc *leakChannel, final bool) {
+	names := make([]string, 0, len(crawlList))
+	for n := range crawlList {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, m := range lc.members {
+		v := lc.viewers[m.id]
+		for _, n := range names {
+			op := crawlList[n]
+			if op.crawl == nil || op.final != final {
+				continue
+			}
+			for _, c := range op.crawl(lc, v) {
+				if n == "signChannel" {
+					lc.drain(t)
+					if slices.Contains(lc.def.Signing, m.party) && !lc.signed[m.id] {
+						lc.next("", m.id)
+					}
+				}
+				var body []byte
+				if c.method == "GET" && strings.HasPrefix(c.path, "/v1/uploads/") && !strings.HasSuffix(c.path, "/report") {
+					_, body, _ = v.c.download(c.path)
+				} else {
+					body = v.c.do(c.method, c.path, c.body).Body
+				}
+				lc.check(t, v.id, n+" "+c.method+" "+c.path, body)
+			}
+		}
+	}
+}
+
+func TestSCN_SEC_001_LeakSuite(t *testing.T) {
+	ls := newLeakSuite(t)
+	for _, lc := range ls.channels {
+		t.Run(lc.preset, func(t *testing.T) {
+			t.Parallel()
+			ls.bind(t, lc)
+			server := ls.N.server(t, ls.Acme)
+			ls.session(t, lc)
+			lc.drain(t)
+			ls.crawl(t, lc, false)
+			lc.drain(t)
+			for _, stage := range lc.def.Stages[1:] {
+				lc.next(stage, "")
+				server.must(http.StatusOK, "POST", lc.path()+"/stage", map[string]any{"stage": stage})
+				lc.drain(t)
+				ls.session(t, lc)
+				lc.drain(t)
+				ls.crawl(t, lc, false)
+				lc.drain(t)
+			}
+			if len(lc.def.Signing) > 0 {
+				signer := lc.viewers[lc.firstOf(lc.def.Signing[0])]
+				lc.next("", signer.id)
+				signer.c.must(http.StatusOK, "POST", lc.path()+"/sign", nil)
+				lc.drain(t)
+				ls.crawl(t, lc, false)
+				lc.drain(t)
+			}
+			// A member joins, members leave, then the channel is truncated and deleted.
+			server.must(http.StatusOK, "POST", lc.path()+"/members", map[string]any{"members": []map[string]any{
+				{"user_id": string(lc.outsider), "party": lc.def.Parties[0].Name}}})
+			lc.drain(t)
+			ls.crawl(t, lc, true)
+			lc.drain(t)
+			server.do("POST", lc.path()+"/truncate", map[string]any{})
+			server.do("DELETE", lc.path(), nil)
+			lc.drain(t)
+		})
+	}
+}
+
+// bind points the clients of a channel's members at a subtest, so that their failures end that subtest.
+func (ls *leakSuite) bind(t *testing.T, lc *leakChannel) {
+	for _, v := range lc.viewers {
+		c := *v.c
+		c.t = t
+		v.c = &c
+	}
+}
+
+// The fault pass (§24.5 step 5): a resolver error for one pair renders that subject hidden to that viewer.
+func TestSCN_SEC_001_FaultPass(t *testing.T) {
+	ls := newLeakSuite(t)
+	for _, lc := range ls.channels {
+		viewer, subject := lc.fullPair()
+		if viewer == "" {
+			continue
+		}
+		lc.drain(t)
+		disclosure.SetFault(ids.CID(lc.cid), viewer, subject)
+		// Under the fault, the subject's canary is forbidden to the viewer.
+		lc.mu.Lock()
+		lc.fault = [2]ids.UserID{viewer, subject}
+		lc.mu.Unlock()
+		ls.session(t, lc)
+		lc.drain(t)
+		ls.crawl(t, lc, false)
+		lc.drain(t)
+		h := lc.viewers[viewer].c.must(http.StatusOK, "GET", lc.path()+"/messages?limit=100", nil)
+		if !strings.Contains(string(h.Body), `"level":"hidden"`) {
+			t.Errorf("%s: under the fault, %s does not see %s as hidden", lc.preset, viewer, subject)
+		}
+		disclosure.SetFault("", "", "")
+	}
+}
+
+// fullPair returns a viewer and another member of a different party that the viewer sees at full.
+func (lc *leakChannel) fullPair() (ids.UserID, ids.UserID) {
+	for _, v := range lc.members {
+		for _, s := range lc.members {
+			if v.party != s.party && lc.def.Matrix[lc.stage][v.party][s.party] == disclosure.Full {
+				return v.id, s.id
+			}
+		}
+	}
+	return "", ""
+}
+
+var volatile = regexp.MustCompile(`"(id|seq|created_at|updated_at|request_id|cursor|last_read_at|last_message_at|members_version|\$schema)":("[^"]*"|[0-9]+)`)
+
+// normalize removes request IDs, times and generated IDs, and replaces the ID under test.
+func normalize(body []byte, id string) string {
+	s := strings.ReplaceAll(string(body), id, "<ID>")
+	return volatile.ReplaceAllString(s, `"$1":"-"`)
+}
+
+// SCN-DSC-017: an input that takes a user reference answers the same for a member that the caller sees below
+// full and for a user who is not a member.
+func TestSCN_DSC_017_OraclePass(t *testing.T) {
+	ls := newLeakSuite(t)
+	for _, lc := range ls.channels {
+		viewer, subject := lc.belowFullPair()
+		if viewer == "" {
+			continue
+		}
+		v := lc.viewers[viewer]
+		first := v.c.must(http.StatusOK, "POST", lc.path()+"/messages", map[string]any{"text": "anchor"}).JSON(t)["id"].(string)
+		inputs := []func(id string) leakCall{
+			func(id string) leakCall { return leakCall{"GET", "/v1/channels?member=" + id, nil} },
+			func(id string) leakCall { return leakCall{"GET", "/v1/search?query=anchor&user_id=" + id, nil} },
+			func(id string) leakCall {
+				return leakCall{"GET", "/v1/search?query=anchor&cid=" + url.QueryEscape(lc.cid) + "&user_id=" + id, nil}
+			},
+			func(id string) leakCall {
+				return leakCall{"POST", lc.path() + "/messages", map[string]any{"text": "ping", "mentions": []string{id}}}
+			},
+			func(id string) leakCall {
+				return leakCall{"POST", lc.path() + "/members", map[string]any{"members": []map[string]any{{"user_id": id}}}}
+			},
+			func(id string) leakCall { return leakCall{"DELETE", lc.path() + "/members/" + id, nil} },
+			func(id string) leakCall {
+				return leakCall{"PATCH", lc.path() + "/members/" + id, map[string]any{"channel_role": "member"}}
+			},
+			func(id string) leakCall {
+				return leakCall{"PUT", lc.path() + "/members/" + id + "/party", map[string]any{"party": lc.def.Parties[0].Name}}
+			},
+			func(id string) leakCall {
+				return leakCall{"POST", "/v1/messages/" + first + "/reactions", map[string]any{"type": "x", "user_id": id}}
+			},
+			func(id string) leakCall {
+				return leakCall{"DELETE", "/v1/messages/" + first + "/reactions?type=x&user_id=" + id, nil}
+			},
+			func(id string) leakCall { return leakCall{"POST", "/v1/mutes", map[string]any{"user_id": id}} },
+			func(id string) leakCall { return leakCall{"DELETE", "/v1/mutes?user_id=" + id, nil} },
+			func(id string) leakCall { return leakCall{"POST", "/v1/blocks", map[string]any{"user_id": id}} },
+			func(id string) leakCall { return leakCall{"DELETE", "/v1/blocks?user_id=" + id, nil} },
+			func(id string) leakCall { return leakCall{"GET", lc.path() + "?as_user=" + id, nil} },
+			func(id string) leakCall {
+				return leakCall{"POST", "/v1/channels", map[string]any{"type": lc.typ, "id": "o" + token(""), "members": []map[string]any{{"user_id": id}}}}
+			},
+		}
+		for _, in := range inputs {
+			real, other := in(string(subject)), in(string(lc.outsider))
+			a := v.c.do(real.method, real.path, real.body)
+			b := v.c.do(other.method, other.path, other.body)
+			if a.Status != b.Status || normalize(a.Body, string(subject)) != normalize(b.Body, string(lc.outsider)) {
+				t.Errorf("%s: %s %s answers differently for a hidden member and a non-member:\n%d %s\n%d %s",
+					lc.preset, real.method, real.path, a.Status, a.Body, b.Status, b.Body)
+			}
+		}
+		// The upload route takes the uploader as user_id.
+		a := v.c.upload(lc.cid+"&user_id="+string(subject), "a.jpg", ls.jpeg)
+		b := v.c.upload(lc.cid+"&user_id="+string(lc.outsider), "a.jpg", ls.jpeg)
+		if a.Status != b.Status {
+			t.Errorf("%s: upload with user_id answers %d and %d", lc.preset, a.Status, b.Status)
+		}
+	}
+	// A distinct channel request on a policy type is refused; the distinct hash is keyed.
+	ls.Server.must(http.StatusBadRequest, "POST", "/v1/channels", map[string]any{"type": "review",
+		"members": []map[string]any{{"user_id": string(ana), "party": "author"}, {"user_id": string(rae), "party": "reviewer"}}})
+	ls.Server.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": "messaging", "members": members("ana", "ben")})
+	var stored string
+	ls.Must(t, func(ctx context.Context) error {
+		return dbRow(ctx, `SELECT distinct_hash FROM channels WHERE type = 'messaging' AND distinct_hash IS NOT NULL LIMIT 1`, nil, &stored)
+	})
+	set := []string{string(testkit.ID("ana")), string(testkit.ID("ben"))}
+	sort.Strings(set)
+	plain := sha256.Sum256([]byte(strings.Join(set, "\n")))
+	plain2 := sha256.Sum256([]byte(strings.Join(set, ",")))
+	if stored == "" || stored == hex.EncodeToString(plain[:]) || stored == hex.EncodeToString(plain2[:]) {
+		t.Fatalf("the distinct hash %q is empty or an unkeyed hash of the member set", stored)
+	}
+}
+
+// belowFullPair returns a viewer and a member that the viewer sees below full.
+func (lc *leakChannel) belowFullPair() (ids.UserID, ids.UserID) {
+	for _, v := range lc.members {
+		for _, s := range lc.members {
+			if v.id != s.id && lc.def.Matrix[lc.stage][v.party][s.party] != disclosure.Full {
+				return v.id, s.id
+			}
+		}
+	}
+	return "", ""
+}

@@ -196,6 +196,11 @@ const (
 	needAccount // any signed-in dashboard account
 )
 
+// String is the x-parley-caller value of the OpenAPI document: who may call the operation.
+func (r requirement) String() string {
+	return [...]string{"app", "server", "user", "instance_admin", "account"}[r]
+}
+
 func (s *Server) require(api huma.API, need requirement) func(huma.Context, func(huma.Context)) {
 	return func(hc huma.Context, next func(huma.Context)) {
 		c := CallerFrom(hc.Context())

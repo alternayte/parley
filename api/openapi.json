@@ -5416,7 +5416,8 @@
         "summary": "Get the signed-in dashboard account and its apps",
         "tags": [
           "Dashboard"
-        ]
+        ],
+        "x-parley-caller": "account"
       }
     },
     "/v1/apps": {
@@ -5452,7 +5453,8 @@
         "summary": "List the apps that the account can open",
         "tags": [
           "Dashboard"
-        ]
+        ],
+        "x-parley-caller": "account"
       },
       "post": {
         "operationId": "createApp",
@@ -5496,7 +5498,8 @@
         "summary": "Create an app",
         "tags": [
           "Dashboard"
-        ]
+        ],
+        "x-parley-caller": "instance_admin"
       }
     },
     "/v1/apps/{app_id}": {
@@ -5545,7 +5548,8 @@
         "summary": "Get an app",
         "tags": [
           "Dashboard"
-        ]
+        ],
+        "x-parley-caller": "account"
       },
       "patch": {
         "operationId": "updateApp",
@@ -5602,7 +5606,8 @@
         "summary": "Rename, suspend, reactivate or delete an app",
         "tags": [
           "Dashboard"
-        ]
+        ],
+        "x-parley-caller": "instance_admin"
       }
     },
     "/v1/apps/{app_id}/dev-tokens": {
@@ -5661,7 +5666,8 @@
         "summary": "Create a user token for tests and examples",
         "tags": [
           "Dashboard"
-        ]
+        ],
+        "x-parley-caller": "account"
       }
     },
     "/v1/apps/{app_id}/revoke-tokens": {
@@ -5703,7 +5709,8 @@
         "summary": "Make every user token issued before now invalid",
         "tags": [
           "Dashboard"
-        ]
+        ],
+        "x-parley-caller": "account"
       }
     },
     "/v1/apps/{app_id}/secrets": {
@@ -5752,7 +5759,8 @@
         "summary": "List the secrets of an app (last four characters only)",
         "tags": [
           "Dashboard"
-        ]
+        ],
+        "x-parley-caller": "account"
       },
       "post": {
         "operationId": "addAppSecret",
@@ -5799,7 +5807,8 @@
         "summary": "Add a second secret for rotation",
         "tags": [
           "Dashboard"
-        ]
+        ],
+        "x-parley-caller": "account"
       }
     },
     "/v1/apps/{app_id}/secrets/{secret_id}": {
@@ -5850,7 +5859,8 @@
         "summary": "Revoke a secret",
         "tags": [
           "Dashboard"
-        ]
+        ],
+        "x-parley-caller": "account"
       }
     },
     "/v1/apps/{app_id}/settings": {
@@ -5911,7 +5921,8 @@
         "summary": "Change app settings",
         "tags": [
           "Dashboard"
-        ]
+        ],
+        "x-parley-caller": "account"
       }
     },
     "/v1/apps/{app_id}/settings/history": {
@@ -5960,7 +5971,8 @@
         "summary": "List the settings history of an app",
         "tags": [
           "Dashboard"
-        ]
+        ],
+        "x-parley-caller": "account"
       }
     },
     "/v1/blocks": {
@@ -6007,7 +6019,8 @@
         "summary": "Unblock a user",
         "tags": [
           "Mutes and blocks"
-        ]
+        ],
+        "x-parley-caller": "user"
       },
       "post": {
         "description": "The blocked user cannot send in a distinct 1:1 channel with the caller. In channels without a policy, the caller gets seq.skip for the blocked user's messages. In a policy channel, a block applies only to a member whom the caller sees at full there; flag or report a message to act on other members.",
@@ -6050,7 +6063,8 @@
         "summary": "Block a user",
         "tags": [
           "Mutes and blocks"
-        ]
+        ],
+        "x-parley-caller": "user"
       }
     },
     "/v1/channel-types": {
@@ -6091,7 +6105,8 @@
         "summary": "List channel types",
         "tags": [
           "Channel types"
-        ]
+        ],
+        "x-parley-caller": "app"
       },
       "post": {
         "operationId": "createChannelType",
@@ -6140,7 +6155,8 @@
         "summary": "Create a channel type",
         "tags": [
           "Channel types"
-        ]
+        ],
+        "x-parley-caller": "server"
       }
     },
     "/v1/channel-types-defaults": {
@@ -6181,7 +6197,8 @@
         "summary": "Get the default configuration of a new channel type",
         "tags": [
           "Channel types"
-        ]
+        ],
+        "x-parley-caller": "app"
       }
     },
     "/v1/channel-types/{name}": {
@@ -6226,7 +6243,8 @@
         "summary": "Delete a channel type that has no channels",
         "tags": [
           "Channel types"
-        ]
+        ],
+        "x-parley-caller": "server"
       },
       "get": {
         "operationId": "getChannelType",
@@ -6276,7 +6294,8 @@
         "summary": "Get a channel type",
         "tags": [
           "Channel types"
-        ]
+        ],
+        "x-parley-caller": "app"
       },
       "put": {
         "operationId": "updateChannelType",
@@ -6336,7 +6355,8 @@
         "summary": "Replace the configuration of a channel type",
         "tags": [
           "Channel types"
-        ]
+        ],
+        "x-parley-caller": "server"
       }
     },
     "/v1/channels": {
@@ -6506,7 +6526,8 @@
         "summary": "List the caller's channels with filters, sorts and a cursor",
         "tags": [
           "Channels"
-        ]
+        ],
+        "x-parley-caller": "app"
       },
       "post": {
         "operationId": "createChannel",
@@ -6555,7 +6576,8 @@
         "summary": "Create a channel by type and ID, or get or create the distinct channel of a member set",
         "tags": [
           "Channels"
-        ]
+        ],
+        "x-parley-caller": "app"
       }
     },
     "/v1/channels/{type}/{id}": {
@@ -6609,7 +6631,8 @@
         "summary": "Soft delete a channel",
         "tags": [
           "Channels"
-        ]
+        ],
+        "x-parley-caller": "app"
       },
       "get": {
         "operationId": "getChannel",
@@ -6679,7 +6702,8 @@
         "summary": "Get a channel with the caller's membership, the last message and members",
         "tags": [
           "Channels"
-        ]
+        ],
+        "x-parley-caller": "app"
       },
       "patch": {
         "operationId": "updateChannel",
@@ -6748,7 +6772,8 @@
         "summary": "Change the name, image, custom data or frozen state of a channel",
         "tags": [
           "Channels"
-        ]
+        ],
+        "x-parley-caller": "app"
       }
     },
     "/v1/channels/{type}/{id}/hide": {
@@ -6802,7 +6827,8 @@
         "summary": "Hide the channel for the caller until a new message arrives",
         "tags": [
           "Channels"
-        ]
+        ],
+        "x-parley-caller": "user"
       }
     },
     "/v1/channels/{type}/{id}/members": {
@@ -6874,7 +6900,8 @@
         "summary": "List the members of a channel that the caller may see",
         "tags": [
           "Channels"
-        ]
+        ],
+        "x-parley-caller": "app"
       },
       "post": {
         "operationId": "addChannelMembers",
@@ -6943,7 +6970,8 @@
         "summary": "Add members to a channel",
         "tags": [
           "Channels"
-        ]
+        ],
+        "x-parley-caller": "app"
       }
     },
     "/v1/channels/{type}/{id}/members/{user_id}": {
@@ -7007,7 +7035,8 @@
         "summary": "Remove a member, or leave the channel",
         "tags": [
           "Channels"
-        ]
+        ],
+        "x-parley-caller": "app"
       },
       "patch": {
         "operationId": "setChannelMemberRole",
@@ -7086,7 +7115,8 @@
         "summary": "Change the channel role of a member",
         "tags": [
           "Channels"
-        ]
+        ],
+        "x-parley-caller": "app"
       }
     },
     "/v1/channels/{type}/{id}/members/{user_id}/party": {
@@ -7167,7 +7197,8 @@
         "summary": "Move a member to another party, when no viewer sees the member at a lower level",
         "tags": [
           "Disclosure"
-        ]
+        ],
+        "x-parley-caller": "app"
       }
     },
     "/v1/channels/{type}/{id}/messages": {
@@ -7281,7 +7312,8 @@
         "summary": "Read one page of channel history by seq",
         "tags": [
           "Messages"
-        ]
+        ],
+        "x-parley-caller": "app"
       },
       "post": {
         "operationId": "sendMessage",
@@ -7350,7 +7382,8 @@
         "summary": "Send a message",
         "tags": [
           "Messages"
-        ]
+        ],
+        "x-parley-caller": "app"
       }
     },
     "/v1/channels/{type}/{id}/policy/upgrade": {
@@ -7421,7 +7454,8 @@
         "summary": "Move a policy channel to a newer version of its template, when nothing goes down",
         "tags": [
           "Disclosure"
-        ]
+        ],
+        "x-parley-caller": "app"
       }
     },
     "/v1/channels/{type}/{id}/read": {
@@ -7492,7 +7526,8 @@
         "summary": "Mark the channel read up to a seq or the latest message",
         "tags": [
           "Channels"
-        ]
+        ],
+        "x-parley-caller": "user"
       }
     },
     "/v1/channels/{type}/{id}/show": {
@@ -7546,7 +7581,8 @@
         "summary": "Show a hidden channel again",
         "tags": [
           "Channels"
-        ]
+        ],
+        "x-parley-caller": "user"
       }
     },
     "/v1/channels/{type}/{id}/sign": {
@@ -7607,7 +7643,8 @@
         "summary": "Reveal the caller to every member of a policy channel. Signing cannot be undone.",
         "tags": [
           "Disclosure"
-        ]
+        ],
+        "x-parley-caller": "user"
       }
     },
     "/v1/channels/{type}/{id}/stage": {
@@ -7678,7 +7715,8 @@
         "summary": "Move a policy channel to a later stage",
         "tags": [
           "Disclosure"
-        ]
+        ],
+        "x-parley-caller": "app"
       }
     },
     "/v1/channels/{type}/{id}/truncate": {
@@ -7732,7 +7770,8 @@
         "summary": "Remove every message of a standard channel",
         "tags": [
           "Channels"
-        ]
+        ],
+        "x-parley-caller": "app"
       }
     },
     "/v1/channels/{type}/{id}/uploads": {
@@ -7828,7 +7867,8 @@
         "summary": "Upload a file to a channel",
         "tags": [
           "Files"
-        ]
+        ],
+        "x-parley-caller": "app"
       }
     },
     "/v1/connect": {
@@ -7902,7 +7942,8 @@
         "summary": "Get the unread totals and the newest channels of the caller",
         "tags": [
           "Channels"
-        ]
+        ],
+        "x-parley-caller": "user"
       }
     },
     "/v1/me": {
@@ -7943,7 +7984,8 @@
         "summary": "Get the user of the token",
         "tags": [
           "Users"
-        ]
+        ],
+        "x-parley-caller": "user"
       }
     },
     "/v1/media/{signed_id}": {
@@ -8013,7 +8055,8 @@
         "summary": "Get a preview image that Parley fetched and cleaned",
         "tags": [
           "Files"
-        ]
+        ],
+        "x-parley-caller": "public"
       }
     },
     "/v1/messages/{message_id}": {
@@ -8075,7 +8118,8 @@
         "summary": "Delete a message (soft for clients)",
         "tags": [
           "Messages"
-        ]
+        ],
+        "x-parley-caller": "app"
       },
       "get": {
         "operationId": "getMessage",
@@ -8136,7 +8180,8 @@
         "summary": "Get a message",
         "tags": [
           "Messages"
-        ]
+        ],
+        "x-parley-caller": "app"
       },
       "patch": {
         "operationId": "updateMessage",
@@ -8196,7 +8241,8 @@
         "summary": "Edit the text or custom data of a message",
         "tags": [
           "Messages"
-        ]
+        ],
+        "x-parley-caller": "app"
       }
     },
     "/v1/messages/{message_id}/reactions": {
@@ -8270,7 +8316,8 @@
         "summary": "Remove a reaction from a message",
         "tags": [
           "Messages"
-        ]
+        ],
+        "x-parley-caller": "app"
       },
       "post": {
         "operationId": "addReaction",
@@ -8330,7 +8377,8 @@
         "summary": "Add a reaction to a message",
         "tags": [
           "Messages"
-        ]
+        ],
+        "x-parley-caller": "app"
       }
     },
     "/v1/messages/{message_id}/replies": {
@@ -8415,7 +8463,8 @@
         "summary": "List the replies of a thread, oldest first",
         "tags": [
           "Messages"
-        ]
+        ],
+        "x-parley-caller": "app"
       }
     },
     "/v1/mutes": {
@@ -8473,7 +8522,8 @@
         "summary": "Unmute a channel or a user",
         "tags": [
           "Mutes and blocks"
-        ]
+        ],
+        "x-parley-caller": "user"
       },
       "post": {
         "description": "A muted channel counts no unread and gives no push. A muted user's messages give no push. In a policy channel, a user mute applies only to a member whom the caller sees at full there.",
@@ -8516,7 +8566,8 @@
         "summary": "Mute a channel or a user",
         "tags": [
           "Mutes and blocks"
-        ]
+        ],
+        "x-parley-caller": "user"
       }
     },
     "/v1/policy-presets": {
@@ -8557,7 +8608,8 @@
         "summary": "List the policy presets that an app can copy",
         "tags": [
           "Policy templates"
-        ]
+        ],
+        "x-parley-caller": "app"
       }
     },
     "/v1/policy-templates": {
@@ -8598,7 +8650,8 @@
         "summary": "List the policy templates of the app",
         "tags": [
           "Policy templates"
-        ]
+        ],
+        "x-parley-caller": "app"
       },
       "post": {
         "operationId": "createPolicyTemplate",
@@ -8647,7 +8700,8 @@
         "summary": "Create a policy template from a definition or a preset",
         "tags": [
           "Policy templates"
-        ]
+        ],
+        "x-parley-caller": "server"
       }
     },
     "/v1/policy-templates/validate": {
@@ -8698,7 +8752,8 @@
         "summary": "Validate a policy definition and list every problem",
         "tags": [
           "Policy templates"
-        ]
+        ],
+        "x-parley-caller": "app"
       }
     },
     "/v1/policy-templates/{template_id}": {
@@ -8750,7 +8805,8 @@
         "summary": "Get a policy template with its latest version",
         "tags": [
           "Policy templates"
-        ]
+        ],
+        "x-parley-caller": "app"
       }
     },
     "/v1/policy-templates/{template_id}/versions": {
@@ -8802,7 +8858,8 @@
         "summary": "List the versions of a policy template",
         "tags": [
           "Policy templates"
-        ]
+        ],
+        "x-parley-caller": "app"
       },
       "post": {
         "operationId": "addPolicyVersion",
@@ -8862,7 +8919,8 @@
         "summary": "Add a version to a policy template. Channels keep their snapshot until a policy upgrade.",
         "tags": [
           "Policy templates"
-        ]
+        ],
+        "x-parley-caller": "server"
       }
     },
     "/v1/policy-templates/{template_id}/versions/{version}": {
@@ -8924,7 +8982,8 @@
         "summary": "Get one version of a policy template",
         "tags": [
           "Policy templates"
-        ]
+        ],
+        "x-parley-caller": "app"
       }
     },
     "/v1/search": {
@@ -9049,7 +9108,8 @@
         "summary": "Search the messages that the caller can see",
         "tags": [
           "Search"
-        ]
+        ],
+        "x-parley-caller": "app"
       }
     },
     "/v1/setup": {
@@ -9081,7 +9141,8 @@
         "summary": "Report whether the instance needs its first admin",
         "tags": [
           "Dashboard"
-        ]
+        ],
+        "x-parley-caller": "public"
       },
       "post": {
         "operationId": "completeSetup",
@@ -9121,7 +9182,8 @@
         "summary": "Create the first instance admin from the one-time setup link",
         "tags": [
           "Dashboard"
-        ]
+        ],
+        "x-parley-caller": "public"
       }
     },
     "/v1/sync": {
@@ -9173,7 +9235,8 @@
         "summary": "Get the events that the caller missed since a cursor",
         "tags": [
           "Channels"
-        ]
+        ],
+        "x-parley-caller": "user"
       }
     },
     "/v1/uploads/{upload_id}": {
@@ -9248,7 +9311,8 @@
         "summary": "Download an upload",
         "tags": [
           "Files"
-        ]
+        ],
+        "x-parley-caller": "app"
       }
     },
     "/v1/uploads/{upload_id}/report": {
@@ -9300,7 +9364,8 @@
         "summary": "Read the scrub report and the original name of an upload (the uploader and auditors only)",
         "tags": [
           "Files"
-        ]
+        ],
+        "x-parley-caller": "app"
       }
     },
     "/v1/users": {
@@ -9351,7 +9416,8 @@
         "summary": "Create or replace up to 100 users",
         "tags": [
           "Users"
-        ]
+        ],
+        "x-parley-caller": "server"
       }
     },
     "/v1/users/{user_id}": {
@@ -9404,7 +9470,8 @@
         "summary": "Get a user",
         "tags": [
           "Users"
-        ]
+        ],
+        "x-parley-caller": "server"
       },
       "patch": {
         "operationId": "updateUser",
@@ -9465,7 +9532,8 @@
         "summary": "Change only the given fields of a user",
         "tags": [
           "Users"
-        ]
+        ],
+        "x-parley-caller": "server"
       }
     },
     "/v1/users/{user_id}/contacts": {
@@ -9518,7 +9586,8 @@
         "summary": "Get the users whom a user may start a channel with",
         "tags": [
           "Users"
-        ]
+        ],
+        "x-parley-caller": "server"
       },
       "put": {
         "operationId": "setUserContacts",
@@ -9579,7 +9648,8 @@
         "summary": "Replace the users whom a user may start a channel with",
         "tags": [
           "Users"
-        ]
+        ],
+        "x-parley-caller": "server"
       }
     },
     "/v1/users/{user_id}/deactivate": {
@@ -9632,7 +9702,8 @@
         "summary": "Stop a user from using the app",
         "tags": [
           "Users"
-        ]
+        ],
+        "x-parley-caller": "server"
       }
     },
     "/v1/users/{user_id}/reactivate": {
@@ -9685,7 +9756,8 @@
         "summary": "Restore a deactivated user",
         "tags": [
           "Users"
-        ]
+        ],
+        "x-parley-caller": "server"
       }
     },
     "/v1/users/{user_id}/revoke-tokens": {
@@ -9738,7 +9810,8 @@
         "summary": "Make the user's tokens issued before now invalid",
         "tags": [
           "Users"
-        ]
+        ],
+        "x-parley-caller": "server"
       }
     }
   }

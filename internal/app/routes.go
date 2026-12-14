@@ -10,6 +10,10 @@ import (
 // handle registers one operation with a caller requirement and maps errors to problems.
 func handle[I, O any](s *Server, api huma.API, need requirement, op huma.Operation, fn func(ctx context.Context, c *Caller, in *I) (*O, error)) {
 	op.Middlewares = append(op.Middlewares, s.require(api, need))
+	if op.Extensions == nil {
+		op.Extensions = map[string]any{}
+	}
+	op.Extensions["x-parley-caller"] = need.String()
 	if op.Security == nil {
 		switch need {
 		case needInstanceAdmin, needAccount:
@@ -34,6 +38,10 @@ func handle[I, O any](s *Server, api huma.API, need requirement, op huma.Operati
 // handlePublic registers an operation that needs no caller.
 func handlePublic[I, O any](s *Server, api huma.API, op huma.Operation, fn func(ctx context.Context, in *I) (*O, error)) {
 	op.Security = []map[string][]string{}
+	if op.Extensions == nil {
+		op.Extensions = map[string]any{}
+	}
+	op.Extensions["x-parley-caller"] = "public"
 	huma.Register(api, op, func(ctx context.Context, in *I) (*O, error) {
 		out, err := fn(ctx, in)
 		if err != nil {
