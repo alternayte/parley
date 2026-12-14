@@ -14,6 +14,7 @@ import (
 	"github.com/alternayte/parley/internal/events"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
+	"github.com/alternayte/parley/internal/notifications"
 	"github.com/alternayte/parley/internal/records"
 	"github.com/alternayte/parley/internal/users"
 )
@@ -269,6 +270,45 @@ func eventsFor(ctx context.Context, keys *apps.Keyring, r events.Row, viewers []
 			e := base
 			e.CID = r.Refs["cid"]
 			for _, v := range viewers {
+				if err := put(v, e); err != nil {
+					return err
+				}
+			}
+		case events.NotificationNew:
+			id, err := uuid.Parse(r.Refs["notification_id"])
+			if err != nil {
+				return err
+			}
+			n, err := notifications.Get(ctx, r.AppID, id)
+			if errors.Is(err, notifications.ErrNotFound) {
+				return nil // deleted since: the client learns it from notification.deleted
+			}
+			if err != nil {
+				return err
+			}
+			for _, v := range viewers {
+				// A member viewer sees only its own listed notifications.
+				if !v.backend() && (v.UserID != n.UserID || !n.Listed) {
+					continue
+				}
+				list, err := Notifications(ctx, keys, r.AppID, v, []*notifications.Notification{n})
+				if err != nil {
+					return err
+				}
+				e := base
+				e.Notification = &list[0]
+				if err := put(v, e); err != nil {
+					return err
+				}
+			}
+		case events.NotificationRead, events.NotificationDeleted:
+			for _, v := range viewers {
+				if !v.backend() && string(v.UserID) != r.UserID {
+					continue
+				}
+				e := base
+				e.NotificationID = r.Refs["notification_id"]
+				e.All = r.Refs["all"] == "true"
 				if err := put(v, e); err != nil {
 					return err
 				}

@@ -23,6 +23,7 @@ import (
 	"github.com/alternayte/parley/internal/hooks"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
+	"github.com/alternayte/parley/internal/notifications"
 	"github.com/alternayte/parley/internal/privacy"
 	"github.com/alternayte/parley/internal/records"
 	"github.com/alternayte/parley/internal/records/export"
@@ -159,6 +160,12 @@ func TestSCN_CORE_011_RowLevelSecurityIsolatesApps(t *testing.T) {
 				return err
 			}
 			if _, _, err := privacy.DeleteUser(ctx, f.Keys, a.ID(), "rls-gone", privacy.ModeHard, "server"); err != nil {
+				return err
+			}
+			if _, err := notifications.Create(ctx, a.ID(), notifications.Input{UserIDs: []ids.UserID{user}, Category: "rls", Title: "rls"}); err != nil {
+				return err
+			}
+			if err := notifications.SetPrefs(ctx, a.ID(), user, []notifications.Pref{{Category: "rls", InApp: true}}); err != nil {
 				return err
 			}
 			if err := audit.App(ctx, a.ID(), "server", "test.row", "rls", nil); err != nil {

@@ -609,14 +609,20 @@ type BlocklistRef struct {
 
 // BridgePayload defines model for BridgePayload.
 type BridgePayload struct {
-	AppId       string     `json:"app_id"`
-	Channel     *Channel   `json:"channel,omitempty"`
-	Cid         *string    `json:"cid,omitempty"`
-	CreatedAt   *time.Time `json:"created_at,omitempty"`
-	EventId     int64      `json:"event_id"`
-	LastReadSeq *int64     `json:"last_read_seq,omitempty"`
-	Member      *Member    `json:"member,omitempty"`
-	Message     *Message   `json:"message,omitempty"`
+	// All notification.read: every notification of the user is read
+	All          *bool         `json:"all,omitempty"`
+	AppId        string        `json:"app_id"`
+	Channel      *Channel      `json:"channel,omitempty"`
+	Cid          *string       `json:"cid,omitempty"`
+	CreatedAt    *time.Time    `json:"created_at,omitempty"`
+	EventId      int64         `json:"event_id"`
+	LastReadSeq  *int64        `json:"last_read_seq,omitempty"`
+	Member       *Member       `json:"member,omitempty"`
+	Message      *Message      `json:"message,omitempty"`
+	Notification *Notification `json:"notification,omitempty"`
+
+	// NotificationId notification.read and notification.deleted: the notification
+	NotificationId *string `json:"notification_id,omitempty"`
 
 	// Online user.presence.changed: the new state
 	Online *bool `json:"online,omitempty"`
@@ -1147,12 +1153,18 @@ type ErrorResponse struct {
 
 // Event defines model for Event.
 type Event struct {
-	Channel     *Channel   `json:"channel,omitempty"`
-	Cid         *string    `json:"cid,omitempty"`
-	CreatedAt   *time.Time `json:"created_at,omitempty"`
-	LastReadSeq *int64     `json:"last_read_seq,omitempty"`
-	Member      *Member    `json:"member,omitempty"`
-	Message     *Message   `json:"message,omitempty"`
+	// All notification.read: every notification of the user is read
+	All          *bool         `json:"all,omitempty"`
+	Channel      *Channel      `json:"channel,omitempty"`
+	Cid          *string       `json:"cid,omitempty"`
+	CreatedAt    *time.Time    `json:"created_at,omitempty"`
+	LastReadSeq  *int64        `json:"last_read_seq,omitempty"`
+	Member       *Member       `json:"member,omitempty"`
+	Message      *Message      `json:"message,omitempty"`
+	Notification *Notification `json:"notification,omitempty"`
+
+	// NotificationId notification.read and notification.deleted: the notification
+	NotificationId *string `json:"notification_id,omitempty"`
 
 	// Online user.presence.changed: the new state
 	Online *bool `json:"online,omitempty"`
@@ -1429,6 +1441,12 @@ type Inbox struct {
 
 	// UnreadChannels Channels that are not muted and have unread messages
 	UnreadChannels int64 `json:"unread_channels"`
+
+	// UnreadNotifications Notifications that are not read
+	UnreadNotifications int64 `json:"unread_notifications"`
+
+	// UnseenNotifications Notifications that are not seen and not read
+	UnseenNotifications int64 `json:"unseen_notifications"`
 }
 
 // Ingest defines model for Ingest.
@@ -1658,6 +1676,105 @@ type MuteInBody struct {
 
 	// UserId The user to mute. Give cid or user_id.
 	UserId *string `json:"user_id,omitempty"`
+}
+
+// Notification defines model for Notification.
+type Notification struct {
+	Actor     *Participant `json:"actor,omitempty"`
+	Body      string       `json:"body"`
+	Category  string       `json:"category"`
+	Cid       *string      `json:"cid,omitempty"`
+	CreatedAt time.Time    `json:"created_at"`
+	Data      interface{}  `json:"data"`
+	ExpiresAt time.Time    `json:"expires_at"`
+	GroupKey  *string      `json:"group_key,omitempty"`
+	Id        string       `json:"id"`
+	ReadAt    *time.Time   `json:"read_at,omitempty"`
+	SeenAt    *time.Time   `json:"seen_at,omitempty"`
+	Title     string       `json:"title"`
+	Url       *string      `json:"url,omitempty"`
+}
+
+// NotificationCreate defines model for NotificationCreate.
+type NotificationCreate struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string `json:"$schema,omitempty"`
+
+	// ActorUserId The user who caused the notification
+	ActorUserId *string `json:"actor_user_id,omitempty"`
+	Body        *string `json:"body,omitempty"`
+
+	// Category Users turn categories on and off in their preferences
+	Category string `json:"category"`
+
+	// Cid The channel of the notification. With cid, the actor renders through that channel's view for each recipient; without it, at full. A notification about a policy channel must set cid.
+	Cid *string `json:"cid,omitempty"`
+
+	// Data Customer data, at most 5 KB
+	Data interface{} `json:"data,omitempty"`
+
+	// ExpiresAt Default: 90 days after the create
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+
+	// GroupKey A new notification with the same key replaces the recipient's unread one
+	GroupKey *string `json:"group_key,omitempty"`
+	Title    string  `json:"title"`
+
+	// Url A link that the client opens
+	Url *string `json:"url,omitempty"`
+
+	// UserIds The recipients
+	UserIds *[]string `json:"user_ids"`
+}
+
+// NotificationCreated defines model for NotificationCreated.
+type NotificationCreated struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string `json:"$schema,omitempty"`
+
+	// Created Notifications stored
+	Created int64 `json:"created"`
+
+	// Missing Recipients that do not exist or are deleted: they get nothing
+	Missing *[]string `json:"missing"`
+}
+
+// NotificationMark defines model for NotificationMark.
+type NotificationMark struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string `json:"$schema,omitempty"`
+
+	// All Mark every notification of the caller
+	All *bool `json:"all,omitempty"`
+
+	// Ids The notifications to mark
+	Ids *[]string `json:"ids"`
+}
+
+// NotificationPage defines model for NotificationPage.
+type NotificationPage struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string `json:"$schema,omitempty"`
+
+	// Next The cursor of the next page
+	Next          *string         `json:"next,omitempty"`
+	Notifications *[]Notification `json:"notifications"`
+}
+
+// NotificationPref defines model for NotificationPref.
+type NotificationPref struct {
+	// Category A notification category, or messages for chat messages (push and email digests)
+	Category string `json:"category"`
+	Email    bool   `json:"email"`
+	InApp    bool   `json:"in_app"`
+	Push     bool   `json:"push"`
+}
+
+// NotificationPrefs defines model for NotificationPrefs.
+type NotificationPrefs struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema      *string             `json:"$schema,omitempty"`
+	Preferences *[]NotificationPref `json:"preferences"`
 }
 
 // Participant defines model for Participant.
@@ -2385,13 +2502,19 @@ type WebhookList struct {
 
 // WebhookPayload defines model for WebhookPayload.
 type WebhookPayload struct {
-	Channel     *Channel   `json:"channel,omitempty"`
-	Cid         *string    `json:"cid,omitempty"`
-	CreatedAt   *time.Time `json:"created_at,omitempty"`
-	EventId     int64      `json:"event_id"`
-	LastReadSeq *int64     `json:"last_read_seq,omitempty"`
-	Member      *Member    `json:"member,omitempty"`
-	Message     *Message   `json:"message,omitempty"`
+	// All notification.read: every notification of the user is read
+	All          *bool         `json:"all,omitempty"`
+	Channel      *Channel      `json:"channel,omitempty"`
+	Cid          *string       `json:"cid,omitempty"`
+	CreatedAt    *time.Time    `json:"created_at,omitempty"`
+	EventId      int64         `json:"event_id"`
+	LastReadSeq  *int64        `json:"last_read_seq,omitempty"`
+	Member       *Member       `json:"member,omitempty"`
+	Message      *Message      `json:"message,omitempty"`
+	Notification *Notification `json:"notification,omitempty"`
+
+	// NotificationId notification.read and notification.deleted: the notification
+	NotificationId *string `json:"notification_id,omitempty"`
 
 	// Online user.presence.changed: the new state
 	Online *bool `json:"online,omitempty"`
@@ -2688,6 +2811,18 @@ type UnmuteParams struct {
 	UserId *string `form:"user_id,omitempty" json:"user_id,omitempty"`
 }
 
+// ListNotificationsParams defines parameters for ListNotifications.
+type ListNotificationsParams struct {
+	Category *string `form:"category,omitempty" json:"category,omitempty"`
+
+	// Unread Only notifications that are not read
+	Unread *bool   `form:"unread,omitempty" json:"unread,omitempty"`
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit At most 100; default 30
+	Limit *int64 `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // SearchMessagesParams defines parameters for SearchMessages.
 type SearchMessagesParams struct {
 	// AsUser With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.
@@ -2878,6 +3013,18 @@ type AddReactionJSONRequestBody = ReactionInBody
 
 // MuteJSONRequestBody defines body for Mute for application/json ContentType.
 type MuteJSONRequestBody = MuteInBody
+
+// SetNotificationPreferencesJSONRequestBody defines body for SetNotificationPreferences for application/json ContentType.
+type SetNotificationPreferencesJSONRequestBody = NotificationPrefs
+
+// CreateNotificationsJSONRequestBody defines body for CreateNotifications for application/json ContentType.
+type CreateNotificationsJSONRequestBody = NotificationCreate
+
+// MarkNotificationsReadJSONRequestBody defines body for MarkNotificationsRead for application/json ContentType.
+type MarkNotificationsReadJSONRequestBody = NotificationMark
+
+// MarkNotificationsSeenJSONRequestBody defines body for MarkNotificationsSeen for application/json ContentType.
+type MarkNotificationsSeenJSONRequestBody = NotificationMark
 
 // CreatePolicyTemplateJSONRequestBody defines body for CreatePolicyTemplate for application/json ContentType.
 type CreatePolicyTemplateJSONRequestBody = CreateTemplateInBody
@@ -3402,6 +3549,35 @@ type ClientInterface interface {
 	MuteWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	Mute(ctx context.Context, body MuteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetNotificationPreferences request
+	GetNotificationPreferences(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetNotificationPreferencesWithBody request with any body
+	SetNotificationPreferencesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	SetNotificationPreferences(ctx context.Context, body SetNotificationPreferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListNotifications request
+	ListNotifications(ctx context.Context, params *ListNotificationsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateNotificationsWithBody request with any body
+	CreateNotificationsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CreateNotifications(ctx context.Context, body CreateNotificationsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MarkNotificationsReadWithBody request with any body
+	MarkNotificationsReadWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	MarkNotificationsRead(ctx context.Context, body MarkNotificationsReadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MarkNotificationsSeenWithBody request with any body
+	MarkNotificationsSeenWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	MarkNotificationsSeen(ctx context.Context, body MarkNotificationsSeenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteNotification request
+	DeleteNotification(ctx context.Context, notificationId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListPolicyPresets request
 	ListPolicyPresets(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5379,6 +5555,138 @@ func (c *Client) MuteWithBody(ctx context.Context, contentType string, body io.R
 
 func (c *Client) Mute(ctx context.Context, body MuteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewMuteRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetNotificationPreferences(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetNotificationPreferencesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SetNotificationPreferencesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetNotificationPreferencesRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SetNotificationPreferences(ctx context.Context, body SetNotificationPreferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetNotificationPreferencesRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListNotifications(ctx context.Context, params *ListNotificationsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListNotificationsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateNotificationsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateNotificationsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateNotifications(ctx context.Context, body CreateNotificationsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateNotificationsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) MarkNotificationsReadWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMarkNotificationsReadRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) MarkNotificationsRead(ctx context.Context, body MarkNotificationsReadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMarkNotificationsReadRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) MarkNotificationsSeenWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMarkNotificationsSeenRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) MarkNotificationsSeen(ctx context.Context, body MarkNotificationsSeenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMarkNotificationsSeenRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeleteNotification(ctx context.Context, notificationId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteNotificationRequest(c.Server, notificationId)
 	if err != nil {
 		return nil, err
 	}
@@ -10607,6 +10915,324 @@ func NewMuteRequestWithBody(server string, contentType string, body io.Reader) (
 	return req, nil
 }
 
+// NewGetNotificationPreferencesRequest generates requests for GetNotificationPreferences
+func NewGetNotificationPreferencesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/notification-preferences")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetNotificationPreferencesRequest calls the generic SetNotificationPreferences builder with application/json body
+func NewSetNotificationPreferencesRequest(server string, body SetNotificationPreferencesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetNotificationPreferencesRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSetNotificationPreferencesRequestWithBody generates requests for SetNotificationPreferences with any type of body
+func NewSetNotificationPreferencesRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/notification-preferences")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PUT", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListNotificationsRequest generates requests for ListNotifications
+func NewListNotificationsRequest(server string, params *ListNotificationsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/notifications")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.Category != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "category", runtime.ParamLocationQuery, *params.Category); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Unread != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "unread", runtime.ParamLocationQuery, *params.Unread); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "cursor", runtime.ParamLocationQuery, *params.Cursor); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "limit", runtime.ParamLocationQuery, *params.Limit); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateNotificationsRequest calls the generic CreateNotifications builder with application/json body
+func NewCreateNotificationsRequest(server string, body CreateNotificationsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateNotificationsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateNotificationsRequestWithBody generates requests for CreateNotifications with any type of body
+func NewCreateNotificationsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/notifications")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewMarkNotificationsReadRequest calls the generic MarkNotificationsRead builder with application/json body
+func NewMarkNotificationsReadRequest(server string, body MarkNotificationsReadJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMarkNotificationsReadRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewMarkNotificationsReadRequestWithBody generates requests for MarkNotificationsRead with any type of body
+func NewMarkNotificationsReadRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/notifications/read")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewMarkNotificationsSeenRequest calls the generic MarkNotificationsSeen builder with application/json body
+func NewMarkNotificationsSeenRequest(server string, body MarkNotificationsSeenJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMarkNotificationsSeenRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewMarkNotificationsSeenRequestWithBody generates requests for MarkNotificationsSeen with any type of body
+func NewMarkNotificationsSeenRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/notifications/seen")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteNotificationRequest generates requests for DeleteNotification
+func NewDeleteNotificationRequest(server string, notificationId openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "notification_id", runtime.ParamLocationPath, notificationId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/notifications/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListPolicyPresetsRequest generates requests for ListPolicyPresets
 func NewListPolicyPresetsRequest(server string) (*http.Request, error) {
 	var err error
@@ -12617,6 +13243,35 @@ type ClientWithResponsesInterface interface {
 	MuteWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MuteResponse, error)
 
 	MuteWithResponse(ctx context.Context, body MuteJSONRequestBody, reqEditors ...RequestEditorFn) (*MuteResponse, error)
+
+	// GetNotificationPreferencesWithResponse request
+	GetNotificationPreferencesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetNotificationPreferencesResponse, error)
+
+	// SetNotificationPreferencesWithBodyWithResponse request with any body
+	SetNotificationPreferencesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetNotificationPreferencesResponse, error)
+
+	SetNotificationPreferencesWithResponse(ctx context.Context, body SetNotificationPreferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*SetNotificationPreferencesResponse, error)
+
+	// ListNotificationsWithResponse request
+	ListNotificationsWithResponse(ctx context.Context, params *ListNotificationsParams, reqEditors ...RequestEditorFn) (*ListNotificationsResponse, error)
+
+	// CreateNotificationsWithBodyWithResponse request with any body
+	CreateNotificationsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateNotificationsResponse, error)
+
+	CreateNotificationsWithResponse(ctx context.Context, body CreateNotificationsJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateNotificationsResponse, error)
+
+	// MarkNotificationsReadWithBodyWithResponse request with any body
+	MarkNotificationsReadWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MarkNotificationsReadResponse, error)
+
+	MarkNotificationsReadWithResponse(ctx context.Context, body MarkNotificationsReadJSONRequestBody, reqEditors ...RequestEditorFn) (*MarkNotificationsReadResponse, error)
+
+	// MarkNotificationsSeenWithBodyWithResponse request with any body
+	MarkNotificationsSeenWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MarkNotificationsSeenResponse, error)
+
+	MarkNotificationsSeenWithResponse(ctx context.Context, body MarkNotificationsSeenJSONRequestBody, reqEditors ...RequestEditorFn) (*MarkNotificationsSeenResponse, error)
+
+	// DeleteNotificationWithResponse request
+	DeleteNotificationWithResponse(ctx context.Context, notificationId openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteNotificationResponse, error)
 
 	// ListPolicyPresetsWithResponse request
 	ListPolicyPresetsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPolicyPresetsResponse, error)
@@ -15177,6 +15832,164 @@ func (r MuteResponse) StatusCode() int {
 	return 0
 }
 
+type GetNotificationPreferencesResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *NotificationPrefs
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r GetNotificationPreferencesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetNotificationPreferencesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type SetNotificationPreferencesResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *NotificationPrefs
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r SetNotificationPreferencesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetNotificationPreferencesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type ListNotificationsResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *NotificationPage
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r ListNotificationsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListNotificationsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type CreateNotificationsResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON201                       *NotificationCreated
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateNotificationsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateNotificationsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type MarkNotificationsReadResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r MarkNotificationsReadResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MarkNotificationsReadResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type MarkNotificationsSeenResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r MarkNotificationsSeenResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MarkNotificationsSeenResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type DeleteNotificationResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteNotificationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteNotificationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type ListPolicyPresetsResponse struct {
 	Body                          []byte
 	HTTPResponse                  *http.Response
@@ -17357,6 +18170,101 @@ func (c *ClientWithResponses) MuteWithResponse(ctx context.Context, body MuteJSO
 		return nil, err
 	}
 	return ParseMuteResponse(rsp)
+}
+
+// GetNotificationPreferencesWithResponse request returning *GetNotificationPreferencesResponse
+func (c *ClientWithResponses) GetNotificationPreferencesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetNotificationPreferencesResponse, error) {
+	rsp, err := c.GetNotificationPreferences(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetNotificationPreferencesResponse(rsp)
+}
+
+// SetNotificationPreferencesWithBodyWithResponse request with arbitrary body returning *SetNotificationPreferencesResponse
+func (c *ClientWithResponses) SetNotificationPreferencesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetNotificationPreferencesResponse, error) {
+	rsp, err := c.SetNotificationPreferencesWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetNotificationPreferencesResponse(rsp)
+}
+
+func (c *ClientWithResponses) SetNotificationPreferencesWithResponse(ctx context.Context, body SetNotificationPreferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*SetNotificationPreferencesResponse, error) {
+	rsp, err := c.SetNotificationPreferences(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetNotificationPreferencesResponse(rsp)
+}
+
+// ListNotificationsWithResponse request returning *ListNotificationsResponse
+func (c *ClientWithResponses) ListNotificationsWithResponse(ctx context.Context, params *ListNotificationsParams, reqEditors ...RequestEditorFn) (*ListNotificationsResponse, error) {
+	rsp, err := c.ListNotifications(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListNotificationsResponse(rsp)
+}
+
+// CreateNotificationsWithBodyWithResponse request with arbitrary body returning *CreateNotificationsResponse
+func (c *ClientWithResponses) CreateNotificationsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateNotificationsResponse, error) {
+	rsp, err := c.CreateNotificationsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateNotificationsResponse(rsp)
+}
+
+func (c *ClientWithResponses) CreateNotificationsWithResponse(ctx context.Context, body CreateNotificationsJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateNotificationsResponse, error) {
+	rsp, err := c.CreateNotifications(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateNotificationsResponse(rsp)
+}
+
+// MarkNotificationsReadWithBodyWithResponse request with arbitrary body returning *MarkNotificationsReadResponse
+func (c *ClientWithResponses) MarkNotificationsReadWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MarkNotificationsReadResponse, error) {
+	rsp, err := c.MarkNotificationsReadWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMarkNotificationsReadResponse(rsp)
+}
+
+func (c *ClientWithResponses) MarkNotificationsReadWithResponse(ctx context.Context, body MarkNotificationsReadJSONRequestBody, reqEditors ...RequestEditorFn) (*MarkNotificationsReadResponse, error) {
+	rsp, err := c.MarkNotificationsRead(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMarkNotificationsReadResponse(rsp)
+}
+
+// MarkNotificationsSeenWithBodyWithResponse request with arbitrary body returning *MarkNotificationsSeenResponse
+func (c *ClientWithResponses) MarkNotificationsSeenWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MarkNotificationsSeenResponse, error) {
+	rsp, err := c.MarkNotificationsSeenWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMarkNotificationsSeenResponse(rsp)
+}
+
+func (c *ClientWithResponses) MarkNotificationsSeenWithResponse(ctx context.Context, body MarkNotificationsSeenJSONRequestBody, reqEditors ...RequestEditorFn) (*MarkNotificationsSeenResponse, error) {
+	rsp, err := c.MarkNotificationsSeen(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMarkNotificationsSeenResponse(rsp)
+}
+
+// DeleteNotificationWithResponse request returning *DeleteNotificationResponse
+func (c *ClientWithResponses) DeleteNotificationWithResponse(ctx context.Context, notificationId openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteNotificationResponse, error) {
+	rsp, err := c.DeleteNotification(ctx, notificationId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteNotificationResponse(rsp)
 }
 
 // ListPolicyPresetsWithResponse request returning *ListPolicyPresetsResponse
@@ -21402,6 +22310,216 @@ func ParseMuteResponse(rsp *http.Response) (*MuteResponse, error) {
 	}
 
 	response := &MuteResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetNotificationPreferencesResponse parses an HTTP response from a GetNotificationPreferencesWithResponse call
+func ParseGetNotificationPreferencesResponse(rsp *http.Response) (*GetNotificationPreferencesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetNotificationPreferencesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest NotificationPrefs
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetNotificationPreferencesResponse parses an HTTP response from a SetNotificationPreferencesWithResponse call
+func ParseSetNotificationPreferencesResponse(rsp *http.Response) (*SetNotificationPreferencesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetNotificationPreferencesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest NotificationPrefs
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListNotificationsResponse parses an HTTP response from a ListNotificationsWithResponse call
+func ParseListNotificationsResponse(rsp *http.Response) (*ListNotificationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListNotificationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest NotificationPage
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateNotificationsResponse parses an HTTP response from a CreateNotificationsWithResponse call
+func ParseCreateNotificationsResponse(rsp *http.Response) (*CreateNotificationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateNotificationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest NotificationCreated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMarkNotificationsReadResponse parses an HTTP response from a MarkNotificationsReadWithResponse call
+func ParseMarkNotificationsReadResponse(rsp *http.Response) (*MarkNotificationsReadResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MarkNotificationsReadResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMarkNotificationsSeenResponse parses an HTTP response from a MarkNotificationsSeenWithResponse call
+func ParseMarkNotificationsSeenResponse(rsp *http.Response) (*MarkNotificationsSeenResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MarkNotificationsSeenResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteNotificationResponse parses an HTTP response from a DeleteNotificationWithResponse call
+func ParseDeleteNotificationResponse(rsp *http.Response) (*DeleteNotificationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteNotificationResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

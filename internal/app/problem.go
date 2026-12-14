@@ -20,6 +20,7 @@ import (
 	"github.com/alternayte/parley/internal/disclosure"
 	files "github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/messages"
+	"github.com/alternayte/parley/internal/notifications"
 	"github.com/alternayte/parley/internal/privacy"
 	"github.com/alternayte/parley/internal/records/export"
 	"github.com/alternayte/parley/internal/timeline"
@@ -312,6 +313,10 @@ func toProblem(err error) error {
 	case errors.Is(err, delivery.ErrNotFound), errors.Is(err, delivery.ErrDeliveryNotFound):
 		return NewProblem("not_found", err.Error(), "")
 	case errors.Is(err, delivery.ErrInvalidWebhook):
+		return NewProblem("validation_failed", err.Error(), "")
+	case errors.Is(err, notifications.ErrNotFound):
+		return NewProblem("not_found", err.Error(), "notification_id")
+	case errors.Is(err, notifications.ErrInvalid):
 		return NewProblem("validation_failed", err.Error(), "")
 	case errors.Is(err, messages.ErrDuplicateKey):
 		return NewProblem("conflict", err.Error(), "client_msg_id")

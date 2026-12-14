@@ -135,6 +135,10 @@ export type BlocklistRef = {
 };
 
 export type BridgePayload = {
+    /**
+     * notification.read: every notification of the user is read
+     */
+    all?: boolean;
     app_id: string;
     channel?: Channel;
     cid?: string;
@@ -143,6 +147,14 @@ export type BridgePayload = {
     last_read_seq?: number;
     member?: Member;
     message?: Message;
+    /**
+     * notification.new: the new notification
+     */
+    notification?: Notification;
+    /**
+     * notification.read and notification.deleted: the notification
+     */
+    notification_id?: string;
     /**
      * user.presence.changed: the new state
      */
@@ -730,12 +742,24 @@ export type ErrorResponse = {
 };
 
 export type Event = {
+    /**
+     * notification.read: every notification of the user is read
+     */
+    all?: boolean;
     channel?: Channel;
     cid?: string;
     created_at?: string;
     last_read_seq?: number;
     member?: Member;
     message?: Message;
+    /**
+     * notification.new: the new notification
+     */
+    notification?: Notification;
+    /**
+     * notification.read and notification.deleted: the notification
+     */
+    notification_id?: string;
     /**
      * user.presence.changed: the new state
      */
@@ -1005,6 +1029,14 @@ export type Inbox = {
      * Channels that are not muted and have unread messages
      */
     unread_channels: number;
+    /**
+     * Notifications that are not read
+     */
+    unread_notifications: number;
+    /**
+     * Notifications that are not seen and not read
+     */
+    unseen_notifications: number;
 };
 
 export type Ingest = {
@@ -1222,6 +1254,126 @@ export type MuteInBody = {
      * The user to mute. Give cid or user_id.
      */
     user_id?: string;
+};
+
+export type Notification = {
+    /**
+     * Through the view of cid when the notification has one, else at full
+     */
+    actor?: Participant;
+    body: string;
+    category: string;
+    cid?: string;
+    created_at: string;
+    data: unknown;
+    expires_at: string;
+    group_key?: string;
+    id: string;
+    read_at?: string;
+    seen_at?: string;
+    title: string;
+    url?: string;
+};
+
+export type NotificationCreate = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * The user who caused the notification
+     */
+    actor_user_id?: string;
+    body?: string;
+    /**
+     * Users turn categories on and off in their preferences
+     */
+    category: string;
+    /**
+     * The channel of the notification. With cid, the actor renders through that channel's view for each recipient; without it, at full. A notification about a policy channel must set cid.
+     */
+    cid?: string;
+    /**
+     * Customer data, at most 5 KB
+     */
+    data?: unknown;
+    /**
+     * Default: 90 days after the create
+     */
+    expires_at?: string;
+    /**
+     * A new notification with the same key replaces the recipient's unread one
+     */
+    group_key?: string;
+    title: string;
+    /**
+     * A link that the client opens
+     */
+    url?: string;
+    /**
+     * The recipients
+     */
+    user_ids: Array<string> | null;
+};
+
+export type NotificationCreated = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Notifications stored
+     */
+    created: number;
+    /**
+     * Recipients that do not exist or are deleted: they get nothing
+     */
+    missing: Array<string> | null;
+};
+
+export type NotificationMark = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Mark every notification of the caller
+     */
+    all?: boolean;
+    /**
+     * The notifications to mark
+     */
+    ids?: Array<string> | null;
+};
+
+export type NotificationPage = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * The cursor of the next page
+     */
+    next?: string;
+    notifications: Array<Notification> | null;
+};
+
+export type NotificationPref = {
+    /**
+     * A notification category, or messages for chat messages (push and email digests)
+     */
+    category: string;
+    email: boolean;
+    in_app: boolean;
+    push: boolean;
+};
+
+export type NotificationPrefs = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    preferences: Array<NotificationPref> | null;
 };
 
 export type Participant = {
@@ -1963,6 +2115,10 @@ export type WebhookList = {
 };
 
 export type WebhookPayload = {
+    /**
+     * notification.read: every notification of the user is read
+     */
+    all?: boolean;
     channel?: Channel;
     cid?: string;
     created_at?: string;
@@ -1970,6 +2126,14 @@ export type WebhookPayload = {
     last_read_seq?: number;
     member?: Member;
     message?: Message;
+    /**
+     * notification.new: the new notification
+     */
+    notification?: Notification;
+    /**
+     * notification.read and notification.deleted: the notification
+     */
+    notification_id?: string;
     /**
      * user.presence.changed: the new state
      */
@@ -2090,6 +2254,10 @@ export type BlockInBodyWritable = {
 };
 
 export type BridgePayloadWritable = {
+    /**
+     * notification.read: every notification of the user is read
+     */
+    all?: boolean;
     app_id: string;
     channel?: ChannelWritable;
     cid?: string;
@@ -2098,6 +2266,14 @@ export type BridgePayloadWritable = {
     last_read_seq?: number;
     member?: MemberWritable;
     message?: MessageWritable;
+    /**
+     * notification.new: the new notification
+     */
+    notification?: NotificationWritable;
+    /**
+     * notification.read and notification.deleted: the notification
+     */
+    notification_id?: string;
     /**
      * user.presence.changed: the new state
      */
@@ -2446,12 +2622,24 @@ export type ErasureViewWritable = {
 };
 
 export type EventWritable = {
+    /**
+     * notification.read: every notification of the user is read
+     */
+    all?: boolean;
     channel?: ChannelWritable;
     cid?: string;
     created_at?: string;
     last_read_seq?: number;
     member?: MemberWritable;
     message?: MessageWritable;
+    /**
+     * notification.new: the new notification
+     */
+    notification?: NotificationWritable;
+    /**
+     * notification.read and notification.deleted: the notification
+     */
+    notification_id?: string;
     /**
      * user.presence.changed: the new state
      */
@@ -2629,6 +2817,14 @@ export type InboxWritable = {
      * Channels that are not muted and have unread messages
      */
     unread_channels: number;
+    /**
+     * Notifications that are not read
+     */
+    unread_notifications: number;
+    /**
+     * Notifications that are not seen and not read
+     */
+    unseen_notifications: number;
 };
 
 export type InstanceSettingsViewWritable = {
@@ -2726,6 +2922,96 @@ export type MuteInBodyWritable = {
      * The user to mute. Give cid or user_id.
      */
     user_id?: string;
+};
+
+export type NotificationWritable = {
+    /**
+     * Through the view of cid when the notification has one, else at full
+     */
+    actor?: ParticipantWritable;
+    body: string;
+    category: string;
+    cid?: string;
+    created_at: string;
+    data: unknown;
+    expires_at: string;
+    group_key?: string;
+    id: string;
+    read_at?: string;
+    seen_at?: string;
+    title: string;
+    url?: string;
+};
+
+export type NotificationCreateWritable = {
+    /**
+     * The user who caused the notification
+     */
+    actor_user_id?: string;
+    body?: string;
+    /**
+     * Users turn categories on and off in their preferences
+     */
+    category: string;
+    /**
+     * The channel of the notification. With cid, the actor renders through that channel's view for each recipient; without it, at full. A notification about a policy channel must set cid.
+     */
+    cid?: string;
+    /**
+     * Customer data, at most 5 KB
+     */
+    data?: unknown;
+    /**
+     * Default: 90 days after the create
+     */
+    expires_at?: string;
+    /**
+     * A new notification with the same key replaces the recipient's unread one
+     */
+    group_key?: string;
+    title: string;
+    /**
+     * A link that the client opens
+     */
+    url?: string;
+    /**
+     * The recipients
+     */
+    user_ids: Array<string> | null;
+};
+
+export type NotificationCreatedWritable = {
+    /**
+     * Notifications stored
+     */
+    created: number;
+    /**
+     * Recipients that do not exist or are deleted: they get nothing
+     */
+    missing: Array<string> | null;
+};
+
+export type NotificationMarkWritable = {
+    /**
+     * Mark every notification of the caller
+     */
+    all?: boolean;
+    /**
+     * The notifications to mark
+     */
+    ids?: Array<string> | null;
+};
+
+export type NotificationPageWritable = {
+    /**
+     * The cursor of the next page
+     */
+    next?: string;
+    notifications: Array<NotificationWritable> | null;
+};
+
+export type NotificationPrefsWritable = {
+    preferences: Array<NotificationPref> | null;
 };
 
 export type ParticipantWritable = {
@@ -3067,6 +3353,10 @@ export type WebhookListWritable = {
 };
 
 export type WebhookPayloadWritable = {
+    /**
+     * notification.read: every notification of the user is read
+     */
+    all?: boolean;
     channel?: ChannelWritable;
     cid?: string;
     created_at?: string;
@@ -3074,6 +3364,14 @@ export type WebhookPayloadWritable = {
     last_read_seq?: number;
     member?: MemberWritable;
     message?: MessageWritable;
+    /**
+     * notification.new: the new notification
+     */
+    notification?: NotificationWritable;
+    /**
+     * notification.read and notification.deleted: the notification
+     */
+    notification_id?: string;
     /**
      * user.presence.changed: the new state
      */
@@ -6211,6 +6509,194 @@ export type MuteResponses = {
 };
 
 export type MuteResponse = MuteResponses[keyof MuteResponses];
+
+export type GetNotificationPreferencesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/notification-preferences';
+};
+
+export type GetNotificationPreferencesErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetNotificationPreferencesError = GetNotificationPreferencesErrors[keyof GetNotificationPreferencesErrors];
+
+export type GetNotificationPreferencesResponses = {
+    /**
+     * OK
+     */
+    200: NotificationPrefs;
+};
+
+export type GetNotificationPreferencesResponse = GetNotificationPreferencesResponses[keyof GetNotificationPreferencesResponses];
+
+export type SetNotificationPreferencesData = {
+    body: NotificationPrefsWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/notification-preferences';
+};
+
+export type SetNotificationPreferencesErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type SetNotificationPreferencesError = SetNotificationPreferencesErrors[keyof SetNotificationPreferencesErrors];
+
+export type SetNotificationPreferencesResponses = {
+    /**
+     * OK
+     */
+    200: NotificationPrefs;
+};
+
+export type SetNotificationPreferencesResponse = SetNotificationPreferencesResponses[keyof SetNotificationPreferencesResponses];
+
+export type ListNotificationsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        category?: string;
+        /**
+         * Only notifications that are not read
+         */
+        unread?: boolean;
+        cursor?: string;
+        /**
+         * At most 100; default 30
+         */
+        limit?: number;
+    };
+    url: '/v1/notifications';
+};
+
+export type ListNotificationsErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ListNotificationsError = ListNotificationsErrors[keyof ListNotificationsErrors];
+
+export type ListNotificationsResponses = {
+    /**
+     * OK
+     */
+    200: NotificationPage;
+};
+
+export type ListNotificationsResponse = ListNotificationsResponses[keyof ListNotificationsResponses];
+
+export type CreateNotificationsData = {
+    body: NotificationCreateWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/notifications';
+};
+
+export type CreateNotificationsErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type CreateNotificationsError = CreateNotificationsErrors[keyof CreateNotificationsErrors];
+
+export type CreateNotificationsResponses = {
+    /**
+     * Created
+     */
+    201: NotificationCreated;
+};
+
+export type CreateNotificationsResponse = CreateNotificationsResponses[keyof CreateNotificationsResponses];
+
+export type MarkNotificationsReadData = {
+    body: NotificationMarkWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/notifications/read';
+};
+
+export type MarkNotificationsReadErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type MarkNotificationsReadError = MarkNotificationsReadErrors[keyof MarkNotificationsReadErrors];
+
+export type MarkNotificationsReadResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type MarkNotificationsReadResponse = MarkNotificationsReadResponses[keyof MarkNotificationsReadResponses];
+
+export type MarkNotificationsSeenData = {
+    body: NotificationMarkWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/notifications/seen';
+};
+
+export type MarkNotificationsSeenErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type MarkNotificationsSeenError = MarkNotificationsSeenErrors[keyof MarkNotificationsSeenErrors];
+
+export type MarkNotificationsSeenResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type MarkNotificationsSeenResponse = MarkNotificationsSeenResponses[keyof MarkNotificationsSeenResponses];
+
+export type DeleteNotificationData = {
+    body?: never;
+    path: {
+        notification_id: string;
+    };
+    query?: never;
+    url: '/v1/notifications/{notification_id}';
+};
+
+export type DeleteNotificationErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type DeleteNotificationError = DeleteNotificationErrors[keyof DeleteNotificationErrors];
+
+export type DeleteNotificationResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteNotificationResponse = DeleteNotificationResponses[keyof DeleteNotificationResponses];
 
 export type ListPolicyPresetsData = {
     body?: never;

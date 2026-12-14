@@ -51,13 +51,17 @@ func TestSCN_INT_004_Ingest(t *testing.T) {
 	}
 	waitState := func(id, want string) string {
 		t.Helper()
-		var lastErr string
-		waitUntil(t, 30*time.Second, func() bool {
-			var st string
-			st, lastErr = state(id)
-			return st == want
-		}, "inbox row "+id+" did not reach "+want)
-		return lastErr
+		deadline := time.Now().Add(30 * time.Second)
+		for {
+			st, lastErr := state(id)
+			if st == want {
+				return lastErr
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("after 30s: inbox row %s did not reach %s: state %q, error %q", id, want, st, lastErr)
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
 	}
 	count := func(text string) int {
 		t.Helper()
@@ -146,6 +150,20 @@ func TestSCN_INT_004_Ingest(t *testing.T) {
 		// the server API refuses it, so ingest does too.
 		if e := waitState(acme+":down", "dead"); e == "" {
 			t.Fatal("no reason")
+		}
+	})
+
+	t.Run("notification.create notifies users", func(t *testing.T) {
+		if c := post(map[string]any{"id": acme + ":ntf", "app_id": acme, "type": "notification.create", "data": map[string]any{
+			"user_ids": []string{string(ana)}, "category": "billing", "title": "Ingest invoice"}}); c != http.StatusAccepted {
+			st, e := state(acme + ":ntf")
+			t.Fatalf("post: %d (%s %s)", c, st, e)
+		}
+		waitState(acme+":ntf", "processed")
+		var l notificationList
+		rf.N.user(t, rf.Acme, ana).must(http.StatusOK, "GET", "/v1/notifications?category=billing", nil).Decode(t, &l)
+		if len(l.Notifications) != 1 || l.Notifications[0].Title != "Ingest invoice" {
+			t.Fatalf("notifications %+v", l)
 		}
 	})
 }

@@ -19,6 +19,7 @@
         "member.set_party",
         "channel.stage",
         "message.send",
+        "notification.create",
         "legal_hold.set",
         "legal_hold.release"
       ],

@@ -11,6 +11,7 @@ import (
 	"github.com/alternayte/parley/internal/delivery"
 	enrichment "github.com/alternayte/parley/internal/enrichment"
 	jobs "github.com/alternayte/parley/internal/jobs"
+	"github.com/alternayte/parley/internal/notifications"
 	"github.com/alternayte/parley/internal/privacy"
 	"github.com/alternayte/parley/internal/records/export"
 )
@@ -26,6 +27,7 @@ const (
 	jobExports    int64 = 7283420007
 	jobAppShred   int64 = 7283420008
 	jobDeliveries int64 = 7283420009
+	jobNotifyTTL  int64 = 7283420010
 )
 
 // runJobs runs the periodic jobs of the worker role: an advisory lock keeps two nodes from running a job at the same
@@ -90,6 +92,18 @@ func runJobs(ctx context.Context, s *Server) error {
 				if err := s.DB.InApp(ctx, app, func(ctx context.Context) error {
 					var err error
 					n, err = delivery.PurgeLog(ctx)
+					return err
+				}); err != nil || n < 1000 {
+					return err
+				}
+			}
+		})
+		s.appJob(ctx, jobNotifyTTL, time.Hour, "notification_expiry", func(ctx context.Context, app uuid.UUID) error {
+			for {
+				var n int
+				if err := s.DB.InApp(ctx, app, func(ctx context.Context) error {
+					var err error
+					n, err = notifications.DeleteExpired(ctx, app, 1000)
 					return err
 				}); err != nil || n < 1000 {
 					return err

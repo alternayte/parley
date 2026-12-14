@@ -1,0 +1,40 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "body": {
+      "type": "string"
+    },
+    "category": {
+      "type": "string"
+    },
+    "data": {},
+    "expires_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "group_key": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "url": {
+      "type": "string"
+    },
+    "user_ids": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "user_ids",
+    "category",
+    "title"
+  ],
+  "type": "object"
+}

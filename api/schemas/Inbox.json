@@ -29,11 +29,23 @@
       "description": "Channels that are not muted and have unread messages",
       "format": "int64",
       "type": "integer"
+    },
+    "unread_notifications": {
+      "description": "Notifications that are not read",
+      "format": "int64",
+      "type": "integer"
+    },
+    "unseen_notifications": {
+      "description": "Notifications that are not seen and not read",
+      "format": "int64",
+      "type": "integer"
     }
   },
   "required": [
     "total_unread_count",
     "unread_channels",
+    "unseen_notifications",
+    "unread_notifications",
     "channels"
   ],
   "type": "object"

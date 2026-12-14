@@ -258,8 +258,7 @@ func TestSCN_APP_006_GrantsInAPolicyChannel(t *testing.T) {
 	eveC.must(http.StatusOK, "POST", "/v1/channels/review/m1/stage", map[string]any{"stage": "decided"})
 }
 
-// SCN-SEC-004: the routes that change who sees whom act for the customer's backend only. Legal holds (S4) and
-// notification create (S6) join this list with their routes.
+// SCN-SEC-004: the routes that change who sees whom, and notification create, act for the customer's backend only.
 func TestSCN_SEC_004_ServerOnlyRoutes(t *testing.T) {
 	t.Parallel()
 	rf := newReviewFixture(t)
@@ -280,6 +279,7 @@ func TestSCN_SEC_004_ServerOnlyRoutes(t *testing.T) {
 		{"DELETE", "/v1/channels/review-rec/r1/legal-hold", map[string]any{}},
 		{"POST", "/v1/users/" + string(rae) + "/legal-hold", map[string]any{"reason": "x"}},
 		{"DELETE", "/v1/users/" + string(rae), nil},
+		{"POST", "/v1/notifications", map[string]any{"user_ids": []string{string(ana)}, "category": "x", "title": "x"}},
 	} {
 		r := eveC.do(c.method, c.path, c.body)
 		if r.Status != http.StatusForbidden {

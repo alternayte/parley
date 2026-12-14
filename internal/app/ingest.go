@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -89,11 +90,23 @@ type IngestHold struct {
 	ReasonCode string `json:"reason_code,omitempty"`
 }
 
+// IngestNotification is the data of notification.create (Appendix F).
+type IngestNotification struct {
+	UserIDs   []string        `json:"user_ids"`
+	Category  string          `json:"category"`
+	Title     string          `json:"title"`
+	Body      string          `json:"body,omitempty"`
+	URL       string          `json:"url,omitempty"`
+	Data      json.RawMessage `json:"data,omitempty" parley:"opaque"`
+	GroupKey  string          `json:"group_key,omitempty"`
+	ExpiresAt *time.Time      `json:"expires_at,omitempty"`
+}
+
 // IngestCommand is the envelope of every ingest command.
 type IngestCommand struct {
 	ID    string          `json:"id" doc:"<app_id>:<key>; the idempotency key of the command"`
 	AppID string          `json:"app_id"`
-	Type  string          `json:"type" enum:"user.upsert,user.deactivate,channel.upsert,member.add,member.remove,member.set_party,channel.stage,message.send,legal_hold.set,legal_hold.release"`
+	Type  string          `json:"type" enum:"user.upsert,user.deactivate,channel.upsert,member.add,member.remove,member.set_party,channel.stage,message.send,notification.create,legal_hold.set,legal_hold.release"`
 	Data  json.RawMessage `json:"data"`
 }
 
@@ -259,6 +272,14 @@ func (s *Server) runIngest(ctx context.Context, appID uuid.UUID, c ingest.Comman
 			*done = func() { s.Enricher.Queue(appID, m.ID(), m.Text) }
 		}
 		return nil
+	case "notification.create":
+		var d IngestNotification
+		if err := decodeData(c.Data, &d); err != nil {
+			return err
+		}
+		_, err := s.createNotifications(ctx, appID, NotificationCreate{UserIDs: d.UserIDs, Category: d.Category, Title: d.Title,
+			Body: d.Body, URL: d.URL, Data: d.Data, GroupKey: d.GroupKey, ExpiresAt: d.ExpiresAt})
+		return err
 	case "legal_hold.set", "legal_hold.release":
 		var d IngestHold
 		if err := decodeData(c.Data, &d); err != nil {

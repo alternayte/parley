@@ -8,6 +8,7 @@ import (
 	"github.com/alternayte/drel"
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/alternayte/parley/internal/notifications"
 	"github.com/alternayte/parley/internal/timeline"
 )
 
@@ -22,9 +23,11 @@ type syncOut struct{ Body timeline.SyncResult }
 
 // Inbox is the summary of a user's unread state (§7.4).
 type Inbox struct {
-	TotalUnreadCount int                    `json:"total_unread_count" doc:"Unread messages in channels that are not muted, at most 999"`
-	UnreadChannels   int                    `json:"unread_channels" doc:"Channels that are not muted and have unread messages"`
-	Channels         []timeline.ChannelItem `json:"channels" doc:"The 20 channels with the newest messages that the caller can see"`
+	TotalUnreadCount    int                    `json:"total_unread_count" doc:"Unread messages in channels that are not muted, at most 999"`
+	UnreadChannels      int                    `json:"unread_channels" doc:"Channels that are not muted and have unread messages"`
+	UnseenNotifications int                    `json:"unseen_notifications" doc:"Notifications that are not seen and not read"`
+	UnreadNotifications int                    `json:"unread_notifications" doc:"Notifications that are not read"`
+	Channels            []timeline.ChannelItem `json:"channels" doc:"The 20 channels with the newest messages that the caller can see"`
 }
 
 func (Inbox) parleyPayload() {}
@@ -60,6 +63,9 @@ func (s *Server) syncRoutes(api huma.API) {
 				var err error
 				out.Body.TotalUnreadCount, out.Body.UnreadChannels, err = unreadTotal(ctx, c)
 				if err != nil {
+					return err
+				}
+				if out.Body.UnseenNotifications, out.Body.UnreadNotifications, err = notifications.Counts(ctx, c.App.ID(), c.UserID); err != nil {
 					return err
 				}
 				page, err := timeline.List(ctx, s.Keys, c.App.ID(), c.Viewer(), timeline.Filter{Sort: timeline.SortLastVisible, Limit: 20})

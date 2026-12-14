@@ -380,6 +380,7 @@ func documentPayloads(api huma.API) {
 		"IngestChannel": reflect.TypeFor[IngestChannel](), "IngestMember": reflect.TypeFor[IngestMember](),
 		"IngestParty": reflect.TypeFor[IngestParty](), "IngestStage": reflect.TypeFor[IngestStage](),
 		"IngestMessage": reflect.TypeFor[IngestMessage](), "IngestHold": reflect.TypeFor[IngestHold](),
+		"IngestNotification": reflect.TypeFor[IngestNotification](),
 	} {
 		reg.Schema(t, true, name)
 	}

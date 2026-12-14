@@ -1,0 +1,76 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/NotificationCreate.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "actor_user_id": {
+      "description": "The user who caused the notification",
+      "maxLength": 255,
+      "type": "string"
+    },
+    "body": {
+      "maxLength": 2000,
+      "type": "string"
+    },
+    "category": {
+      "description": "Users turn categories on and off in their preferences",
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[a-z0-9_.-]+$",
+      "type": "string"
+    },
+    "cid": {
+      "description": "The channel of the notification. With cid, the actor renders through that channel's view for each recipient; without it, at full. A notification about a policy channel must set cid.",
+      "maxLength": 130,
+      "type": "string"
+    },
+    "data": {
+      "description": "Customer data, at most 5 KB"
+    },
+    "expires_at": {
+      "description": "Default: 90 days after the create",
+      "format": "date-time",
+      "type": "string"
+    },
+    "group_key": {
+      "description": "A new notification with the same key replaces the recipient's unread one",
+      "maxLength": 128,
+      "type": "string"
+    },
+    "title": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+    },
+    "url": {
+      "description": "A link that the client opens",
+      "maxLength": 2048,
+      "type": "string"
+    },
+    "user_ids": {
+      "description": "The recipients",
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 1000,
+      "minItems": 1,
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "user_ids",
+    "category",
+    "title"
+  ],
+  "type": "object"
+}

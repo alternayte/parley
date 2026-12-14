@@ -1,6 +1,10 @@
 {
   "additionalProperties": false,
   "properties": {
+    "all": {
+      "description": "notification.read: every notification of the user is read",
+      "type": "boolean"
+    },
     "app_id": {
       "type": "string"
     },
@@ -27,6 +31,14 @@
     },
     "message": {
       "$ref": "#/components/schemas/Message"
+    },
+    "notification": {
+      "$ref": "#/components/schemas/Notification",
+      "description": "notification.new: the new notification"
+    },
+    "notification_id": {
+      "description": "notification.read and notification.deleted: the notification",
+      "type": "string"
     },
     "online": {
       "description": "user.presence.changed: the new state",

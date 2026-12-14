@@ -1,0 +1,28 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "category": {
+      "description": "A notification category, or messages for chat messages (push and email digests)",
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[a-z0-9_.-]+$",
+      "type": "string"
+    },
+    "email": {
+      "type": "boolean"
+    },
+    "in_app": {
+      "type": "boolean"
+    },
+    "push": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "category",
+    "in_app",
+    "push",
+    "email"
+  ],
+  "type": "object"
+}

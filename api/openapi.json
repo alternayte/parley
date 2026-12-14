@@ -386,6 +386,10 @@
       "BridgePayload": {
         "additionalProperties": false,
         "properties": {
+          "all": {
+            "description": "notification.read: every notification of the user is read",
+            "type": "boolean"
+          },
           "app_id": {
             "type": "string"
           },
@@ -412,6 +416,14 @@
           },
           "message": {
             "$ref": "#/components/schemas/Message"
+          },
+          "notification": {
+            "$ref": "#/components/schemas/Notification",
+            "description": "notification.new: the new notification"
+          },
+          "notification_id": {
+            "description": "notification.read and notification.deleted: the notification",
+            "type": "string"
           },
           "online": {
             "description": "user.presence.changed: the new state",
@@ -2027,6 +2039,10 @@
       "Event": {
         "additionalProperties": false,
         "properties": {
+          "all": {
+            "description": "notification.read: every notification of the user is read",
+            "type": "boolean"
+          },
           "channel": {
             "$ref": "#/components/schemas/Channel"
           },
@@ -2046,6 +2062,14 @@
           },
           "message": {
             "$ref": "#/components/schemas/Message"
+          },
+          "notification": {
+            "$ref": "#/components/schemas/Notification",
+            "description": "notification.new: the new notification"
+          },
+          "notification_id": {
+            "description": "notification.read and notification.deleted: the notification",
+            "type": "string"
           },
           "online": {
             "description": "user.presence.changed: the new state",
@@ -2770,11 +2794,23 @@
             "description": "Channels that are not muted and have unread messages",
             "format": "int64",
             "type": "integer"
+          },
+          "unread_notifications": {
+            "description": "Notifications that are not read",
+            "format": "int64",
+            "type": "integer"
+          },
+          "unseen_notifications": {
+            "description": "Notifications that are not seen and not read",
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
           "total_unread_count",
           "unread_channels",
+          "unseen_notifications",
+          "unread_notifications",
           "channels"
         ],
         "type": "object"
@@ -3448,6 +3484,290 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "Notification": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "$ref": "#/components/schemas/Participant",
+            "description": "Through the view of cid when the notification has one, else at full"
+          },
+          "body": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "cid": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "data": {},
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "group_key": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "read_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "seen_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "title",
+          "body",
+          "data",
+          "created_at",
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "NotificationCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/NotificationCreate.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "actor_user_id": {
+            "description": "The user who caused the notification",
+            "maxLength": 255,
+            "type": "string"
+          },
+          "body": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "category": {
+            "description": "Users turn categories on and off in their preferences",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9_.-]+$",
+            "type": "string"
+          },
+          "cid": {
+            "description": "The channel of the notification. With cid, the actor renders through that channel's view for each recipient; without it, at full. A notification about a policy channel must set cid.",
+            "maxLength": 130,
+            "type": "string"
+          },
+          "data": {
+            "description": "Customer data, at most 5 KB"
+          },
+          "expires_at": {
+            "description": "Default: 90 days after the create",
+            "format": "date-time",
+            "type": "string"
+          },
+          "group_key": {
+            "description": "A new notification with the same key replaces the recipient's unread one",
+            "maxLength": 128,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "url": {
+            "description": "A link that the client opens",
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "user_ids": {
+            "description": "The recipients",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "user_ids",
+          "category",
+          "title"
+        ],
+        "type": "object"
+      },
+      "NotificationCreated": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/NotificationCreated.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "created": {
+            "description": "Notifications stored",
+            "format": "int64",
+            "type": "integer"
+          },
+          "missing": {
+            "description": "Recipients that do not exist or are deleted: they get nothing",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "created",
+          "missing"
+        ],
+        "type": "object"
+      },
+      "NotificationMark": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/NotificationMark.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "all": {
+            "description": "Mark every notification of the caller",
+            "type": "boolean"
+          },
+          "ids": {
+            "description": "The notifications to mark",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "NotificationPage": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/NotificationPage.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "next": {
+            "description": "The cursor of the next page",
+            "type": "string"
+          },
+          "notifications": {
+            "items": {
+              "$ref": "#/components/schemas/Notification"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "notifications"
+        ],
+        "type": "object"
+      },
+      "NotificationPref": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "description": "A notification category, or messages for chat messages (push and email digests)",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9_.-]+$",
+            "type": "string"
+          },
+          "email": {
+            "type": "boolean"
+          },
+          "in_app": {
+            "type": "boolean"
+          },
+          "push": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "category",
+          "in_app",
+          "push",
+          "email"
+        ],
+        "type": "object"
+      },
+      "NotificationPrefs": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/NotificationPrefs.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "preferences": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationPref"
+            },
+            "maxItems": 100,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "preferences"
+        ],
         "type": "object"
       },
       "Participant": {
@@ -5589,6 +5909,10 @@
       "WebhookPayload": {
         "additionalProperties": false,
         "properties": {
+          "all": {
+            "description": "notification.read: every notification of the user is read",
+            "type": "boolean"
+          },
           "channel": {
             "$ref": "#/components/schemas/Channel"
           },
@@ -5612,6 +5936,14 @@
           },
           "message": {
             "$ref": "#/components/schemas/Message"
+          },
+          "notification": {
+            "$ref": "#/components/schemas/Notification",
+            "description": "notification.new: the new notification"
+          },
+          "notification_id": {
+            "description": "notification.read and notification.deleted: the notification",
+            "type": "string"
           },
           "online": {
             "description": "user.presence.changed: the new state",
@@ -12020,6 +12352,371 @@
         "summary": "Mute a channel or a user",
         "tags": [
           "Mutes and blocks"
+        ],
+        "x-parley-caller": "user"
+      }
+    },
+    "/v1/notification-preferences": {
+      "get": {
+        "operationId": "getNotificationPreferences",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPrefs"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Get the caller's notification preferences",
+        "tags": [
+          "Notifications"
+        ],
+        "x-parley-caller": "user"
+      },
+      "put": {
+        "description": "Stores the listed categories. Categories that the list does not name keep their state.",
+        "operationId": "setNotificationPreferences",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationPrefs"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPrefs"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Set notification preferences of the caller",
+        "tags": [
+          "Notifications"
+        ],
+        "x-parley-caller": "user"
+      }
+    },
+    "/v1/notifications": {
+      "get": {
+        "operationId": "listNotifications",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "category",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only notifications that are not read",
+            "explode": false,
+            "in": "query",
+            "name": "unread",
+            "schema": {
+              "description": "Only notifications that are not read",
+              "type": "boolean"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "maxLength": 256,
+              "type": "string"
+            }
+          },
+          {
+            "description": "At most 100; default 30",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "At most 100; default 30",
+              "format": "int64",
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "List the caller's notifications, newest first",
+        "tags": [
+          "Notifications"
+        ],
+        "x-parley-caller": "user"
+      },
+      "post": {
+        "operationId": "createNotifications",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationCreated"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Notify up to 1,000 users",
+        "tags": [
+          "Notifications"
+        ],
+        "x-parley-caller": "server"
+      }
+    },
+    "/v1/notifications/read": {
+      "post": {
+        "operationId": "markNotificationsRead",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationMark"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Mark notifications of the caller as read",
+        "tags": [
+          "Notifications"
+        ],
+        "x-parley-caller": "user"
+      }
+    },
+    "/v1/notifications/seen": {
+      "post": {
+        "description": "Seen notifications leave the unseen count of the inbox. They stay unread.",
+        "operationId": "markNotificationsSeen",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationMark"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Mark notifications of the caller as seen",
+        "tags": [
+          "Notifications"
+        ],
+        "x-parley-caller": "user"
+      }
+    },
+    "/v1/notifications/{notification_id}": {
+      "delete": {
+        "operationId": "deleteNotification",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notification_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Delete a notification of the caller",
+        "tags": [
+          "Notifications"
         ],
         "x-parley-caller": "user"
       }

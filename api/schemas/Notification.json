@@ -1,0 +1,57 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "actor": {
+      "$ref": "#/components/schemas/Participant",
+      "description": "Through the view of cid when the notification has one, else at full"
+    },
+    "body": {
+      "type": "string"
+    },
+    "category": {
+      "type": "string"
+    },
+    "cid": {
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "data": {},
+    "expires_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "group_key": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string"
+    },
+    "read_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "seen_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "url": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "category",
+    "title",
+    "body",
+    "data",
+    "created_at",
+    "expires_at"
+  ],
+  "type": "object"
+}

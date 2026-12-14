@@ -1,0 +1,31 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/NotificationPage.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "next": {
+      "description": "The cursor of the next page",
+      "type": "string"
+    },
+    "notifications": {
+      "items": {
+        "$ref": "#/components/schemas/Notification"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "notifications"
+  ],
+  "type": "object"
+}

@@ -22,6 +22,10 @@ type Event struct {
 	ParentID    string                     `json:"parent_id,omitempty" doc:"typing in a thread: the parent message"`
 	Online      *bool                      `json:"online,omitempty" doc:"user.presence.changed: the new state"`
 	Reason      string                     `json:"reason,omitempty" doc:"channel.stage_changed: stage, signed or upgraded"`
+	// Notification events (§13.1).
+	Notification   *Notification `json:"notification,omitempty" doc:"notification.new: the new notification"`
+	NotificationID string        `json:"notification_id,omitempty" doc:"notification.read and notification.deleted: the notification"`
+	All            bool          `json:"all,omitempty" doc:"notification.read: every notification of the user is read"`
 }
 
 // Reaction is one reaction in a reaction.new or reaction.deleted event.

@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -185,7 +186,14 @@ var crawlList = map[string]leakOp{
 	"releaseChannelLegalHold": {crawl: chPath("DELETE", "/legal-hold", map[string]any{})},
 	"listErasureRequests":     {crawl: get("/v1/erasure-requests")},
 	// A member asks for an export itself (refused); the crawl then captures the export as that member (SCN-SEC-005).
-	"exportChannel": {crawl: chPath("POST", "/export", map[string]any{"view": "full"})},
+	"exportChannel":              {crawl: chPath("POST", "/export", map[string]any{"view": "full"})},
+	"listNotifications":          {crawl: get("/v1/notifications?limit=100")},
+	"markNotificationsSeen":      {crawl: fixedCall("POST", "/v1/notifications/seen", map[string]any{"all": true})},
+	"markNotificationsRead":      {crawl: fixedCall("POST", "/v1/notifications/read", map[string]any{"all": true})},
+	"deleteNotification":         {crawl: fixedCall("DELETE", "/v1/notifications/00000000-0000-4000-8000-000000000000", nil)},
+	"getNotificationPreferences": {crawl: get("/v1/notification-preferences")},
+	"setNotificationPreferences": {crawl: fixedCall("PUT", "/v1/notification-preferences", map[string]any{"preferences": []map[string]any{
+		{"category": "review", "in_app": true, "push": false, "email": true}}})},
 	"getExport": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
 		lc.mu.Lock()
 		defer lc.mu.Unlock()
@@ -209,16 +217,20 @@ var leakEvents = map[string]string{
 	string(events.MemberRemoved): "removeChannelMember", string(events.MemberUpdated): "setChannelMemberRole",
 	string(events.UserPresenceChanged): "connect and disconnect", string(events.UserUpdated): "updateUser",
 	string(events.UserBanned): "no emitter before moderation", string(events.UserUnbanned): "no emitter before moderation",
-	string(events.UserDeleted): "webhook and bridge only: handles webhooks never get user events", string(events.NotificationNew): "no emitter before S6",
+	string(events.UserDeleted): "webhook and bridge only: handles webhooks never get user events", string(events.NotificationNew): "createNotifications in the session",
 	string(events.FlagNew): "webhook and bridge only: the handles webhook capture", string(events.ReportNew): "webhook and bridge only: the handles webhook capture",
 	string(events.NotificationPushRequested): "full webhooks and bridges only (§13.4)", string(events.NotificationEmailRequested): "full webhooks and bridges only (§13.4)",
 	string(events.ChannelLegalHoldChanged): "webhook and bridge only: the handles webhook capture", string(events.WebhookTest): "test call: no person in it",
-	string(events.NotificationRead): "no emitter before S6", string(events.NotificationDeleted): "no emitter before S6",
+	string(events.NotificationRead): "markNotificationsRead", string(events.NotificationDeleted): "group_key replaces in the session",
 	"typing.start": "socket", "typing.stop": "socket", "connection.ok": "socket", "seq.skip": "restricted messages",
 }
 
 func get(path string) func(*leakChannel, *leakViewer) []leakCall {
 	return func(*leakChannel, *leakViewer) []leakCall { return []leakCall{{"GET", path, nil}} }
+}
+
+func fixedCall(method, path string, body any) func(*leakChannel, *leakViewer) []leakCall {
+	return func(*leakChannel, *leakViewer) []leakCall { return []leakCall{{method, path, body}} }
 }
 
 func chPath(method, suffix string, body any) func(*leakChannel, *leakViewer) []leakCall {
@@ -576,6 +588,16 @@ func (ls *leakSuite) session(t *testing.T, lc *leakChannel) {
 	b.c.must(http.StatusOK, "DELETE", "/v1/messages/"+gone, nil)
 	server.must(http.StatusOK, "PATCH", "/v1/users/"+string(a.id), map[string]any{"name": "Leak " + a.tok + " v2"})
 	server.must(http.StatusOK, "PATCH", lc.path()+"/members/"+string(b.id), map[string]any{"channel_role": "moderator"})
+	// A notification about the channel from each member as the actor, to every member (§13.1): the actor renders
+	// through the channel view.
+	all := make([]string, 0, len(lc.members))
+	for _, m := range lc.members {
+		all = append(all, string(m.id))
+	}
+	for i, m := range append(slices.Clone(lc.members), lc.members...) { // the second round replaces the first (group_key)
+		server.must(http.StatusCreated, "POST", "/v1/notifications", map[string]any{"user_ids": all, "category": "review",
+			"title": "Activity", "actor_user_id": string(m.id), "cid": lc.cid, "group_key": "g-" + strconv.Itoa(i%len(lc.members))})
+	}
 	a.c.must(http.StatusNoContent, "POST", lc.path()+"/hide", map[string]any{})
 	a.c.must(http.StatusNoContent, "POST", lc.path()+"/show", nil)
 	server.must(http.StatusOK, "PATCH", lc.path(), map[string]any{"name": "renamed"})

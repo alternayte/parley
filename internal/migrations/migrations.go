@@ -21,6 +21,7 @@ import (
 	ingest "github.com/alternayte/parley/internal/ingest/migrations"
 	jobs "github.com/alternayte/parley/internal/jobs/migrations"
 	messages "github.com/alternayte/parley/internal/messages/migrations"
+	notifications "github.com/alternayte/parley/internal/notifications/migrations"
 	privacy "github.com/alternayte/parley/internal/privacy/migrations"
 	records "github.com/alternayte/parley/internal/records/migrations"
 	tokens "github.com/alternayte/parley/internal/tokens/migrations"
@@ -39,6 +40,7 @@ func Sets() []fs.FS {
 		channeltypes.FS,
 		channels.FS,
 		messages.FS,
+		notifications.FS,
 		files.FS,
 		privacy.FS,
 		enrichment.FS,

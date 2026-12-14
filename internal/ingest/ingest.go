@@ -49,7 +49,7 @@ type Command struct {
 
 // Types lists the command types that ingest runs.
 var Types = []string{"user.upsert", "user.deactivate", "channel.upsert", "member.add", "member.remove", "member.set_party",
-	"channel.stage", "message.send", "legal_hold.set", "legal_hold.release"}
+	"channel.stage", "message.send", "notification.create", "legal_hold.set", "legal_hold.release"}
 
 // Worker claims ingest commands and runs them.
 type Worker struct {
