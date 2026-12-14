@@ -41,7 +41,7 @@ func (s *Server) syncRoutes(api huma.API) {
 			var out *timeline.SyncResult
 			err := s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
 				var err error
-				out, err = timeline.Sync(ctx, c.App.ID(), c.Viewer(), in.Body.ChannelCIDs, in.Body.Cursor)
+				out, err = timeline.Sync(ctx, s.Keys, c.App.ID(), c.Viewer(), in.Body.ChannelCIDs, in.Body.Cursor)
 				return err
 			}, drel.WithReadOnly())
 			if errors.Is(err, timeline.ErrInvalid) {
@@ -62,7 +62,7 @@ func (s *Server) syncRoutes(api huma.API) {
 				if err != nil {
 					return err
 				}
-				page, err := timeline.List(ctx, c.App.ID(), c.Viewer(), timeline.Filter{Sort: timeline.SortLastVisible, Limit: 20})
+				page, err := timeline.List(ctx, s.Keys, c.App.ID(), c.Viewer(), timeline.Filter{Sort: timeline.SortLastVisible, Limit: 20})
 				if err != nil {
 					return err
 				}

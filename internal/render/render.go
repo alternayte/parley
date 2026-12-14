@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/channels"
 	"github.com/alternayte/parley/internal/disclosure"
 	"github.com/alternayte/parley/internal/files"
@@ -116,14 +117,18 @@ func (s *Set) attachments(m *messages.Message) []Attachment {
 }
 
 // Load builds a Set for a channel and the users named.
-func Load(ctx context.Context, appID uuid.UUID, ch *channels.Channel, people []ids.UserID) (*Set, error) {
+func Load(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, ch *channels.Channel, people []ids.UserID) (*Set, error) {
 	slices.Sort(people)
 	people = slices.Compact(people)
 	profiles, err := channels.Profiles(ctx, appID, people)
 	if err != nil {
 		return nil, err
 	}
-	return &Set{AppID: appID, View: channels.View(ch), Profiles: profiles}, nil
+	view, err := channels.View(ctx, keys, ch)
+	if err != nil {
+		return nil, err
+	}
+	return &Set{AppID: appID, View: view, Profiles: profiles}, nil
 }
 
 // People returns the user IDs that messages refer to.
@@ -299,7 +304,7 @@ func (s *Set) Visible(v Viewer, blocks users.Blocks, m *messages.Message) bool {
 }
 
 // Filter returns the visibility filter of one viewer in a channel, for history, threads and the channel list.
-func Filter(ctx context.Context, appID uuid.UUID, ch *channels.Channel, v Viewer) (func(*messages.Message) bool, error) {
+func Filter(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, ch *channels.Channel, v Viewer) (func(*messages.Message) bool, error) {
 	if v.Server {
 		return nil, nil
 	}
@@ -311,7 +316,7 @@ func Filter(ctx context.Context, appID uuid.UUID, ch *channels.Channel, v Viewer
 	if len(blocked) == 0 {
 		return nil, nil
 	}
-	set, err := Load(ctx, appID, ch, blocked)
+	set, err := Load(ctx, keys, appID, ch, blocked)
 	if err != nil {
 		return nil, err
 	}

@@ -154,7 +154,7 @@ func unreadTotal(ctx context.Context, c *Caller) (int, int, error) {
 }
 
 func (s *Server) channelItem(ctx context.Context, c *Caller, cid ids.CID) (*channelItemOut, error) {
-	item, err := timeline.LoadChannelItem(ctx, c.App.ID(), c.Viewer(), cid, 100)
+	item, err := timeline.LoadChannelItem(ctx, s.Keys, c.App.ID(), c.Viewer(), cid, 100)
 	if err != nil {
 		return nil, err
 	}
@@ -185,7 +185,7 @@ func (s *Server) channelRoutes(api huma.API) {
 			var page *timeline.ChannelPage
 			err := s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
 				var err error
-				page, err = timeline.List(ctx, c.App.ID(), c.Viewer(), f)
+				page, err = timeline.List(ctx, s.Keys, c.App.ID(), c.Viewer(), f)
 				return err
 			})
 			if errors.Is(err, timeline.ErrInvalid) {
@@ -323,7 +323,7 @@ func (s *Server) channelRoutes(api huma.API) {
 				if err != nil {
 					return err
 				}
-				out.Body.Members, err = renderMembers(ctx, c, ch)
+				out.Body.Members, err = s.renderMembers(ctx, c, ch)
 				return err
 			})
 			return out, err
@@ -351,7 +351,7 @@ func (s *Server) channelRoutes(api huma.API) {
 				if err != nil {
 					return err
 				}
-				out.Body.Members, err = renderMembers(ctx, c, ch)
+				out.Body.Members, err = s.renderMembers(ctx, c, ch)
 				return err
 			})
 			return out, err
@@ -395,7 +395,7 @@ func (s *Server) channelRoutes(api huma.API) {
 				if _, err := channels.SetRole(ctx, c.App.ID(), in.cid(), ids.UserID(in.UserID), in.Body.ChannelRole, c.UserID); err != nil {
 					return err
 				}
-				out.Body.Members, err = renderMembers(ctx, c, ch)
+				out.Body.Members, err = s.renderMembers(ctx, c, ch)
 				return err
 			})
 			return out, err
@@ -425,7 +425,7 @@ func (s *Server) channelRoutes(api huma.API) {
 				if err != nil {
 					return err
 				}
-				visible, err := render.Filter(ctx, c.App.ID(), ch, c.Viewer())
+				visible, err := render.Filter(ctx, s.Keys, c.App.ID(), ch, c.Viewer())
 				if err != nil {
 					return err
 				}
@@ -439,7 +439,7 @@ func (s *Server) channelRoutes(api huma.API) {
 		})
 }
 
-func renderMembers(ctx context.Context, c *Caller, ch *channels.Channel) ([]render.Member, error) {
+func (s *Server) renderMembers(ctx context.Context, c *Caller, ch *channels.Channel) ([]render.Member, error) {
 	ms, err := channels.ListMembers(ctx, c.App.ID(), ch.CID(), 0)
 	if err != nil {
 		return nil, err
@@ -448,7 +448,7 @@ func renderMembers(ctx context.Context, c *Caller, ch *channels.Channel) ([]rend
 	for _, m := range ms {
 		people = append(people, ids.UserID(m.ID().UserID))
 	}
-	set, err := render.Load(ctx, c.App.ID(), ch, people)
+	set, err := render.Load(ctx, s.Keys, c.App.ID(), ch, people)
 	if err != nil {
 		return nil, err
 	}

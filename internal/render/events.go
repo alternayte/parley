@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/channels"
 	"github.com/alternayte/parley/internal/events"
 	"github.com/alternayte/parley/internal/ids"
@@ -17,7 +18,7 @@ import (
 
 // Events renders one event for each viewer, in the app transaction of ctx. A viewer without an entry receives
 // nothing. A message that the viewer may not see becomes a seq.skip (§8.3).
-func Events(ctx context.Context, r events.Row, viewers []ids.UserID) (map[ids.UserID]Event, error) {
+func Events(ctx context.Context, keys *apps.Keyring, r events.Row, viewers []ids.UserID) (map[ids.UserID]Event, error) {
 	out := map[ids.UserID]Event{}
 	err := func() error {
 		base := Event{Type: string(r.Kind), CID: r.CID, Seq: r.Seq, CreatedAt: r.CreatedAt}
@@ -62,7 +63,7 @@ func Events(ctx context.Context, r events.Row, viewers []ids.UserID) (map[ids.Us
 			if err != nil {
 				return err
 			}
-			set, err := Load(ctx, r.AppID, ch, People(m))
+			set, err := Load(ctx, keys, r.AppID, ch, People(m))
 			if err != nil {
 				return err
 			}
@@ -106,7 +107,7 @@ func Events(ctx context.Context, r events.Row, viewers []ids.UserID) (map[ids.Us
 				return err
 			}
 			who := ids.UserID(r.Refs["user"])
-			set, err := Load(ctx, r.AppID, ch, append(People(m), who))
+			set, err := Load(ctx, keys, r.AppID, ch, append(People(m), who))
 			if err != nil {
 				return err
 			}
@@ -135,7 +136,7 @@ func Events(ctx context.Context, r events.Row, viewers []ids.UserID) (map[ids.Us
 				return err
 			}
 			reader := ids.UserID(r.Refs["user"])
-			set, err := Load(ctx, r.AppID, ch, []ids.UserID{reader})
+			set, err := Load(ctx, keys, r.AppID, ch, []ids.UserID{reader})
 			if err != nil {
 				return err
 			}
@@ -161,7 +162,7 @@ func Events(ctx context.Context, r events.Row, viewers []ids.UserID) (map[ids.Us
 			if err != nil {
 				return err
 			}
-			set, err := Load(ctx, r.AppID, ch, []ids.UserID{ids.UserID(ch.CreatedBy)})
+			set, err := Load(ctx, keys, r.AppID, ch, []ids.UserID{ids.UserID(ch.CreatedBy)})
 			if err != nil {
 				return err
 			}
@@ -179,7 +180,7 @@ func Events(ctx context.Context, r events.Row, viewers []ids.UserID) (map[ids.Us
 				return err
 			}
 			who := ids.UserID(r.Refs["member"])
-			set, err := Load(ctx, r.AppID, ch, []ids.UserID{who})
+			set, err := Load(ctx, keys, r.AppID, ch, []ids.UserID{who})
 			if err != nil {
 				return err
 			}

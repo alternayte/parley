@@ -9,6 +9,7 @@ import (
 	apps "github.com/alternayte/parley/internal/apps"
 	channels "github.com/alternayte/parley/internal/channels"
 	channeltypes "github.com/alternayte/parley/internal/channeltypes"
+	disclosure "github.com/alternayte/parley/internal/disclosure"
 	enrichment "github.com/alternayte/parley/internal/enrichment"
 	files "github.com/alternayte/parley/internal/files"
 	jobs "github.com/alternayte/parley/internal/jobs"
@@ -25,6 +26,8 @@ type DB struct {
 	Channels       *channels.ChannelRepository
 	Members        *channels.MemberRepository
 	ChannelTypes   *channeltypes.ChannelTypeRepository
+	Templates      *disclosure.TemplateRepository
+	Versions       *disclosure.VersionRepository
 	URLPreviews    *enrichment.URLPreviewRepository
 	Uploads        *files.UploadRepository
 	JobRuns        *jobs.JobRunRepository
@@ -48,6 +51,8 @@ func Open(dsn string, opts ...drel.Option) (*DB, error) {
 		Channels:       &channels.ChannelRepository{Repository: drel.NewRepository(engine, channels.ChannelMeta)},
 		Members:        &channels.MemberRepository{Repository: drel.NewRepository(engine, channels.MemberMeta)},
 		ChannelTypes:   &channeltypes.ChannelTypeRepository{Repository: drel.NewRepository(engine, channeltypes.ChannelTypeMeta)},
+		Templates:      &disclosure.TemplateRepository{Repository: drel.NewRepository(engine, disclosure.TemplateMeta)},
+		Versions:       &disclosure.VersionRepository{Repository: drel.NewRepository(engine, disclosure.VersionMeta)},
 		URLPreviews:    &enrichment.URLPreviewRepository{Repository: drel.NewRepository(engine, enrichment.URLPreviewMeta)},
 		Uploads:        &files.UploadRepository{Repository: drel.NewRepository(engine, files.UploadMeta)},
 		JobRuns:        &jobs.JobRunRepository{Repository: drel.NewRepository(engine, jobs.JobRunMeta)},
@@ -67,6 +72,10 @@ func Open(dsn string, opts ...drel.Option) (*DB, error) {
 			},
 			Channeltypes: ChanneltypesRepos{
 				ChannelTypes: &channeltypes.ChannelTypeRepository{Repository: drel.NewRepository(engine, channeltypes.ChannelTypeMeta)},
+			},
+			Disclosure: DisclosureRepos{
+				Templates: &disclosure.TemplateRepository{Repository: drel.NewRepository(engine, disclosure.TemplateMeta)},
+				Versions:  &disclosure.VersionRepository{Repository: drel.NewRepository(engine, disclosure.VersionMeta)},
 			},
 			Enrichment: EnrichmentRepos{
 				URLPreviews: &enrichment.URLPreviewRepository{Repository: drel.NewRepository(engine, enrichment.URLPreviewMeta)},
@@ -98,6 +107,8 @@ type TxRepos struct {
 	Channels       *channels.TxChannelRepository
 	Members        *channels.TxMemberRepository
 	ChannelTypes   *channeltypes.TxChannelTypeRepository
+	Templates      *disclosure.TxTemplateRepository
+	Versions       *disclosure.TxVersionRepository
 	URLPreviews    *enrichment.TxURLPreviewRepository
 	Uploads        *files.TxUploadRepository
 	JobRuns        *jobs.TxJobRunRepository
@@ -119,6 +130,8 @@ func (db *DB) Tx(ctx context.Context) TxRepos {
 		Channels:       &channels.TxChannelRepository{TxRepository: drel.NewTxRepository(tx, channels.ChannelMeta)},
 		Members:        &channels.TxMemberRepository{TxRepository: drel.NewTxRepository(tx, channels.MemberMeta)},
 		ChannelTypes:   &channeltypes.TxChannelTypeRepository{TxRepository: drel.NewTxRepository(tx, channeltypes.ChannelTypeMeta)},
+		Templates:      &disclosure.TxTemplateRepository{TxRepository: drel.NewTxRepository(tx, disclosure.TemplateMeta)},
+		Versions:       &disclosure.TxVersionRepository{TxRepository: drel.NewTxRepository(tx, disclosure.VersionMeta)},
 		URLPreviews:    &enrichment.TxURLPreviewRepository{TxRepository: drel.NewTxRepository(tx, enrichment.URLPreviewMeta)},
 		Uploads:        &files.TxUploadRepository{TxRepository: drel.NewTxRepository(tx, files.UploadMeta)},
 		JobRuns:        &jobs.TxJobRunRepository{TxRepository: drel.NewTxRepository(tx, jobs.JobRunMeta)},
@@ -138,6 +151,10 @@ func (db *DB) Tx(ctx context.Context) TxRepos {
 			},
 			Channeltypes: ChanneltypesTxRepos{
 				ChannelTypes: &channeltypes.TxChannelTypeRepository{TxRepository: drel.NewTxRepository(tx, channeltypes.ChannelTypeMeta)},
+			},
+			Disclosure: DisclosureTxRepos{
+				Templates: &disclosure.TxTemplateRepository{TxRepository: drel.NewTxRepository(tx, disclosure.TemplateMeta)},
+				Versions:  &disclosure.TxVersionRepository{TxRepository: drel.NewTxRepository(tx, disclosure.VersionMeta)},
 			},
 			Enrichment: EnrichmentTxRepos{
 				URLPreviews: &enrichment.TxURLPreviewRepository{TxRepository: drel.NewTxRepository(tx, enrichment.URLPreviewMeta)},
@@ -195,6 +212,18 @@ type ChanneltypesRepos struct {
 // ChanneltypesTxRepos holds the tracked repositories of the "channeltypes" module.
 type ChanneltypesTxRepos struct {
 	ChannelTypes *channeltypes.TxChannelTypeRepository
+}
+
+// DisclosureRepos holds the untracked repositories of the "disclosure" module.
+type DisclosureRepos struct {
+	Templates *disclosure.TemplateRepository
+	Versions  *disclosure.VersionRepository
+}
+
+// DisclosureTxRepos holds the tracked repositories of the "disclosure" module.
+type DisclosureTxRepos struct {
+	Templates *disclosure.TxTemplateRepository
+	Versions  *disclosure.TxVersionRepository
 }
 
 // EnrichmentRepos holds the untracked repositories of the "enrichment" module.
@@ -255,6 +284,7 @@ type Modules struct {
 	Apps         AppsRepos
 	Channels     ChannelsRepos
 	Channeltypes ChanneltypesRepos
+	Disclosure   DisclosureRepos
 	Enrichment   EnrichmentRepos
 	Files        FilesRepos
 	Jobs         JobsRepos
@@ -268,6 +298,7 @@ type TxModules struct {
 	Apps         AppsTxRepos
 	Channels     ChannelsTxRepos
 	Channeltypes ChanneltypesTxRepos
+	Disclosure   DisclosureTxRepos
 	Enrichment   EnrichmentTxRepos
 	Files        FilesTxRepos
 	Jobs         JobsTxRepos

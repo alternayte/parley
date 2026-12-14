@@ -130,19 +130,19 @@ func optUUID(s, field string) (*uuid.UUID, error) {
 }
 
 // renderOne renders one message for the caller after a read check on its channel.
-func renderOne(ctx context.Context, c *Caller, m *messages.Message) (render.Message, error) {
+func (s *Server) renderOne(ctx context.Context, c *Caller, m *messages.Message) (render.Message, error) {
 	ch, err := loadChannel(ctx, c, ids.CID(m.CID), channeltypes.ReadChannel)
 	if err != nil {
 		return render.Message{}, err
 	}
-	visible, err := render.Filter(ctx, c.App.ID(), ch, c.Viewer())
+	visible, err := render.Filter(ctx, s.Keys, c.App.ID(), ch, c.Viewer())
 	if err != nil {
 		return render.Message{}, err
 	}
 	if visible != nil && !visible(m) {
 		return render.Message{}, messages.ErrNotFound
 	}
-	set, err := render.Load(ctx, c.App.ID(), ch, render.People(m))
+	set, err := render.Load(ctx, s.Keys, c.App.ID(), ch, render.People(m))
 	if err != nil {
 		return render.Message{}, err
 	}
@@ -158,7 +158,7 @@ func (s *Server) requireVisible(ctx context.Context, c *Caller, id uuid.UUID) er
 	if err != nil {
 		return err
 	}
-	_, err = renderOne(ctx, c, m)
+	_, err = s.renderOne(ctx, c, m)
 	return err
 }
 
@@ -205,7 +205,7 @@ func (s *Server) messageRoutes(api huma.API) {
 				if sent.New {
 					enrich = sent.Message
 				}
-				out, err = renderOne(ctx, c, sent.Message)
+				out, err = s.renderOne(ctx, c, sent.Message)
 				return err
 			})
 			if err != nil {
@@ -228,7 +228,7 @@ func (s *Server) messageRoutes(api huma.API) {
 				if err != nil {
 					return err
 				}
-				visible, err := render.Filter(ctx, c.App.ID(), ch, c.Viewer())
+				visible, err := render.Filter(ctx, s.Keys, c.App.ID(), ch, c.Viewer())
 				if err != nil {
 					return err
 				}
@@ -242,7 +242,7 @@ func (s *Server) messageRoutes(api huma.API) {
 						list = append(list, it.Message)
 					}
 				}
-				set, err := render.Load(ctx, c.App.ID(), ch, render.People(list...))
+				set, err := render.Load(ctx, s.Keys, c.App.ID(), ch, render.People(list...))
 				if err != nil {
 					return err
 				}
@@ -274,7 +274,7 @@ func (s *Server) messageRoutes(api huma.API) {
 				if err != nil {
 					return err
 				}
-				out, err = renderOne(ctx, c, m)
+				out, err = s.renderOne(ctx, c, m)
 				return err
 			})
 			return &messageOut{Body: out}, err
@@ -292,7 +292,7 @@ func (s *Server) messageRoutes(api huma.API) {
 				if err != nil {
 					return err
 				}
-				out, err = renderOne(ctx, c, m)
+				out, err = s.renderOne(ctx, c, m)
 				return err
 			})
 			return &messageOut{Body: out}, err
@@ -310,7 +310,7 @@ func (s *Server) messageRoutes(api huma.API) {
 				if err != nil {
 					return err
 				}
-				out, err = renderOne(ctx, c, m)
+				out, err = s.renderOne(ctx, c, m)
 				return err
 			})
 			return &messageOut{Body: out}, err
@@ -349,7 +349,7 @@ func (s *Server) messageRoutes(api huma.API) {
 					return err
 				}
 				who := ids.UserID(*r.UserID)
-				set, err := render.Load(ctx, c.App.ID(), ch, append(render.People(m), who))
+				set, err := render.Load(ctx, s.Keys, c.App.ID(), ch, append(render.People(m), who))
 				if err != nil {
 					return err
 				}
@@ -384,7 +384,7 @@ func (s *Server) messageRoutes(api huma.API) {
 				if err != nil {
 					return err
 				}
-				out.Body.Message, err = renderOne(ctx, c, m)
+				out.Body.Message, err = s.renderOne(ctx, c, m)
 				return err
 			})
 			return out, err
@@ -407,7 +407,7 @@ func (s *Server) messageRoutes(api huma.API) {
 				if err != nil {
 					return err
 				}
-				visible, err := render.Filter(ctx, c.App.ID(), ch, c.Viewer())
+				visible, err := render.Filter(ctx, s.Keys, c.App.ID(), ch, c.Viewer())
 				if err != nil {
 					return err
 				}
@@ -424,7 +424,7 @@ func (s *Server) messageRoutes(api huma.API) {
 						list = append(list, m)
 					}
 				}
-				set, err := render.Load(ctx, c.App.ID(), ch, render.People(list...))
+				set, err := render.Load(ctx, s.Keys, c.App.ID(), ch, render.People(list...))
 				if err != nil {
 					return err
 				}

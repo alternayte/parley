@@ -100,9 +100,9 @@ func New(ctx context.Context, cfg Config, log *slog.Logger) (*Server, error) {
 	s.Tailer = &realtime.Tailer{DB: d, Wake: s.Listener.Subscribe(), Log: log}
 	s.Enricher = enrichment.New(d, &outbound.Guard{AllowPrivate: cfg.AllowPrivateNets}, log)
 	s.Relay = &realtime.Relay{DSN: dsn, Log: log}
-	s.Hub = &realtime.Hub{DB: d, Auth: s.Auth, Source: s.Tailer, Tailer: s.Tailer, Log: log, NodeID: uuid.New(), Relay: s.Relay}
+	s.Hub = &realtime.Hub{DB: d, Keys: s.Keys, Auth: s.Auth, Source: s.Tailer, Tailer: s.Tailer, Log: log, NodeID: uuid.New(), Relay: s.Relay}
 	s.Listener.OnRelay = s.Hub.HandleRelay
-	s.Dispatcher = &delivery.Dispatcher{DB: d, Log: log, Wake: s.Listener.Subscribe()}
+	s.Dispatcher = &delivery.Dispatcher{DB: d, Keys: s.Keys, Log: log, Wake: s.Listener.Subscribe()}
 	s.build()
 	return s, nil
 }

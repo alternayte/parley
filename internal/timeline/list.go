@@ -14,6 +14,7 @@ import (
 	"github.com/alternayte/drel"
 	"github.com/google/uuid"
 
+	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/channels"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
@@ -88,7 +89,7 @@ func decodeCursor(s string) (cursor, error) {
 }
 
 // List returns the channels of a viewer (a member list), or of the app for a server viewer without a user.
-func List(ctx context.Context, appID uuid.UUID, v render.Viewer, f Filter) (*ChannelPage, error) {
+func List(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, v render.Viewer, f Filter) (*ChannelPage, error) {
 	if f.Limit == 0 {
 		f.Limit = 20
 	}
@@ -186,7 +187,7 @@ func List(ctx context.Context, appID uuid.UUID, v render.Viewer, f Filter) (*Cha
 		page.NextCursor = encodeCursor(last.key, last.cid)
 	}
 	for _, h := range hits {
-		item, err := LoadChannelItem(ctx, appID, v, ids.CID(h.cid), 100)
+		item, err := LoadChannelItem(ctx, keys, appID, v, ids.CID(h.cid), 100)
 		if err != nil {
 			return nil, err
 		}
@@ -196,7 +197,7 @@ func List(ctx context.Context, appID uuid.UUID, v render.Viewer, f Filter) (*Cha
 }
 
 // LoadChannelItem renders one channel with the viewer's membership, its last visible message and members.
-func LoadChannelItem(ctx context.Context, appID uuid.UUID, v render.Viewer, cid ids.CID, memberLimit int) (*ChannelItem, error) {
+func LoadChannelItem(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, v render.Viewer, cid ids.CID, memberLimit int) (*ChannelItem, error) {
 	ch, err := channels.Get(ctx, appID, cid)
 	if err != nil {
 		return nil, err
@@ -205,7 +206,7 @@ func LoadChannelItem(ctx context.Context, appID uuid.UUID, v render.Viewer, cid 
 	if err != nil {
 		return nil, err
 	}
-	visible, err := render.Filter(ctx, appID, ch, v)
+	visible, err := render.Filter(ctx, keys, appID, ch, v)
 	if err != nil {
 		return nil, err
 	}
@@ -218,7 +219,7 @@ func LoadChannelItem(ctx context.Context, appID uuid.UUID, v render.Viewer, cid 
 		people = append(people, ids.UserID(m.ID().UserID))
 	}
 	people = append(people, ids.UserID(ch.CreatedBy))
-	set, err := render.Load(ctx, appID, ch, people)
+	set, err := render.Load(ctx, keys, appID, ch, people)
 	if err != nil {
 		return nil, err
 	}

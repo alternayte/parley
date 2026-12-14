@@ -14,6 +14,7 @@ import (
 	"github.com/alternayte/parley/internal/dashboard"
 	"github.com/alternayte/parley/internal/db"
 	"github.com/alternayte/parley/internal/db/dbtest"
+	"github.com/alternayte/parley/internal/disclosure"
 	"github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
@@ -99,6 +100,9 @@ func TestSCN_CORE_011_RowLevelSecurityIsolatesApps(t *testing.T) {
 			rec := &files.Received{MIME: "text/plain", Size: 1, SHA256: "00"}
 			if _, err := files.Insert(ctx, files.SaveInput{AppID: a.ID(), CID: c.Channel.CID(), UserID: user, Name: "a.txt"}, uuid.New(), rec,
 				files.ScrubNotNeeded); err != nil {
+				return err
+			}
+			if _, err := disclosure.CreateTemplate(ctx, a.ID(), "rls", disclosure.Preset("peer_review_double_blind"), "test"); err != nil {
 				return err
 			}
 			return users.MuteUser(ctx, a.ID(), user, "rls-contact", nil)

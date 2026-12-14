@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/channels"
 	"github.com/alternayte/parley/internal/events"
 	"github.com/alternayte/parley/internal/ids"
@@ -35,7 +36,7 @@ func (SyncResult) parleyPayload() {}
 
 // Sync returns the events after cursor in the viewer's channels among cids, and the viewer's own user events (§7.4).
 // Run it in a read-only app transaction.
-func Sync(ctx context.Context, appID uuid.UUID, v render.Viewer, cids []string, cursor string) (*SyncResult, error) {
+func Sync(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, v render.Viewer, cids []string, cursor string) (*SyncResult, error) {
 	if len(cids) > MaxSyncChannels {
 		return nil, fmt.Errorf("%w: channel_cids holds at most %d channels", ErrInvalid, MaxSyncChannels)
 	}
@@ -65,7 +66,7 @@ func Sync(ctx context.Context, appID uuid.UUID, v render.Viewer, cids []string, 
 			if r.Kind == events.UserPresenceChanged {
 				continue // the caller's own presence (the hub does not send it either)
 			}
-			got, err := render.Events(ctx, r, []ids.UserID{v.UserID})
+			got, err := render.Events(ctx, keys, r, []ids.UserID{v.UserID})
 			if err != nil {
 				return nil, err
 			}

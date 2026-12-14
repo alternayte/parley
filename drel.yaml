@@ -3,6 +3,8 @@ modules:
     packages: [./internal/apps]
   - name: users
     packages: [./internal/users]
+  - name: disclosure
+    packages: [./internal/disclosure]
   - name: channeltypes
     packages: [./internal/channeltypes]
   - name: channels

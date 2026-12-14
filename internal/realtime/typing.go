@@ -178,7 +178,7 @@ func (h *Hub) renderTyping(ctx context.Context, f relayFrame) (starts, stops map
 		if err != nil {
 			return err
 		}
-		set, err := render.Load(ctx, f.App, ch, []ids.UserID{f.User})
+		set, err := render.Load(ctx, h.Keys, f.App, ch, []ids.UserID{f.User})
 		if err != nil {
 			return err
 		}

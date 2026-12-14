@@ -12,6 +12,7 @@ import (
 	"github.com/alternayte/drel"
 	"github.com/google/uuid"
 
+	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/auth"
 	"github.com/alternayte/parley/internal/channels"
 	"github.com/alternayte/parley/internal/db"
@@ -38,6 +39,7 @@ type memberEntry struct {
 // Hub holds the sockets of this node and sends each event to the sockets of its recipients (§8.2).
 type Hub struct {
 	DB     *db.DB
+	Keys   *apps.Keyring
 	Auth   *auth.Authenticator
 	Source Source
 	Tailer *Tailer // gives connection.ok its cursor; may be nil in tests
@@ -334,7 +336,7 @@ func (h *Hub) dispatch(ctx context.Context, r events.Row) error {
 	if len(viewers) == 0 {
 		return nil
 	}
-	frames, err := RenderEvent(ctx, h.DB, r, viewers)
+	frames, err := RenderEvent(ctx, h.DB, h.Keys, r, viewers)
 	if err != nil {
 		return err
 	}
@@ -348,11 +350,11 @@ func (h *Hub) dispatch(ctx context.Context, r events.Row) error {
 
 // RenderEvent renders one event for each viewer and returns the encoded frames.
 // A viewer without a frame receives nothing.
-func RenderEvent(ctx context.Context, d *db.DB, r events.Row, viewers []ids.UserID) (map[ids.UserID][]byte, error) {
+func RenderEvent(ctx context.Context, d *db.DB, keys *apps.Keyring, r events.Row, viewers []ids.UserID) (map[ids.UserID][]byte, error) {
 	var payloads map[ids.UserID]render.Event
 	err := d.InApp(ctx, r.AppID, func(ctx context.Context) error {
 		var err error
-		payloads, err = render.Events(ctx, r, viewers)
+		payloads, err = render.Events(ctx, keys, r, viewers)
 		return err
 	}, drel.WithReadOnly())
 	if err != nil {

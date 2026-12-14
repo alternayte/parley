@@ -11,6 +11,7 @@ import (
 
 	"github.com/alternayte/drel"
 
+	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/channels"
 	"github.com/alternayte/parley/internal/db"
 	"github.com/alternayte/parley/internal/disclosure"
@@ -33,6 +34,7 @@ const (
 // Dispatcher turns events into counter updates (and, later, outbox rows) exactly once.
 type Dispatcher struct {
 	DB   *db.DB
+	Keys *apps.Keyring
 	Log  *slog.Logger
 	Wake <-chan struct{} // optional: a NOTIFY wake-up
 	Poll time.Duration   // default 25 ms
@@ -110,7 +112,7 @@ func (d *Dispatcher) Batch(ctx context.Context, partition int) (int, error) {
 			if err := events.SetApp(ctx, r.AppID.String()); err != nil {
 				return err
 			}
-			n, err := apply(ctx, r)
+			n, err := d.apply(ctx, r)
 			if err != nil {
 				return fmt.Errorf("event %d (%s): %w", r.ID, r.Kind, err)
 			}
@@ -131,23 +133,23 @@ func (d *Dispatcher) Batch(ctx context.Context, partition int) (int, error) {
 }
 
 // apply runs the effects of one event and returns the number of rows it wrote.
-func apply(ctx context.Context, r events.Row) (int, error) {
+func (d *Dispatcher) apply(ctx context.Context, r events.Row) (int, error) {
 	switch r.Kind {
 	case events.MessageNew:
-		return applyMessageNew(ctx, r)
+		return d.applyMessageNew(ctx, r)
 	}
 	return 0, nil
 }
 
 // applyMessageNew updates unread counters and last-visible positions (D-09).
-func applyMessageNew(ctx context.Context, r events.Row) (int, error) {
+func (d *Dispatcher) applyMessageNew(ctx context.Context, r events.Row) (int, error) {
 	tx := drel.MustFromContext(ctx)
 	inChannel := r.Refs["parent_id"] == "" || r.Refs["show_in_channel"] == "true"
 	if !inChannel {
 		return 0, nil
 	}
 	silent := r.Refs["silent"] == "true"
-	skip, err := effectiveBlockers(ctx, r)
+	skip, err := d.effectiveBlockers(ctx, r)
 	if err != nil {
 		return 0, err
 	}
@@ -175,7 +177,7 @@ func applyMessageNew(ctx context.Context, r events.Row) (int, error) {
 
 // effectiveBlockers returns the members who blocked the sender of a message and for whom the block applies:
 // they cannot see the message, so it counts nothing for them (§7.3, §7.5).
-func effectiveBlockers(ctx context.Context, r events.Row) ([]string, error) {
+func (d *Dispatcher) effectiveBlockers(ctx context.Context, r events.Row) ([]string, error) {
 	sender := ids.UserID(r.Refs["user"])
 	if sender == "" {
 		return []string{}, nil
@@ -196,7 +198,7 @@ func effectiveBlockers(ctx context.Context, r events.Row) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	set, err := render.Load(ctx, r.AppID, ch, []ids.UserID{sender})
+	set, err := render.Load(ctx, d.Keys, r.AppID, ch, []ids.UserID{sender})
 	if err != nil {
 		return nil, err
 	}

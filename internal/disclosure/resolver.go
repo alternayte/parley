@@ -3,9 +3,17 @@
 package disclosure
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base32"
 	"encoding/json"
+	"fmt"
 	"log/slog"
+	"net/url"
 	"reflect"
+	"strconv"
+	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -29,6 +37,7 @@ type Profile struct {
 	Name     string
 	Image    string
 	Role     string
+	Email    string
 	Custom   json.RawMessage
 	Deleted  bool
 	LastSeen *time.Time
@@ -36,15 +45,26 @@ type Profile struct {
 	Presence bool // Online is known
 }
 
+// Member is what the resolver needs to know about one member (or past member) of a policy channel.
+type Member struct {
+	Party   string
+	AliasNo int
+	Signed  bool
+	Active  bool // false for a member who left
+}
+
 // ChannelView is what the resolver needs to know about a channel. A nil Policy is a channel without a policy:
 // every member sees every other member at full.
 type ChannelView struct {
-	CID    ids.CID
-	Policy *Policy
-	Stage  string
+	AppID     string
+	CID       ids.CID
+	Policy    *Definition
+	Stage     string
+	Members   map[ids.UserID]Member
+	HandleKey []byte
 }
 
-// ParticipantRef is the rendered user part of a payload. Only Resolve and ResolveApp build one.
+// ParticipantRef is the rendered user part of a payload. Only the resolver builds one.
 type ParticipantRef struct {
 	id     string
 	name   string
@@ -56,26 +76,125 @@ type ParticipantRef struct {
 	online *bool
 }
 
+// faultPair makes the resolver fail for one (cid, viewer, subject) triple: the fault pass of the leak suite
+// (§24.5 step 5). It is empty in normal operation.
+var faultPair atomic.Pointer[[3]string]
+
+// SetFault makes the resolver fail for one pair in one channel, or clears the fault with empty strings.
+func SetFault(cid ids.CID, viewer, subject ids.UserID) {
+	if cid == "" {
+		faultPair.Store(nil)
+		return
+	}
+	faultPair.Store(&[3]string{string(cid), string(viewer), string(subject)})
+}
+
+// Level returns the level at which viewer sees subject in the channel (§9.5). Self is always full. When the
+// resolver cannot decide, the level is hidden and the error is logged (SI-03).
+func (v *ChannelView) Level(viewer, subject ids.UserID) Level {
+	if v == nil || v.Policy == nil || viewer == subject {
+		return Full
+	}
+	if f := faultPair.Load(); f != nil && f[0] == string(v.CID) && f[1] == string(viewer) && f[2] == string(subject) {
+		logResolverError(v, viewer, subject, "injected fault")
+		return Hidden
+	}
+	sm, ok := v.Members[subject]
+	if !ok {
+		logResolverError(v, viewer, subject, "the subject has no party in this channel")
+		return Hidden
+	}
+	if sm.Signed {
+		return Full
+	}
+	vm, ok := v.Members[viewer]
+	if !ok || !vm.Active {
+		logResolverError(v, viewer, subject, "the viewer is not a member with a party")
+		return Hidden
+	}
+	l, ok := v.Policy.Cell(v.Stage, vm.Party, sm.Party)
+	if !ok {
+		logResolverError(v, viewer, subject, "no matrix cell for this pair and stage")
+		return Hidden
+	}
+	return l
+}
+
+// FullForAll reports whether every viewer in the channel sees subject at full.
+func (v *ChannelView) FullForAll(subject ids.UserID) bool {
+	if v == nil || v.Policy == nil {
+		return true
+	}
+	for viewer, m := range v.Members {
+		if m.Active && v.Level(viewer, subject) != Full {
+			return false
+		}
+	}
+	return true
+}
+
+// Party returns the party of a member, or "".
+func (v *ChannelView) Party(u ids.UserID) string {
+	if v == nil {
+		return ""
+	}
+	return v.Members[u].Party
+}
+
+// Handle returns the handle of a subject in this channel (§9.4): "h_" and 20 base32 characters of an HMAC of
+// (app, cid, user).
+func (v *ChannelView) Handle(u ids.UserID) string {
+	return Handle(v.HandleKey, v.AppID, v.CID, u)
+}
+
+var handleEncoding = base32.StdEncoding.WithPadding(base32.NoPadding)
+
+// Handle computes the handle of a user in a channel with the app's handle key.
+func Handle(key []byte, appID string, cid ids.CID, u ids.UserID) string {
+	mac := hmac.New(sha256.New, key)
+	mac.Write([]byte(appID))
+	mac.Write([]byte{0})
+	mac.Write([]byte(cid))
+	mac.Write([]byte{0})
+	mac.Write([]byte(u))
+	return "h_" + strings.ToLower(handleEncoding.EncodeToString(mac.Sum(nil)))[:20]
+}
+
 // Resolve renders subject for viewer in a channel (§9.5).
 func Resolve(viewer ids.UserID, subject Profile, view *ChannelView) ParticipantRef {
-	if view == nil || view.Policy == nil || viewer == subject.UserID {
-		return full(subject)
+	if view == nil || view.Policy == nil {
+		return full(subject, "")
 	}
-	return view.Policy.resolve(viewer, subject, view)
+	switch view.Level(viewer, subject.UserID) {
+	case Full:
+		return full(subject, view.Party(subject.UserID))
+	case Alias:
+		return view.alias(subject.UserID)
+	}
+	return HiddenRef(view.Policy.HiddenLabel)
+}
+
+// ResolveFull renders a subject at full for a viewer who sees through the policy: a server call, an audited
+// dashboard view (§6.3). In a policy channel the reference carries the party.
+func ResolveFull(subject Profile, view *ChannelView) ParticipantRef {
+	if view == nil || view.Policy == nil {
+		return full(subject, "")
+	}
+	return full(subject, view.Party(subject.UserID))
 }
 
 // ResolveApp renders a subject at the app level: a user's own profile, or a context without a policy channel.
-func ResolveApp(subject Profile) ParticipantRef { return full(subject) }
+func ResolveApp(subject Profile) ParticipantRef { return full(subject, "") }
 
-func full(p Profile) ParticipantRef {
+func full(p Profile, party string) ParticipantRef {
 	if p.Deleted {
-		return ParticipantRef{id: string(p.UserID), name: "Deleted user", level: Full}
+		return ParticipantRef{id: string(p.UserID), name: "Deleted user", level: Full, party: party}
 	}
 	custom := p.Custom
 	if len(custom) == 0 {
 		custom = json.RawMessage("{}")
 	}
-	r := ParticipantRef{id: string(p.UserID), name: p.Name, image: p.Image, role: p.Role, level: Full, custom: custom}
+	r := ParticipantRef{id: string(p.UserID), name: p.Name, image: p.Image, role: p.Role, level: Full, custom: custom, party: party}
 	if p.Presence {
 		online := p.Online
 		r.online = &online
@@ -83,12 +202,47 @@ func full(p Profile) ParticipantRef {
 	return r
 }
 
+func (v *ChannelView) alias(u ids.UserID) ParticipantRef {
+	m := v.Members[u]
+	name := strings.ReplaceAll(v.Policy.Aliases[m.Party], "{n}", strconv.Itoa(m.AliasNo))
+	h := v.Handle(u)
+	return ParticipantRef{id: h, name: name, image: aliasAvatar(h, name), party: m.Party, level: Alias}
+}
+
 // HiddenRef is the rendering of a subject at level hidden (§9.5).
 func HiddenRef(label string) ParticipantRef {
 	if label == "" {
 		label = "Participant"
 	}
-	return ParticipantRef{id: "hidden", name: label, image: "", level: Hidden}
+	return ParticipantRef{id: "hidden", name: label, image: genericAvatar, level: Hidden}
+}
+
+// genericAvatar is the image of a hidden subject: a dashed circle.
+var genericAvatar = svgDataURI(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="none" stroke="#8a94a6" stroke-width="2" stroke-dasharray="4 3"/></svg>`)
+
+// aliasAvatar is a generated image for an alias: a rounded square with a colour from the handle and the initials
+// of the alias.
+func aliasAvatar(handle, name string) string {
+	sum := sha256.Sum256([]byte(handle))
+	hue := int(sum[0])<<8 | int(sum[1])
+	initials := ""
+	for _, w := range strings.Fields(name) {
+		r := []rune(w)
+		initials += string(r[0])
+		if len([]rune(initials)) == 2 {
+			break
+		}
+	}
+	return svgDataURI(fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="hsl(%d 45%% 45%%)"/><text x="16" y="21" font-family="sans-serif" font-size="13" text-anchor="middle" fill="#fff">%s</text></svg>`,
+		hue%360, xmlEscape(initials)))
+}
+
+func xmlEscape(s string) string {
+	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;").Replace(s)
+}
+
+func svgDataURI(svg string) string {
+	return "data:image/svg+xml," + strings.ReplaceAll(url.PathEscape(svg), "+", "%2B")
 }
 
 // ID returns the rendered ID: a user ID at full, a handle below it, or "hidden".
@@ -100,13 +254,14 @@ func (r ParticipantRef) Level() Level { return r.level }
 // IsZero reports whether r was never resolved.
 func (r ParticipantRef) IsZero() bool { return r.level == "" }
 
+// Participant is the JSON form of a ParticipantRef.
 type Participant struct {
-	ID     string          `json:"id"`
+	ID     string          `json:"id" doc:"The user ID at full, a handle below it, or hidden"`
 	Name   string          `json:"name"`
 	Image  string          `json:"image,omitempty"`
 	Role   string          `json:"role,omitempty"`
 	Party  string          `json:"party,omitempty"`
-	Level  Level           `json:"level"`
+	Level  Level           `json:"level" enum:"full,alias,hidden"`
 	Custom json.RawMessage `json:"custom,omitempty"`
 	Online *bool           `json:"online,omitempty"`
 }
@@ -118,11 +273,10 @@ func (r ParticipantRef) MarshalJSON() ([]byte, error) {
 
 // Schema describes ParticipantRef in the OpenAPI document.
 func (ParticipantRef) Schema(reg huma.Registry) *huma.Schema {
-	s := reg.Schema(reflect.TypeFor[Participant](), true, "ParticipantRef")
-	return s
+	return reg.Schema(reflect.TypeFor[Participant](), true, "ParticipantRef")
 }
 
 // logResolverError records a resolver failure; the caller renders hidden (SI-03).
 func logResolverError(view *ChannelView, viewer, subject ids.UserID, reason string) {
-	slog.Error("resolver failed closed", "cid", view.CID, "viewer_hash", hashID(viewer), "subject_hash", hashID(subject), "reason", reason)
+	slog.Error("resolver failed closed", "cid", view.CID, "viewer_hash", hashID(string(viewer)), "subject_hash", hashID(string(subject)), "reason", reason)
 }
