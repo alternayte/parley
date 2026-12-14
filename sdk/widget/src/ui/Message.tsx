@@ -1,7 +1,8 @@
-import type { Attachment, ParleyClient, StoredMessage } from "@parley/client";
-import type { JSX } from "preact";
+import type { Attachment, ChannelPolicy, ParleyClient, StoredMessage } from "@parley/client";
+import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { errorText, useRuntime, useT } from "./hooks.ts";
+import { PartyTag, audienceText } from "./policy.tsx";
 import { Avatar, MessageText, formatSize, formatTime } from "./text.tsx";
 
 /** Reaction types the picker offers, with the emoji that shows them. */
@@ -18,10 +19,12 @@ interface Props {
   client: ParleyClient;
   message: StoredMessage;
   myId?: string;
+  /** The policy block of the channel, in a policy channel. */
+  policy?: ChannelPolicy;
   onThread?: (id: string) => void;
 }
 
-export function MessageItem({ client, message: m, myId, onThread }: Props): JSX.Element {
+export function MessageItem({ client, message: m, myId, policy, onThread }: Props): JSX.Element {
   const t = useT();
   const { locale } = useRuntime();
   const [editing, setEditing] = useState(false);
@@ -40,10 +43,11 @@ export function MessageItem({ client, message: m, myId, onThread }: Props): JSX.
 
   return (
     <li class="pl-m" data-message-id={m.id}>
-      <Avatar name={m.user?.name ?? "?"} image={m.user?.image} />
+      <Avatar name={m.user?.name ?? "?"} image={m.user?.image} level={mine ? undefined : m.user?.level} remote={!policy} />
       <div class="pl-m-body">
         <div class="pl-m-who">
-          <span>{name}</span>
+          <span class={!mine && m.user?.level === "alias" ? "pl-aliasname" : undefined}>{name}</span>
+          {policy && <PartyTag policy={policy} party={mine ? policy.party : m.user?.party} level={mine ? undefined : m.user?.level} />}
           <time class="pl-m-meta" dateTime={m.created_at}>
             {formatTime(m.created_at, locale)}
           </time>
@@ -63,13 +67,13 @@ export function MessageItem({ client, message: m, myId, onThread }: Props): JSX.
             }}
           />
         ) : (
-          <>
+          <Restricted policy={policy} audience={m.audience ?? undefined}>
             {m.text && <MessageText text={m.text} />}
             {(m.attachments ?? []).map((a, i) => (
               <AttachmentView key={i} client={client} a={a} />
             ))}
-            {m.preview && <PreviewCard p={m.preview} />}
-          </>
+            {m.preview && <PreviewCard client={client} p={m.preview} policy={!!policy} />}
+          </Restricted>
         )}
         {!deleted && Object.keys(m.reaction_counts ?? {}).length > 0 && (
           <div class="pl-reacts">
@@ -222,8 +226,40 @@ function AttachmentView({ client, a }: { client: ParleyClient; a: Attachment }) 
   );
 }
 
-function PreviewCard({ p }: { p: NonNullable<StoredMessage["preview"]> }) {
+/** A message with a restricted audience sits in an amber margin bar that names the parties who see it. */
+function Restricted({ policy, audience, children }: { policy?: ChannelPolicy; audience?: string[]; children: ComponentChildren }) {
   const t = useT();
+  const { locale } = useRuntime();
+  if (!audience?.length) return <>{children}</>;
+  return (
+    <div class="pl-restricted">
+      <div class="pl-restricted-label">
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <rect x="3" y="7" width="10" height="7" rx="1.5" />
+          <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+        </svg>
+        {t("message.restricted", { parties: audienceText(policy, locale, audience) })}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * A link preview. In a policy channel the image comes only from Parley's media proxy, never from a third party
+ * (§9.6, §11.3); elsewhere it may be any https image.
+ */
+function PreviewCard({ client, p, policy }: { client: ParleyClient; p: NonNullable<StoredMessage["preview"]>; policy: boolean }) {
+  const t = useT();
+  const img = p.image_url
+    ? policy
+      ? p.image_url.startsWith("/v1/media/")
+        ? client.resolveUrl(p.image_url)
+        : ""
+      : /^https:\/\//.test(p.image_url)
+        ? p.image_url
+        : ""
+    : "";
   return (
     <section class="pl-preview" aria-label={t("message.preview")}>
       {p.site_name && <span class="pl-preview-site">{p.site_name}</span>}
@@ -233,7 +269,7 @@ function PreviewCard({ p }: { p: NonNullable<StoredMessage["preview"]> }) {
         </a>
       )}
       {p.description && <span class="pl-preview-desc">{p.description}</span>}
-      {p.image_url && /^https:\/\//.test(p.image_url) && <img src={p.image_url} alt="" loading="lazy" referrerPolicy="no-referrer" />}
+      {img && <img src={img} alt="" loading="lazy" referrerPolicy="no-referrer" />}
     </section>
   );
 }

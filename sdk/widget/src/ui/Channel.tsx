@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Composer } from "./Composer.tsx";
 import { errorText, useStore, useT, type T } from "./hooks.ts";
 import { MessageItem } from "./Message.tsx";
+import { PolicyBanner } from "./policy.tsx";
 
 /** At most this many messages stay in the DOM; older ones load again on demand. */
 const domLimit = 300;
@@ -112,6 +113,7 @@ export function ChannelView({ client, cid, onBack }: { client: ParleyClient; cid
           <h2>{name}</h2>
           {st && <span class="pl-sub">{t("channel.members", { n: st.channel.member_count })}</span>}
         </header>
+        {st?.channel.policy && <PolicyBanner client={client} st={st} />}
         <div
           ref={log}
           class="pl-log"
@@ -134,7 +136,14 @@ export function ChannelView({ client, cid, onBack }: { client: ParleyClient; cid
             {loading && <li class="pl-note">{t("channel.loading")}</li>}
             {!loading && shown.length === 0 && <li class="pl-note">{t("channel.empty")}</li>}
             {shown.map((m) => (
-              <MessageItem key={m.client_msg_id ?? m.id} client={client} message={m} myId={myId} onThread={setThread} />
+              <MessageItem
+                key={m.client_msg_id ?? m.id}
+                client={client}
+                message={m}
+                myId={myId}
+                policy={st?.channel.policy}
+                onThread={setThread}
+              />
             ))}
           </ol>
         </div>
@@ -146,7 +155,7 @@ export function ChannelView({ client, cid, onBack }: { client: ParleyClient; cid
         <div class="pl-typing" aria-live="polite">
           {st ? typingText(t, st, myId, "") : ""}
         </div>
-        <Composer client={client} cid={cid} />
+        <Composer client={client} cid={cid} policy={st?.channel.policy} members={st?.members} myId={myId} />
       </section>
       {thread && st && <Thread client={client} st={st} parentId={thread} myId={myId} onClose={() => setThread(undefined)} />}
     </div>
@@ -172,9 +181,9 @@ function Thread(props: { client: ParleyClient; st: ChannelState; parentId: strin
       </header>
       <div class="pl-log" role="log" aria-live="polite">
         <ol class="pl-msgs">
-          {parent && <MessageItem client={client} message={parent} myId={myId} />}
+          {parent && <MessageItem client={client} message={parent} myId={myId} policy={st.channel.policy} />}
           {replies.map((m) => (
-            <MessageItem key={m.client_msg_id ?? m.id} client={client} message={m} myId={myId} />
+            <MessageItem key={m.client_msg_id ?? m.id} client={client} message={m} myId={myId} policy={st.channel.policy} />
           ))}
         </ol>
       </div>
@@ -186,7 +195,7 @@ function Thread(props: { client: ParleyClient; st: ChannelState; parentId: strin
       <div class="pl-typing" aria-live="polite">
         {typingText(t, st, myId, parentId)}
       </div>
-      <Composer client={client} cid={st.cid} parentId={parentId} />
+      <Composer client={client} cid={st.cid} parentId={parentId} policy={st.channel.policy} members={st.members} myId={myId} />
     </section>
   );
 }

@@ -32,10 +32,43 @@ export function initials(name: string): string {
   return s.toUpperCase() || "?";
 }
 
-export function Avatar({ name, image }: { name: string; image?: string }): JSX.Element {
+/**
+ * The avatar of a participant. Its shape says the disclosure level: a circle for a real person, a rounded square for
+ * an alias, a dashed circle for a hidden participant. Alias and hidden avatars never load an image. In a policy
+ * channel no avatar loads a remote image (§9.6): `remote` is false there.
+ */
+export function Avatar({
+  name,
+  image,
+  level,
+  remote = true,
+}: {
+  name: string;
+  image?: string;
+  level?: string;
+  remote?: boolean;
+}): JSX.Element {
+  if (level === "hidden") {
+    return (
+      <span class="pl-av pl-av-hidden" aria-hidden="true">
+        ?
+      </span>
+    );
+  }
+  if (level === "alias") {
+    return (
+      <span class="pl-av pl-av-alias" aria-hidden="true">
+        {initials(name)}
+      </span>
+    );
+  }
   return (
     <span class="pl-av" aria-hidden="true">
-      {image && /^https:\/\//.test(image) ? <img src={image} alt="" loading="lazy" /> : initials(name)}
+      {remote && image && /^https:\/\//.test(image) ? (
+        <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" />
+      ) : (
+        initials(name)
+      )}
     </span>
   );
 }

@@ -19,8 +19,11 @@ import {
 } from "../api";
 import { t } from "../copy";
 import { CopyValue, ErrorText, Link, useAction } from "../ui";
+import { ChannelsPage } from "./Channels";
+import { PoliciesPage } from "./Policies";
+import { PolicyEditorPage } from "./PolicyEditor";
 
-export function AppPage({ id, account }: { id: string; account: AccountOutBody }) {
+export function AppPage({ id, account, section, sub }: { id: string; account: AccountOutBody; section?: string; sub?: string }) {
   const [app, setApp] = useState<AppView | null>(null);
   const [secrets, setSecrets] = useState<SecretView[]>([]);
   const [history, setHistory] = useState<SettingChangeView[]>([]);
@@ -81,11 +84,8 @@ export function AppPage({ id, account }: { id: string; account: AccountOutBody }
   if (!app) return load.error ? <ErrorText error={load.error} /> : <p>{t("common.loading")}</p>;
   const admin = app.role === "app_admin";
   const s = app.settings;
-  return (
+  const overview = (
     <section>
-      <p>
-        <Link to="/">{t("common.back")}</Link>
-      </p>
       <h1>{app.name}</h1>
       <dl className="facts">
         <dt>{t("app.status")}</dt>
@@ -233,5 +233,34 @@ export function AppPage({ id, account }: { id: string; account: AccountOutBody }
         </table>
       )}
     </section>
+  );
+  const base = `/apps/${app.id}`;
+  const nav = [
+    { to: base, label: t("nav.overview"), on: !section },
+    { to: `${base}/policies`, label: t("nav.policies"), on: section === "policies" },
+    { to: `${base}/channels`, label: t("nav.channels"), on: section === "channels" },
+  ];
+  const body =
+    section === "policies" ? (
+      sub ? (
+        <PolicyEditorPage app={app} templateId={sub} />
+      ) : (
+        <PoliciesPage app={app} />
+      )
+    ) : section === "channels" ? (
+      <ChannelsPage app={app} />
+    ) : null;
+  return (
+    <div className="app">
+      <nav className="side" aria-label={t("nav.app")}>
+        <span className="app-name">{app.name}</span>
+        {nav.map((n) => (
+          <Link key={n.to} to={n.to} current={n.on}>
+            {n.label}
+          </Link>
+        ))}
+      </nav>
+      {body ?? overview}
+    </div>
   );
 }

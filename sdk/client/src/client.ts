@@ -59,6 +59,10 @@ export interface SendInput {
   silent?: boolean;
   /** Uploads of this channel (from uploadFile), or external URLs in channels without a policy. */
   attachments?: { upload_id?: string; url?: string }[];
+  /** Policy channels: the parties that may see the message, one of the channel's `policy.audiences`. */
+  audience?: string[];
+  /** Send a text that the name guard warned about (problem code `name_guard`). */
+  confirm_name_guard?: boolean;
 }
 
 export interface ListChannelsInput {
@@ -103,6 +107,11 @@ export class ParleyClient {
   constructor(o: ParleyOptions) {
     this.#o = { ...o, baseUrl: o.baseUrl.replace(/\/+$/, "") };
     this.#api = createClient({ baseUrl: this.#o.baseUrl, fetch: (input) => this.#fetch(input as Request) });
+  }
+
+  /** The absolute URL of a server path that a payload holds, such as a preview image from the media proxy. */
+  resolveUrl(path: string): string {
+    return path.startsWith("/") ? this.#o.baseUrl + path : path;
   }
 
   get state(): ConnectionState {
@@ -193,6 +202,13 @@ export class ParleyClient {
     return item;
   }
 
+  /** Signs a policy channel: from now on every member sees the user's name (§9.8). It cannot be undone. */
+  async signChannel(cid: string): Promise<ChannelItem> {
+    const item = await this.#call(api.signChannel({ client: this.#api, path: path(cid) }));
+    this.store.upsertItems([item]);
+    return item;
+  }
+
   /** Loads history. Without options it loads the newest page. */
   async loadHistory(cid: string, page: { before?: number; after?: number; around?: number; limit?: number } = {}): Promise<HistoryItem[]> {
     const res = await this.#call(api.getHistory({ client: this.#api, path: path(cid), query: page }));
@@ -220,6 +236,7 @@ export class ParleyClient {
       attachments: [],
       custom: input.custom ?? {},
       parent_id: input.parent_id,
+      audience: input.audience,
       client_msg_id: clientMsgId,
       revision: 1,
       reply_count: 0,
@@ -540,6 +557,14 @@ export class ParleyClient {
         break;
       case "member.updated":
         if (e.cid) await this.getChannel(e.cid).catch(() => undefined);
+        break;
+      case "channel.stage_changed":
+        // Identities change with the stage, a signature or a policy upgrade: drop what the store holds and read again.
+        if (e.cid && this.store.channel(e.cid)) {
+          this.store.dropIdentities(e.cid);
+          await this.getChannel(e.cid).catch((err) => this.#o.onError?.(err));
+          await this.loadHistory(e.cid, { limit: 50 }).catch((err) => this.#o.onError?.(err));
+        }
         break;
       case "user.updated":
         if (e.user) this.store.updateParticipant(e.user);

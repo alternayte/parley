@@ -169,6 +169,25 @@ export class Store {
     this.#emit();
   }
 
+  /** Removes a pending or failed send, for example after the name guard stopped it. */
+  dropPending(cid: string, clientMsgID: string): void {
+    const st = this.#channels.get(cid);
+    if (!st) return;
+    st.messages = st.messages.filter((x) => !(x.client_msg_id === clientMsgID && x.status !== "sent"));
+    this.#emit();
+  }
+
+  /** Forgets the messages, members and typing state of a channel: the identities in them are no longer current. */
+  dropIdentities(cid: string): void {
+    const st = this.#channels.get(cid);
+    if (!st) return;
+    st.messages = st.messages.filter((m) => m.status !== "sent");
+    st.members = [];
+    st.typing.clear();
+    st.skipped.clear();
+    this.#emit();
+  }
+
   markFailed(cid: string, clientMsgID: string): void {
     const st = this.#channels.get(cid);
     const m = st?.messages.find((x) => x.client_msg_id === clientMsgID && x.status === "pending");

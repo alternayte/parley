@@ -2,10 +2,11 @@ import { useState, type ReactNode } from "react";
 import { t } from "./copy";
 import { navigate } from "./router";
 
-export function Link({ to, children }: { to: string; children: ReactNode }) {
+export function Link({ to, children, current }: { to: string; children: ReactNode; current?: boolean }) {
   return (
     <a
       href={to}
+      aria-current={current ? "page" : undefined}
       onClick={(e) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
         e.preventDefault();

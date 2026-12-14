@@ -1,0 +1,185 @@
+import { useEffect, useState } from "react";
+import {
+  appHeaders,
+  call,
+  getChannel,
+  getHistory,
+  listChannelMembers,
+  listChannels,
+  type AppView,
+  type ChannelItem,
+  type HistoryItem,
+  type Member,
+} from "../api";
+import { t, tf } from "../copy";
+import { ErrorText, useAction } from "../ui";
+import { Avatar, PartyTag } from "./identity";
+
+/** The channels of an app, and view-as: a channel rendered exactly as one member's client gets it (§9.10). */
+export function ChannelsPage({ app }: { app: AppView }) {
+  const headers = appHeaders(app.api_key);
+  const [items, setItems] = useState<ChannelItem[] | null>(null);
+  const [cursor, setCursor] = useState<string>();
+  const [selected, setSelected] = useState<string>();
+  const load = useAction(async (more?: string) => {
+    const page = await call(listChannels({ headers, query: { limit: 50, sort: "last_visible_at", cursor: more } }));
+    setItems((cur) => [...(more ? (cur ?? []) : []), ...(page.channels ?? [])]);
+    setCursor(page.next_cursor || undefined);
+  });
+  useEffect(() => {
+    void load.run();
+  }, [app.id]);
+
+  return (
+    <section>
+      <h1>{t("channels.title")}</h1>
+      <p className="sub">{t("channels.intro")}</p>
+      <ErrorText error={load.error} />
+      {items === null ? (
+        <p>{t("common.loading")}</p>
+      ) : items.length === 0 ? (
+        <p className="note">{t("channels.empty")}</p>
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th>{t("channels.cid")}</th>
+              <th>{t("channels.name")}</th>
+              <th>{t("channels.members")}</th>
+              <th>{t("channels.stage")}</th>
+              <th>
+                <span className="sr">{t("channels.actions")}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((it) => (
+              <tr key={it.channel.cid} aria-selected={selected === it.channel.cid}>
+                <td>
+                  <code>{it.channel.cid}</code>
+                </td>
+                <td>{it.channel.name}</td>
+                <td>{it.channel.member_count}</td>
+                <td>{it.channel.policy?.stage ?? ""}</td>
+                <td>
+                  <button type="button" onClick={() => setSelected(it.channel.cid)}>
+                    {t("channels.open")}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {cursor && (
+        <button type="button" onClick={() => load.run(cursor)} disabled={load.busy}>
+          {t("channels.more")}
+        </button>
+      )}
+      {selected && <ChannelDetail key={selected} app={app} cid={selected} />}
+    </section>
+  );
+}
+
+function path(cid: string) {
+  const [type = "", id = ""] = cid.split(/:(.*)/s);
+  return { type, id };
+}
+
+function ChannelDetail({ app, cid }: { app: AppView; cid: string }) {
+  const headers = appHeaders(app.api_key);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [viewer, setViewer] = useState("");
+  const [view, setView] = useState<{ channel: ChannelItem; items: HistoryItem[] } | null>(null);
+  const load = useAction(async () => {
+    setMembers((await call(listChannelMembers({ headers, path: path(cid) }))).members ?? []);
+  });
+  useEffect(() => {
+    void load.run();
+  }, [cid]);
+  const viewAs = useAction(async () => {
+    const query = { as_user: viewer };
+    const channel = await call(getChannel({ headers, path: path(cid), query }));
+    const history = await call(getHistory({ headers, path: path(cid), query: { ...query, limit: 50 } }));
+    setView({ channel, items: history.items ?? [] });
+  });
+
+  return (
+    <>
+      <h2>{cid}</h2>
+      <ErrorText error={load.error} />
+      <form className="row" onSubmit={(e) => (e.preventDefault(), viewAs.run())}>
+        <label>
+          {t("channels.viewAsMember")}
+          <select required value={viewer} onChange={(e) => setViewer(e.target.value)}>
+            <option value="">{t("channels.pickMember")}</option>
+            {members.map((m) => (
+              <option key={m.user.id} value={m.user.id}>
+                {m.user.name ? `${m.user.name} (${m.user.id})` : m.user.id}
+                {m.user.party ? ` · ${m.user.party}` : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="submit" className="primary" disabled={!viewer || viewAs.busy}>
+          {t("channels.viewAs")}
+        </button>
+      </form>
+      <p className="note">{t("channels.auditNote")}</p>
+      <ErrorText error={viewAs.error} />
+      {view && <Rendered view={view} />}
+    </>
+  );
+}
+
+/** The channel as the member's client gets it: the same JSON, drawn the way the widget draws it. */
+function Rendered({ view }: { view: { channel: ChannelItem; items: HistoryItem[] } }) {
+  const p = view.channel.channel.policy;
+  const messages = [...view.items].reverse();
+  return (
+    <>
+      <div className="preview">
+        {p && (
+          <div className="banner">
+            {tf("channels.viewBanner", { party: p.party_label ?? p.party ?? "", alias: p.alias ?? "", stage: p.stage })}
+          </div>
+        )}
+        <ol aria-label={t("channels.messages")}>
+          {messages.length === 0 && <li className="note">{t("channels.noMessages")}</li>}
+          {messages.map((it) =>
+            it.message ? (
+              <li key={it.seq}>
+                <Avatar name={it.message.user?.name ?? "?"} level={it.message.user?.level} />
+                <div>
+                  <div className="who">
+                    <span className={it.message.user?.level === "alias" ? "aliasname" : undefined}>
+                      {it.message.user?.name ?? t("channels.system")}
+                    </span>
+                    <PartyTag def={p ? { parties: p.parties } : undefined} party={it.message.user?.party} />
+                    <span className="time">{new Date(it.message.created_at).toLocaleString()}</span>
+                  </div>
+                  {it.message.audience?.length ? (
+                    <div className="restricted">
+                      <small>{tf("channels.restricted", { parties: it.message.audience.join(", ") })}</small>
+                      <p>{it.message.text}</p>
+                    </div>
+                  ) : (
+                    <p>{it.message.type === "deleted" ? t("channels.deleted") : it.message.text}</p>
+                  )}
+                </div>
+              </li>
+            ) : (
+              <li key={it.seq} className="note">
+                {tf("channels.skipped", { seq: it.seq })}
+              </li>
+            ),
+          )}
+        </ol>
+      </div>
+      <details>
+        <summary>{t("channels.json")}</summary>
+        <pre className="json">{JSON.stringify({ channel: view.channel, items: view.items }, null, 2)}</pre>
+      </details>
+    </>
+  );
+}

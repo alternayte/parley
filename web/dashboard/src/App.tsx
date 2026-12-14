@@ -43,7 +43,7 @@ export function App() {
 
   const parts = url.pathname.split("/").filter(Boolean);
   let page;
-  if (parts[0] === "apps" && parts[1]) page = <AppPage id={parts[1]} account={account} />;
+  if (parts[0] === "apps" && parts[1]) page = <AppPage id={parts[1]} account={account} section={parts[2]} sub={parts[3]} />;
   else if (parts[0] === "account") page = <AccountPage />;
   else page = <AppsPage account={account} onChange={load} />;
 

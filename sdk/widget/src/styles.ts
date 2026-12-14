@@ -11,6 +11,8 @@ const tokens = `
   --pl-line: #E2E5E9; --pl-accent: #2F5D8A; --pl-accent-ink: #FFFFFF; --pl-accent-soft: #E7EEF6;
   --pl-alias: #5B4E8C; --pl-alias-soft: #EEEBF7; --pl-hidden: #6E737A; --pl-restricted: #8A5A12; --pl-restricted-soft: #FBF3E4;
   --pl-bad: #B42318; --pl-bad-soft: #FDECEA; --pl-ok: #1E6B45;
+  --pl-party-0: #B4690E; --pl-party-1: #3F7F3A; --pl-party-2: #3D6BD6; --pl-party-3: #8A5BB8;
+  --pl-party-4: #0F7C80; --pl-party-5: #B03A6A; --pl-party-6: #5E6B7A; --pl-party-7: #7A6A12;
   --pl-radius: 8px; --pl-row: 44px; --pl-space: 8px; --pl-size: 14px;
   display: block;
 }
@@ -20,12 +22,17 @@ const tokens = `
   --pl-line: #2D3339; --pl-accent: #7FA7D1; --pl-accent-ink: #0F1A26; --pl-accent-soft: #22303F;
   --pl-alias: #B7A9EC; --pl-alias-soft: #2B2740; --pl-hidden: #9BA1A8; --pl-restricted: #E0B15E; --pl-restricted-soft: #2E2618;
   --pl-bad: #F97066; --pl-bad-soft: #3A1E1C; --pl-ok: #6FCF97;
+  --pl-party-0: #E0A458; --pl-party-1: #8FBF88; --pl-party-2: #7AA2F7; --pl-party-3: #C29BEA;
+  --pl-party-4: #5CC8C8; --pl-party-5: #EE8BB2; --pl-party-6: #A7B3C2; --pl-party-7: #D6C56A;
 }
 @media (prefers-color-scheme: dark) {
   .pl-root[data-mode=auto] {
     --pl-canvas: #15181C; --pl-surface: #1D2126; --pl-sunk: #181B1F; --pl-ink: #E7EAEE; --pl-muted: #A3ABB5; --pl-faint: #7D8590;
     --pl-line: #2D3339; --pl-accent: #7FA7D1; --pl-accent-ink: #0F1A26; --pl-accent-soft: #22303F;
+    --pl-alias: #B7A9EC; --pl-alias-soft: #2B2740; --pl-hidden: #9BA1A8; --pl-restricted: #E0B15E; --pl-restricted-soft: #2E2618;
     --pl-bad: #F97066; --pl-bad-soft: #3A1E1C; --pl-ok: #6FCF97;
+    --pl-party-0: #E0A458; --pl-party-1: #8FBF88; --pl-party-2: #7AA2F7; --pl-party-3: #C29BEA;
+    --pl-party-4: #5CC8C8; --pl-party-5: #EE8BB2; --pl-party-6: #A7B3C2; --pl-party-7: #D6C56A;
   }
 }
 .pl-root[data-density=compact] { --pl-row: 36px; --pl-space: 6px; --pl-size: 13px; }
@@ -56,6 +63,30 @@ const rules = `
 .pl-av { width: 32px; height: 32px; flex: none; display: grid; place-items: center; font-size: 12px; font-weight: 600;
   border-radius: 50%; background: var(--pl-accent-soft); color: var(--pl-accent); overflow: hidden; }
 .pl-av img { width: 100%; height: 100%; object-fit: cover; }
+.pl-av-alias { border-radius: 7px; background: var(--pl-alias-soft); color: var(--pl-alias);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pl-alias) 35%, transparent); }
+.pl-av-hidden { background: transparent; color: var(--pl-hidden); border: 1.5px dashed var(--pl-hidden); }
+.pl-aliasname { color: var(--pl-alias); }
+.pl-ptag { font-size: 11px; font-weight: 500; padding: 0 5px; border-radius: 3px; border: 1px solid currentColor; line-height: 16px;
+  color: var(--pl-pc, var(--pl-muted)); white-space: nowrap; }
+.pl-lvl { font-size: 11px; color: var(--pl-faint); font-weight: 400; }
+.pl-banner { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 16px; background: var(--pl-alias-soft);
+  font-size: 13px; border-bottom-width: 1px; }
+.pl-banner svg { flex: none; color: var(--pl-alias); }
+.pl-banner-text { flex: 1; min-width: 12em; }
+.pl-stage { font-size: 12px; color: var(--pl-muted); white-space: nowrap; }
+.pl-sign { border-width: 1px; font-size: 12px; }
+.pl-banner-error { flex-basis: 100%; color: var(--pl-bad); font-size: 12px; }
+.pl-restricted { border-left: 3px solid var(--pl-restricted); background: var(--pl-restricted-soft); padding: 8px 12px;
+  border-radius: 0 var(--pl-radius) var(--pl-radius) 0; }
+.pl-restricted-label { font-size: 12px; color: var(--pl-restricted); display: flex; gap: 6px; align-items: center; }
+.pl-aud { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--pl-muted); padding-bottom: 6px; }
+.pl-aud select { border-width: 1px; border-radius: var(--pl-radius); padding: 4px 8px; color: var(--pl-ink); background: var(--pl-surface); }
+.pl-mentions { border-width: 1px; border-radius: var(--pl-radius); margin-bottom: 6px; background: var(--pl-surface); max-height: 200px; overflow: auto; }
+.pl-mentions li { padding: 6px 10px; cursor: pointer; }
+.pl-mentions li[aria-selected=true] { background: var(--pl-accent-soft); color: var(--pl-accent); }
+.pl-guard { border: 1px solid var(--pl-restricted); background: var(--pl-restricted-soft); border-radius: var(--pl-radius);
+  padding: 10px 12px; margin-bottom: 8px; display: grid; gap: 8px; font-size: 13px; }
 .pl-badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--pl-accent); color: var(--pl-accent-ink);
   font-size: 11px; font-weight: 600; display: inline-grid; place-items: center; }
 
