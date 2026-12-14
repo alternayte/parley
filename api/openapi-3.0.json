@@ -1,6 +1,37 @@
 {
   "components": {
     "schemas": {
+      "APNsSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "bundle_id": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "environment": {
+            "description": "sandbox for development builds; default production",
+            "enum": [
+              "sandbox",
+              "production"
+            ],
+            "type": "string"
+          },
+          "key_id": {
+            "maxLength": 10,
+            "type": "string"
+          },
+          "key_p8": {
+            "description": "The .p8 key file of the Apple developer account, with its BEGIN and END lines. Write only.",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "team_id": {
+            "maxLength": 10,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "AccessTokenView": {
         "additionalProperties": false,
         "properties": {
@@ -2190,6 +2221,15 @@
         ],
         "type": "object"
       },
+      "FCMSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "service_account": {
+            "description": "The JSON key file of a Google service account with the Firebase Cloud Messaging role. Write only."
+          }
+        },
+        "type": "object"
+      },
       "Features": {
         "additionalProperties": false,
         "properties": {
@@ -4068,6 +4108,186 @@
         ],
         "type": "object"
       },
+      "ProviderTest": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/ProviderTest.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "devices": {
+            "description": "Devices that got a test push; 0 when the test checked only the credentials",
+            "format": "int64",
+            "type": "integer"
+          },
+          "error": {
+            "description": "What went wrong, in one plain sentence",
+            "type": "string"
+          },
+          "next_action": {
+            "description": "The one thing to do next",
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "devices"
+        ],
+        "type": "object"
+      },
+      "ProviderTestInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/ProviderTestInBody.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Send a test push to the devices of this user. Without it, the test checks the credentials only.",
+            "maxLength": 255,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PushProviderList": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/PushProviderList.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/PushProviderView"
+            },
+            "nullable": true,
+            "type": "array"
+          }
+        },
+        "required": [
+          "providers"
+        ],
+        "type": "object"
+      },
+      "PushProviderSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/PushProviderSettings.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "apns": {
+            "$ref": "#/components/schemas/APNsSettings"
+          },
+          "fcm": {
+            "$ref": "#/components/schemas/FCMSettings"
+          },
+          "kind": {
+            "description": "Required for a create",
+            "enum": [
+              "apns",
+              "fcm",
+              "webpush"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "Devices name a provider; default default",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "webpush": {
+            "$ref": "#/components/schemas/WebPushSettings"
+          }
+        },
+        "type": "object"
+      },
+      "PushProviderView": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/PushProviderView.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "bundle_id": {
+            "type": "string"
+          },
+          "client_email": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key_id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "apns",
+              "fcm",
+              "webpush"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "public_key": {
+            "description": "Web Push: the VAPID public key that the browser subscribes with",
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "team_id": {
+            "type": "string"
+          },
+          "test_result": {
+            "description": "ok, or the error of the last test",
+            "type": "string"
+          },
+          "tested_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "created_at"
+        ],
+        "type": "object"
+      },
       "Reaction": {
         "additionalProperties": false,
         "properties": {
@@ -5591,6 +5811,37 @@
         "required": [
           "versions"
         ],
+        "type": "object"
+      },
+      "WebPushKey": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/WebPushKey.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "public_key": {
+            "description": "Pass it as applicationServerKey to PushManager.subscribe",
+            "type": "string"
+          }
+        },
+        "required": [
+          "public_key"
+        ],
+        "type": "object"
+      },
+      "WebPushSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "subject": {
+            "description": "A mailto: or https: URL where push services can reach the app owner",
+            "maxLength": 255,
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "WebPushSubscription": {
@@ -13045,6 +13296,312 @@
         "summary": "Get one version of a policy template",
         "tags": [
           "Policy templates"
+        ],
+        "x-parley-caller": "app"
+      }
+    },
+    "/v1/push-providers": {
+      "get": {
+        "operationId": "listPushProviders",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushProviderList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "List the push providers of the app",
+        "tags": [
+          "Push"
+        ],
+        "x-parley-caller": "server"
+      },
+      "post": {
+        "operationId": "createPushProvider",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushProviderSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushProviderView"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Add an APNs, FCM or Web Push provider",
+        "tags": [
+          "Push"
+        ],
+        "x-parley-caller": "server"
+      }
+    },
+    "/v1/push-providers/{provider_id}": {
+      "delete": {
+        "operationId": "deletePushProvider",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Delete a push provider",
+        "tags": [
+          "Push"
+        ],
+        "x-parley-caller": "server"
+      },
+      "patch": {
+        "description": "Fields that the body leaves out keep their value. A change clears the last test result.",
+        "operationId": "updatePushProvider",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushProviderSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushProviderView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Change a push provider",
+        "tags": [
+          "Push"
+        ],
+        "x-parley-caller": "server"
+      }
+    },
+    "/v1/push-providers/{provider_id}/test": {
+      "post": {
+        "description": "Checks the credentials, or sends a test push to the devices of user_id. The answer has the result and one next action.",
+        "operationId": "testPushProvider",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProviderTestInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderTest"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Test a push provider",
+        "tags": [
+          "Push"
+        ],
+        "x-parley-caller": "server"
+      }
+    },
+    "/v1/push/webpush-key": {
+      "get": {
+        "operationId": "getWebPushKey",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebPushKey"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Get the VAPID public key of the app's Web Push provider",
+        "tags": [
+          "Push"
         ],
         "x-parley-caller": "app"
       }

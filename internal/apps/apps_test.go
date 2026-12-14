@@ -18,6 +18,7 @@ import (
 	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/db/dbtest"
 	"github.com/alternayte/parley/internal/testkit"
+	"github.com/alternayte/parley/internal/users"
 )
 
 func newService(t *testing.T) (*apps.Service, *dbtest.Database, []byte) {
@@ -58,6 +59,7 @@ func TestSCN_CORE_010_SecretsEncryptedAndMasterRotation(t *testing.T) {
 	// Webhook and hook secrets (S5) go through the same app data key.
 	var hook *delivery.Webhook
 	var beforeSend *hooks.Hook
+	var provider *delivery.Provider
 	err = svc.DB.InApp(ctx, appID, func(ctx context.Context) error {
 		u := "https://hooks.acme.test/in"
 		w, ws, err := delivery.CreateWebhook(ctx, svc.Keys, appID, delivery.WebhookInput{URL: &u}, "admin@test")
@@ -72,6 +74,26 @@ func TestSCN_CORE_010_SecretsEncryptedAndMasterRotation(t *testing.T) {
 		plain = append(plain, ws, hs)
 		testkit.Secret("webhook secret", ws)
 		testkit.Secret("hook secret", hs)
+		// Push credentials and device tokens (S6).
+		subject := "mailto:push@acme.test"
+		if provider, err = delivery.CreateProvider(ctx, svc.Keys, appID, users.DeviceWebPush, delivery.ProviderInput{Subject: &subject}, "admin@test"); err != nil {
+			return err
+		}
+		ps, err := provider.Secrets(ctx, svc.Keys)
+		if err != nil {
+			return err
+		}
+		name := "U"
+		if _, err := users.Upsert(ctx, appID, []users.Input{{ID: "u1", Name: &name}}); err != nil {
+			return err
+		}
+		device := "cnry-device-token-7f3a"
+		if _, err := users.RegisterDevice(ctx, svc.Keys, appID, "u1", users.DeviceFCM, device, ""); err != nil {
+			return err
+		}
+		plain = append(plain, ps.WebPush.PrivateKey, device)
+		testkit.Secret("vapid private key", ps.WebPush.PrivateKey)
+		testkit.Secret("device token", device)
 		return nil
 	})
 	if err != nil {
@@ -80,7 +102,8 @@ func TestSCN_CORE_010_SecretsEncryptedAndMasterRotation(t *testing.T) {
 
 	// The database holds only ciphertext: no column of any row holds a secret.
 	admin := dbtest.Conn(t, d.AdminDSN)
-	for _, table := range []string{"app_secrets", "data_keys", "apps", "settings_history", "webhooks", "hooks", "audit_log"} {
+	for _, table := range []string{"app_secrets", "data_keys", "apps", "settings_history", "webhooks", "hooks", "audit_log",
+		"push_providers", "devices"} {
 		var dump string
 		if err := admin.QueryRow(ctx, `SELECT coalesce(string_agg(t::text, ' '), '') FROM parley.`+table+` t`).Scan(&dump); err != nil {
 			t.Fatal(err)
@@ -140,6 +163,16 @@ func TestSCN_CORE_010_SecretsEncryptedAndMasterRotation(t *testing.T) {
 		ws, err := delivery.Secret(ctx, newKR, hook)
 		if err != nil || string(ws) != plain[2] {
 			return fmt.Errorf("the webhook secret after rotation: %v", err)
+		}
+		p, err := delivery.GetProvider(ctx, appID, provider.ID)
+		if err != nil {
+			return err
+		}
+		if ps, err := p.Secrets(ctx, newKR); err != nil || ps.WebPush.PrivateKey != plain[4] {
+			return fmt.Errorf("the push credentials after rotation: %v", err)
+		}
+		if ds, err := users.Devices(ctx, newKR, appID, "u1"); err != nil || len(ds) != 1 || ds[0].Token != plain[5] {
+			return fmt.Errorf("the device token after rotation: %v", err)
 		}
 		return nil
 	})

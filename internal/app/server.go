@@ -4,12 +4,15 @@ package app
 import (
 	"context"
 	"crypto/ed25519"
+	"crypto/tls"
+	"crypto/x509"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"reflect"
 	"strings"
 	"sync"
@@ -132,7 +135,9 @@ func New(ctx context.Context, cfg Config, log *slog.Logger) (*Server, error) {
 	s.Listener.OnRelay = s.Hub.HandleRelay
 	s.Dispatcher = &delivery.Dispatcher{DB: d, Keys: s.Keys, Log: log, Wake: s.Listener.Subscribe()}
 	s.Deliverer = &delivery.Deliverer{DB: d, Keys: s.Keys, Guard: guard(),
-		Token: cfg.DeliverToken, Log: log, Results: s.Metrics.deliverResult}
+		Token: cfg.DeliverToken, Log: log, Results: s.Metrics.deliverResult,
+		Push: delivery.PushEnv{APNsURL: cfg.APNsURL, FCMURL: cfg.FCMURL, FCMTokenURL: cfg.FCMTokenURL,
+			Client: providerClient(roots, proxy), WebPushClient: guard().Client(10*time.Second, 0)}}
 	s.Hooks = &hooks.Caller{DB: d, Keys: s.Keys, Guard: guard(), Log: log,
 		Observe: s.Metrics.hookCall}
 	// The pull client names the QueueBox inbox table without a schema (D-07).
@@ -421,4 +426,15 @@ func documentSocket(api huma.API) {
 				Content: map[string]*huma.MediaType{"application/json": {Schema: frames}}},
 		},
 	})
+}
+
+// providerClient is the HTTP client of the fixed push provider hosts (APNs, FCM): the operator sets them, so it
+// uses the proxy and the extra CA (C-07) without the guard's address check.
+func providerClient(roots *x509.CertPool, proxy func(*url.URL) (*url.URL, error)) *http.Client {
+	t := &http.Transport{ForceAttemptHTTP2: true, MaxIdleConns: 20, IdleConnTimeout: 90 * time.Second,
+		TLSHandshakeTimeout: 10 * time.Second, TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12}}
+	if proxy != nil {
+		t.Proxy = func(r *http.Request) (*url.URL, error) { return proxy(r.URL) }
+	}
+	return &http.Client{Transport: t, Timeout: 15 * time.Second}
 }

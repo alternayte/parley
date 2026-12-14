@@ -37,6 +37,9 @@ type Config struct {
 	HTTPSProxy         string // HTTPS_PROXY: outbound proxy for https URLs
 	NoProxy            string // NO_PROXY: hosts that skip the proxy
 	ExtraCAFile        string // PARLEY_EXTRA_CA_FILE: PEM certificates that outbound TLS trusts with the system roots
+	APNsURL            string // PARLEY_APNS_URL: replaces the APNs hosts (a test APNs); empty uses Apple's hosts
+	FCMURL             string // PARLEY_FCM_URL: replaces https://fcm.googleapis.com (a test FCM)
+	FCMTokenURL        string // PARLEY_FCM_TOKEN_URL: replaces https://oauth2.googleapis.com/token
 }
 
 // envAny returns the first set variable of keys.
@@ -93,6 +96,9 @@ func LoadConfig() (Config, error) {
 		HTTPSProxy:         envAny("HTTPS_PROXY", "https_proxy"),
 		NoProxy:            envAny("NO_PROXY", "no_proxy"),
 		ExtraCAFile:        env("PARLEY_EXTRA_CA_FILE", ""),
+		APNsURL:            env("PARLEY_APNS_URL", ""),
+		FCMURL:             env("PARLEY_FCM_URL", ""),
+		FCMTokenURL:        env("PARLEY_FCM_TOKEN_URL", ""),
 	}
 	var err error
 	if c.TrustedProxies, err = parseProxies(env("PARLEY_TRUSTED_PROXIES", "")); err != nil {

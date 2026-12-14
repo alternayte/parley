@@ -315,6 +315,12 @@ func toProblem(err error) error {
 		return NewProblem("not_found", err.Error(), "")
 	case errors.Is(err, delivery.ErrInvalidWebhook):
 		return NewProblem("validation_failed", err.Error(), "")
+	case errors.Is(err, delivery.ErrProviderNotFound):
+		return NewProblem("not_found", err.Error(), "provider_id")
+	case errors.Is(err, delivery.ErrInvalidProvider):
+		return NewProblem("validation_failed", err.Error(), "")
+	case errors.Is(err, delivery.ErrProviderExists):
+		return NewProblem("conflict", err.Error(), "name")
 	case errors.Is(err, users.ErrTooManyDevices):
 		return NewProblem("too_many_devices", err.Error(), "")
 	case errors.Is(err, users.ErrDeviceNotFound):

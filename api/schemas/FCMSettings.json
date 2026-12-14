@@ -1,0 +1,9 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "service_account": {
+      "description": "The JSON key file of a Google service account with the Firebase Cloud Messaging role. Write only."
+    }
+  },
+  "type": "object"
+}

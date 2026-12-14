@@ -24,6 +24,12 @@ const (
 	SessionScopes = "session.Scopes"
 )
 
+// Defines values for APNsSettingsEnvironment.
+const (
+	APNsSettingsEnvironmentProduction APNsSettingsEnvironment = "production"
+	APNsSettingsEnvironmentSandbox    APNsSettingsEnvironment = "sandbox"
+)
+
 // Defines values for AccessTokenViewKind.
 const (
 	AccessTokenViewKindAgent  AccessTokenViewKind = "agent"
@@ -337,6 +343,20 @@ const (
 	ParticipantLevelHidden ParticipantLevel = "hidden"
 )
 
+// Defines values for PushProviderSettingsKind.
+const (
+	PushProviderSettingsKindApns    PushProviderSettingsKind = "apns"
+	PushProviderSettingsKindFcm     PushProviderSettingsKind = "fcm"
+	PushProviderSettingsKindWebpush PushProviderSettingsKind = "webpush"
+)
+
+// Defines values for PushProviderViewKind.
+const (
+	PushProviderViewKindApns    PushProviderViewKind = "apns"
+	PushProviderViewKindFcm     PushProviderViewKind = "fcm"
+	PushProviderViewKindWebpush PushProviderViewKind = "webpush"
+)
+
 // Defines values for ResyncRequiredType.
 const (
 	ResyncRequiredTypeResyncRequired ResyncRequiredType = "resync.required"
@@ -495,6 +515,22 @@ const (
 	ListWebhookDeliveriesParamsStatusFailed    ListWebhookDeliveriesParamsStatus = "failed"
 	ListWebhookDeliveriesParamsStatusSkipped   ListWebhookDeliveriesParamsStatus = "skipped"
 )
+
+// APNsSettings defines model for APNsSettings.
+type APNsSettings struct {
+	BundleId *string `json:"bundle_id,omitempty"`
+
+	// Environment sandbox for development builds; default production
+	Environment *APNsSettingsEnvironment `json:"environment,omitempty"`
+	KeyId       *string                  `json:"key_id,omitempty"`
+
+	// KeyP8 The .p8 key file of the Apple developer account, with its BEGIN and END lines. Write only.
+	KeyP8  *string `json:"key_p8,omitempty"`
+	TeamId *string `json:"team_id,omitempty"`
+}
+
+// APNsSettingsEnvironment sandbox for development builds; default production
+type APNsSettingsEnvironment string
 
 // AccessTokenView defines model for AccessTokenView.
 type AccessTokenView struct {
@@ -1278,6 +1314,12 @@ type ExportViewStatus string
 // ExportViewView defines model for ExportView.View.
 type ExportViewView string
 
+// FCMSettings defines model for FCMSettings.
+type FCMSettings struct {
+	// ServiceAccount The JSON key file of a Google service account with the Firebase Cloud Messaging role. Write only.
+	ServiceAccount interface{} `json:"service_account,omitempty"`
+}
+
 // Features defines model for Features.
 type Features struct {
 	Mutes         bool `json:"mutes"`
@@ -1980,6 +2022,83 @@ type Problem struct {
 	Type       string         `json:"type"`
 }
 
+// ProviderTest defines model for ProviderTest.
+type ProviderTest struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string `json:"$schema,omitempty"`
+
+	// Devices Devices that got a test push; 0 when the test checked only the credentials
+	Devices int64 `json:"devices"`
+
+	// Error What went wrong, in one plain sentence
+	Error *string `json:"error,omitempty"`
+
+	// NextAction The one thing to do next
+	NextAction *string `json:"next_action,omitempty"`
+	Ok         bool    `json:"ok"`
+}
+
+// ProviderTestInBody defines model for ProviderTestInBody.
+type ProviderTestInBody struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string `json:"$schema,omitempty"`
+
+	// UserId Send a test push to the devices of this user. Without it, the test checks the credentials only.
+	UserId *string `json:"user_id,omitempty"`
+}
+
+// PushProviderList defines model for PushProviderList.
+type PushProviderList struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema    *string             `json:"$schema,omitempty"`
+	Providers *[]PushProviderView `json:"providers"`
+}
+
+// PushProviderSettings defines model for PushProviderSettings.
+type PushProviderSettings struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string       `json:"$schema,omitempty"`
+	Apns   *APNsSettings `json:"apns,omitempty"`
+	Fcm    *FCMSettings  `json:"fcm,omitempty"`
+
+	// Kind Required for a create
+	Kind *PushProviderSettingsKind `json:"kind,omitempty"`
+
+	// Name Devices name a provider; default default
+	Name    *string          `json:"name,omitempty"`
+	Webpush *WebPushSettings `json:"webpush,omitempty"`
+}
+
+// PushProviderSettingsKind Required for a create
+type PushProviderSettingsKind string
+
+// PushProviderView defines model for PushProviderView.
+type PushProviderView struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema      *string              `json:"$schema,omitempty"`
+	BundleId    *string              `json:"bundle_id,omitempty"`
+	ClientEmail *string              `json:"client_email,omitempty"`
+	CreatedAt   time.Time            `json:"created_at"`
+	Environment *string              `json:"environment,omitempty"`
+	Id          string               `json:"id"`
+	KeyId       *string              `json:"key_id,omitempty"`
+	Kind        PushProviderViewKind `json:"kind"`
+	Name        string               `json:"name"`
+	ProjectId   *string              `json:"project_id,omitempty"`
+
+	// PublicKey Web Push: the VAPID public key that the browser subscribes with
+	PublicKey *string `json:"public_key,omitempty"`
+	Subject   *string `json:"subject,omitempty"`
+	TeamId    *string `json:"team_id,omitempty"`
+
+	// TestResult ok, or the error of the last test
+	TestResult *string    `json:"test_result,omitempty"`
+	TestedAt   *time.Time `json:"tested_at,omitempty"`
+}
+
+// PushProviderViewKind defines model for PushProviderView.Kind.
+type PushProviderViewKind string
+
 // Reaction defines model for Reaction.
 type Reaction struct {
 	MessageId string       `json:"message_id"`
@@ -2530,6 +2649,21 @@ type VersionsOutBody struct {
 	// Schema A URL to the JSON Schema for this object.
 	Schema   *string                 `json:"$schema,omitempty"`
 	Versions *[]PolicyVersionSummary `json:"versions"`
+}
+
+// WebPushKey defines model for WebPushKey.
+type WebPushKey struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string `json:"$schema,omitempty"`
+
+	// PublicKey Pass it as applicationServerKey to PushManager.subscribe
+	PublicKey string `json:"public_key"`
+}
+
+// WebPushSettings defines model for WebPushSettings.
+type WebPushSettings struct {
+	// Subject A mailto: or https: URL where push services can reach the app owner
+	Subject *string `json:"subject,omitempty"`
 }
 
 // WebPushSubscription defines model for WebPushSubscription.
@@ -3107,6 +3241,15 @@ type ValidatePolicyJSONRequestBody = ValidateInBody
 
 // AddPolicyVersionJSONRequestBody defines body for AddPolicyVersion for application/json ContentType.
 type AddPolicyVersionJSONRequestBody = AddVersionInBody
+
+// CreatePushProviderJSONRequestBody defines body for CreatePushProvider for application/json ContentType.
+type CreatePushProviderJSONRequestBody = PushProviderSettings
+
+// UpdatePushProviderJSONRequestBody defines body for UpdatePushProvider for application/json ContentType.
+type UpdatePushProviderJSONRequestBody = PushProviderSettings
+
+// TestPushProviderJSONRequestBody defines body for TestPushProvider for application/json ContentType.
+type TestPushProviderJSONRequestBody = ProviderTestInBody
 
 // CompleteSetupJSONRequestBody defines body for CompleteSetup for application/json ContentType.
 type CompleteSetupJSONRequestBody = SetupInBody
@@ -3692,6 +3835,30 @@ type ClientInterface interface {
 
 	// GetPolicyVersion request
 	GetPolicyVersion(ctx context.Context, templateId openapi_types.UUID, version int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListPushProviders request
+	ListPushProviders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreatePushProviderWithBody request with any body
+	CreatePushProviderWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CreatePushProvider(ctx context.Context, body CreatePushProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeletePushProvider request
+	DeletePushProvider(ctx context.Context, providerId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdatePushProviderWithBody request with any body
+	UpdatePushProviderWithBody(ctx context.Context, providerId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	UpdatePushProvider(ctx context.Context, providerId openapi_types.UUID, body UpdatePushProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TestPushProviderWithBody request with any body
+	TestPushProviderWithBody(ctx context.Context, providerId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	TestPushProvider(ctx context.Context, providerId openapi_types.UUID, body TestPushProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetWebPushKey request
+	GetWebPushKey(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SearchMessages request
 	SearchMessages(ctx context.Context, params *SearchMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5951,6 +6118,114 @@ func (c *Client) AddPolicyVersion(ctx context.Context, templateId openapi_types.
 
 func (c *Client) GetPolicyVersion(ctx context.Context, templateId openapi_types.UUID, version int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetPolicyVersionRequest(c.Server, templateId, version)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListPushProviders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListPushProvidersRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreatePushProviderWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreatePushProviderRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreatePushProvider(ctx context.Context, body CreatePushProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreatePushProviderRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeletePushProvider(ctx context.Context, providerId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeletePushProviderRequest(c.Server, providerId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) UpdatePushProviderWithBody(ctx context.Context, providerId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdatePushProviderRequestWithBody(c.Server, providerId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) UpdatePushProvider(ctx context.Context, providerId openapi_types.UUID, body UpdatePushProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdatePushProviderRequest(c.Server, providerId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) TestPushProviderWithBody(ctx context.Context, providerId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTestPushProviderRequestWithBody(c.Server, providerId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) TestPushProvider(ctx context.Context, providerId openapi_types.UUID, body TestPushProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTestPushProviderRequest(c.Server, providerId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetWebPushKey(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWebPushKeyRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -11756,6 +12031,228 @@ func NewGetPolicyVersionRequest(server string, templateId openapi_types.UUID, ve
 	return req, nil
 }
 
+// NewListPushProvidersRequest generates requests for ListPushProviders
+func NewListPushProvidersRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/push-providers")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreatePushProviderRequest calls the generic CreatePushProvider builder with application/json body
+func NewCreatePushProviderRequest(server string, body CreatePushProviderJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreatePushProviderRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreatePushProviderRequestWithBody generates requests for CreatePushProvider with any type of body
+func NewCreatePushProviderRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/push-providers")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeletePushProviderRequest generates requests for DeletePushProvider
+func NewDeletePushProviderRequest(server string, providerId openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "provider_id", runtime.ParamLocationPath, providerId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/push-providers/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdatePushProviderRequest calls the generic UpdatePushProvider builder with application/json body
+func NewUpdatePushProviderRequest(server string, providerId openapi_types.UUID, body UpdatePushProviderJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdatePushProviderRequestWithBody(server, providerId, "application/json", bodyReader)
+}
+
+// NewUpdatePushProviderRequestWithBody generates requests for UpdatePushProvider with any type of body
+func NewUpdatePushProviderRequestWithBody(server string, providerId openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "provider_id", runtime.ParamLocationPath, providerId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/push-providers/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PATCH", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewTestPushProviderRequest calls the generic TestPushProvider builder with application/json body
+func NewTestPushProviderRequest(server string, providerId openapi_types.UUID, body TestPushProviderJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewTestPushProviderRequestWithBody(server, providerId, "application/json", bodyReader)
+}
+
+// NewTestPushProviderRequestWithBody generates requests for TestPushProvider with any type of body
+func NewTestPushProviderRequestWithBody(server string, providerId openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "provider_id", runtime.ParamLocationPath, providerId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/push-providers/%s/test", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetWebPushKeyRequest generates requests for GetWebPushKey
+func NewGetWebPushKeyRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/push/webpush-key")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewSearchMessagesRequest generates requests for SearchMessages
 func NewSearchMessagesRequest(server string, params *SearchMessagesParams) (*http.Request, error) {
 	var err error
@@ -13546,6 +14043,30 @@ type ClientWithResponsesInterface interface {
 
 	// GetPolicyVersionWithResponse request
 	GetPolicyVersionWithResponse(ctx context.Context, templateId openapi_types.UUID, version int64, reqEditors ...RequestEditorFn) (*GetPolicyVersionResponse, error)
+
+	// ListPushProvidersWithResponse request
+	ListPushProvidersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPushProvidersResponse, error)
+
+	// CreatePushProviderWithBodyWithResponse request with any body
+	CreatePushProviderWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreatePushProviderResponse, error)
+
+	CreatePushProviderWithResponse(ctx context.Context, body CreatePushProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*CreatePushProviderResponse, error)
+
+	// DeletePushProviderWithResponse request
+	DeletePushProviderWithResponse(ctx context.Context, providerId openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeletePushProviderResponse, error)
+
+	// UpdatePushProviderWithBodyWithResponse request with any body
+	UpdatePushProviderWithBodyWithResponse(ctx context.Context, providerId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdatePushProviderResponse, error)
+
+	UpdatePushProviderWithResponse(ctx context.Context, providerId openapi_types.UUID, body UpdatePushProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdatePushProviderResponse, error)
+
+	// TestPushProviderWithBodyWithResponse request with any body
+	TestPushProviderWithBodyWithResponse(ctx context.Context, providerId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TestPushProviderResponse, error)
+
+	TestPushProviderWithResponse(ctx context.Context, providerId openapi_types.UUID, body TestPushProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*TestPushProviderResponse, error)
+
+	// GetWebPushKeyWithResponse request
+	GetWebPushKeyWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWebPushKeyResponse, error)
 
 	// SearchMessagesWithResponse request
 	SearchMessagesWithResponse(ctx context.Context, params *SearchMessagesParams, reqEditors ...RequestEditorFn) (*SearchMessagesResponse, error)
@@ -16486,6 +17007,143 @@ func (r GetPolicyVersionResponse) StatusCode() int {
 	return 0
 }
 
+type ListPushProvidersResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *PushProviderList
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r ListPushProvidersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListPushProvidersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type CreatePushProviderResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON201                       *PushProviderView
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r CreatePushProviderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreatePushProviderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type DeletePushProviderResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r DeletePushProviderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeletePushProviderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type UpdatePushProviderResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *PushProviderView
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdatePushProviderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdatePushProviderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type TestPushProviderResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *ProviderTest
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r TestPushProviderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TestPushProviderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetWebPushKeyResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *WebPushKey
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWebPushKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWebPushKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type SearchMessagesResponse struct {
 	Body                          []byte
 	HTTPResponse                  *http.Response
@@ -18708,6 +19366,84 @@ func (c *ClientWithResponses) GetPolicyVersionWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseGetPolicyVersionResponse(rsp)
+}
+
+// ListPushProvidersWithResponse request returning *ListPushProvidersResponse
+func (c *ClientWithResponses) ListPushProvidersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPushProvidersResponse, error) {
+	rsp, err := c.ListPushProviders(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListPushProvidersResponse(rsp)
+}
+
+// CreatePushProviderWithBodyWithResponse request with arbitrary body returning *CreatePushProviderResponse
+func (c *ClientWithResponses) CreatePushProviderWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreatePushProviderResponse, error) {
+	rsp, err := c.CreatePushProviderWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreatePushProviderResponse(rsp)
+}
+
+func (c *ClientWithResponses) CreatePushProviderWithResponse(ctx context.Context, body CreatePushProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*CreatePushProviderResponse, error) {
+	rsp, err := c.CreatePushProvider(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreatePushProviderResponse(rsp)
+}
+
+// DeletePushProviderWithResponse request returning *DeletePushProviderResponse
+func (c *ClientWithResponses) DeletePushProviderWithResponse(ctx context.Context, providerId openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeletePushProviderResponse, error) {
+	rsp, err := c.DeletePushProvider(ctx, providerId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeletePushProviderResponse(rsp)
+}
+
+// UpdatePushProviderWithBodyWithResponse request with arbitrary body returning *UpdatePushProviderResponse
+func (c *ClientWithResponses) UpdatePushProviderWithBodyWithResponse(ctx context.Context, providerId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdatePushProviderResponse, error) {
+	rsp, err := c.UpdatePushProviderWithBody(ctx, providerId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdatePushProviderResponse(rsp)
+}
+
+func (c *ClientWithResponses) UpdatePushProviderWithResponse(ctx context.Context, providerId openapi_types.UUID, body UpdatePushProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdatePushProviderResponse, error) {
+	rsp, err := c.UpdatePushProvider(ctx, providerId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdatePushProviderResponse(rsp)
+}
+
+// TestPushProviderWithBodyWithResponse request with arbitrary body returning *TestPushProviderResponse
+func (c *ClientWithResponses) TestPushProviderWithBodyWithResponse(ctx context.Context, providerId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TestPushProviderResponse, error) {
+	rsp, err := c.TestPushProviderWithBody(ctx, providerId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTestPushProviderResponse(rsp)
+}
+
+func (c *ClientWithResponses) TestPushProviderWithResponse(ctx context.Context, providerId openapi_types.UUID, body TestPushProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*TestPushProviderResponse, error) {
+	rsp, err := c.TestPushProvider(ctx, providerId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTestPushProviderResponse(rsp)
+}
+
+// GetWebPushKeyWithResponse request returning *GetWebPushKeyResponse
+func (c *ClientWithResponses) GetWebPushKeyWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWebPushKeyResponse, error) {
+	rsp, err := c.GetWebPushKey(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWebPushKeyResponse(rsp)
 }
 
 // SearchMessagesWithResponse request returning *SearchMessagesResponse
@@ -23223,6 +23959,197 @@ func ParseGetPolicyVersionResponse(rsp *http.Response) (*GetPolicyVersionRespons
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest PolicyTemplateView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListPushProvidersResponse parses an HTTP response from a ListPushProvidersWithResponse call
+func ParseListPushProvidersResponse(rsp *http.Response) (*ListPushProvidersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListPushProvidersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PushProviderList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreatePushProviderResponse parses an HTTP response from a CreatePushProviderWithResponse call
+func ParseCreatePushProviderResponse(rsp *http.Response) (*CreatePushProviderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreatePushProviderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest PushProviderView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeletePushProviderResponse parses an HTTP response from a DeletePushProviderWithResponse call
+func ParseDeletePushProviderResponse(rsp *http.Response) (*DeletePushProviderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeletePushProviderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdatePushProviderResponse parses an HTTP response from a UpdatePushProviderWithResponse call
+func ParseUpdatePushProviderResponse(rsp *http.Response) (*UpdatePushProviderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdatePushProviderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PushProviderView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTestPushProviderResponse parses an HTTP response from a TestPushProviderWithResponse call
+func ParseTestPushProviderResponse(rsp *http.Response) (*TestPushProviderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TestPushProviderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProviderTest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetWebPushKeyResponse parses an HTTP response from a GetWebPushKeyWithResponse call
+func ParseGetWebPushKeyResponse(rsp *http.Response) (*GetWebPushKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWebPushKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WebPushKey
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

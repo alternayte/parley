@@ -194,6 +194,7 @@ var crawlList = map[string]leakOp{
 	"getNotificationPreferences": {crawl: get("/v1/notification-preferences")},
 	"registerDevice":             {crawl: fixedCall("POST", "/v1/devices", map[string]any{"kind": "fcm", "token": "leak-crawl-token"})},
 	"listDevices":                {crawl: get("/v1/devices")},
+	"getWebPushKey":              {crawl: get("/v1/push/webpush-key")},
 	"removeDevice":               {crawl: fixedCall("DELETE", "/v1/devices/00000000-0000-4000-8000-000000000000", nil)},
 	"setNotificationPreferences": {crawl: fixedCall("PUT", "/v1/notification-preferences", map[string]any{"preferences": []map[string]any{
 		{"category": "review", "in_app": true, "push": false, "email": true}}})},

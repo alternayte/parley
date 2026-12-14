@@ -1,0 +1,72 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/PushProviderView.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "bundle_id": {
+      "type": "string"
+    },
+    "client_email": {
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "environment": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string"
+    },
+    "key_id": {
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "apns",
+        "fcm",
+        "webpush"
+      ],
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "public_key": {
+      "description": "Web Push: the VAPID public key that the browser subscribes with",
+      "type": "string"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "team_id": {
+      "type": "string"
+    },
+    "test_result": {
+      "description": "ok, or the error of the last test",
+      "type": "string"
+    },
+    "tested_at": {
+      "format": "date-time",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "kind",
+    "name",
+    "created_at"
+  ],
+  "type": "object"
+}

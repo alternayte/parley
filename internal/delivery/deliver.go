@@ -64,6 +64,8 @@ type Deliverer struct {
 	Timeout time.Duration
 	// Results counts customer call results by kind and result (metrics); nil counts nothing.
 	Results func(kind, result string)
+	// Push holds the push provider endpoints and clients.
+	Push PushEnv
 
 	mu       sync.Mutex
 	inFlight map[uuid.UUID]int

@@ -1,0 +1,31 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "bundle_id": {
+      "maxLength": 255,
+      "type": "string"
+    },
+    "environment": {
+      "description": "sandbox for development builds; default production",
+      "enum": [
+        "sandbox",
+        "production"
+      ],
+      "type": "string"
+    },
+    "key_id": {
+      "maxLength": 10,
+      "type": "string"
+    },
+    "key_p8": {
+      "description": "The .p8 key file of the Apple developer account, with its BEGIN and END lines. Write only.",
+      "maxLength": 4096,
+      "type": "string"
+    },
+    "team_id": {
+      "maxLength": 10,
+      "type": "string"
+    }
+  },
+  "type": "object"
+}

@@ -1,0 +1,11 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "subject": {
+      "description": "A mailto: or https: URL where push services can reach the app owner",
+      "maxLength": 255,
+      "type": "string"
+    }
+  },
+  "type": "object"
+}

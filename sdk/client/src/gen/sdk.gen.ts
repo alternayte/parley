@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddAppSecretData, AddAppSecretErrors, AddAppSecretResponses, AddChannelMembersData, AddChannelMembersErrors, AddChannelMembersResponses, AddPolicyVersionData, AddPolicyVersionErrors, AddPolicyVersionResponses, AddReactionData, AddReactionErrors, AddReactionResponses, ApplyConfigData, ApplyConfigErrors, ApplyConfigResponses, BeginPasskeyRegistrationData, BeginPasskeyRegistrationErrors, BeginPasskeyRegistrationResponses, BeginPasskeySignInData, BeginPasskeySignInErrors, BeginPasskeySignInResponses, BlockData, BlockErrors, BlockResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, ConnectData, CreateAccessTokenData, CreateAccessTokenErrors, CreateAccessTokenResponses, CreateAppData, CreateAppErrors, CreateAppResponses, CreateChannelData, CreateChannelErrors, CreateChannelResponses, CreateChannelTypeData, CreateChannelTypeErrors, CreateChannelTypeResponses, CreateDevUserTokenData, CreateDevUserTokenErrors, CreateDevUserTokenResponses, CreateNotificationsData, CreateNotificationsErrors, CreateNotificationsResponses, CreatePolicyTemplateData, CreatePolicyTemplateErrors, CreatePolicyTemplateResponses, CreateWebhookData, CreateWebhookErrors, CreateWebhookResponses, DeactivateUserData, DeactivateUserErrors, DeactivateUserResponses, DecideDeviceLoginData, DecideDeviceLoginErrors, DecideDeviceLoginResponses, DeleteChannelData, DeleteChannelErrors, DeleteChannelResponses, DeleteChannelTypeData, DeleteChannelTypeErrors, DeleteChannelTypeResponses, DeleteHookData, DeleteHookErrors, DeleteHookResponses, DeleteMessageData, DeleteMessageErrors, DeleteMessageResponses, DeleteNotificationData, DeleteNotificationErrors, DeleteNotificationResponses, DeletePasskeyData, DeletePasskeyErrors, DeletePasskeyResponses, DeleteUserData, DeleteUserErrors, DeleteUserResponses, DeleteWebhookData, DeleteWebhookErrors, DeleteWebhookResponses, DownloadExportData, DownloadExportErrors, DownloadExportResponses, DownloadFileData, DownloadFileResponses, EmailChangeData, EmailChangeErrors, EmailChangeResponses, EmailChangeVerifyData, EmailChangeVerifyErrors, EmailChangeVerifyResponses, EmailVerificationSendData, EmailVerificationSendErrors, EmailVerificationSendResponses, EmailVerificationVerifyData, EmailVerificationVerifyErrors, EmailVerificationVerifyResponses, ExportChannelData, ExportChannelErrors, ExportChannelResponses, ExportConfigData, ExportConfigErrors, ExportConfigResponses, ExportUserData, ExportUserErrors, ExportUserResponses, FinishPasskeyRegistrationData, FinishPasskeyRegistrationErrors, FinishPasskeyRegistrationResponses, FinishPasskeySignInData, FinishPasskeySignInErrors, FinishPasskeySignInResponses, GetAccountData, GetAccountErrors, GetAccountResponses, GetAppData, GetAppErrors, GetAppResponses, GetChannelData, GetChannelErrors, GetChannelResponses, GetChannelTypeData, GetChannelTypeDefaultsData, GetChannelTypeDefaultsErrors, GetChannelTypeDefaultsResponses, GetChannelTypeErrors, GetChannelTypeResponses, GetDeadDeliveriesData, GetDeadDeliveriesErrors, GetDeadDeliveriesResponses, GetDeviceLoginData, GetDeviceLoginErrors, GetDeviceLoginResponses, GetExportData, GetExportErrors, GetExportResponses, GetHistoryData, GetHistoryErrors, GetHistoryResponses, GetHookData, GetHookErrors, GetHookResponses, GetInboxData, GetInboxErrors, GetInboxResponses, GetInstanceSettingsData, GetInstanceSettingsErrors, GetInstanceSettingsResponses, GetInstanceStatusData, GetInstanceStatusErrors, GetInstanceStatusResponses, GetMeData, GetMediaData, GetMediaErrors, GetMediaResponses, GetMeErrors, GetMeResponses, GetMessageData, GetMessageErrors, GetMessageResponses, GetMessageRevisionsData, GetMessageRevisionsErrors, GetMessageRevisionsResponses, GetNotificationPreferencesData, GetNotificationPreferencesErrors, GetNotificationPreferencesResponses, GetPolicyTemplateData, GetPolicyTemplateErrors, GetPolicyTemplateResponses, GetPolicyVersionData, GetPolicyVersionErrors, GetPolicyVersionResponses, GetSessionData, GetSessionResponses, GetSetupStatusData, GetSetupStatusErrors, GetSetupStatusResponses, GetUploadReportData, GetUploadReportErrors, GetUploadReportResponses, GetUserContactsData, GetUserContactsErrors, GetUserContactsResponses, GetUserData, GetUserErrors, GetUserResponses, GetWebhookData, GetWebhookErrors, GetWebhookResponses, HideChannelData, HideChannelErrors, HideChannelResponses, ListAccessTokensData, ListAccessTokensErrors, ListAccessTokensResponses, ListAppsData, ListAppSecretsData, ListAppSecretsErrors, ListAppSecretsResponses, ListAppsErrors, ListAppSettingsHistoryData, ListAppSettingsHistoryErrors, ListAppSettingsHistoryResponses, ListAppsResponses, ListChannelMembersData, ListChannelMembersErrors, ListChannelMembersResponses, ListChannelsData, ListChannelsErrors, ListChannelsResponses, ListChannelTypesData, ListChannelTypesErrors, ListChannelTypesResponses, ListDevicesData, ListDevicesErrors, ListDevicesResponses, ListErasureRequestsData, ListErasureRequestsErrors, ListErasureRequestsResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, ListPasskeysData, ListPasskeysErrors, ListPasskeysResponses, ListPolicyPresetsData, ListPolicyPresetsErrors, ListPolicyPresetsResponses, ListPolicyTemplatesData, ListPolicyTemplatesErrors, ListPolicyTemplatesResponses, ListPolicyVersionsData, ListPolicyVersionsErrors, ListPolicyVersionsResponses, ListRepliesData, ListRepliesErrors, ListRepliesResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, ListWebhookDeliveriesData, ListWebhookDeliveriesErrors, ListWebhookDeliveriesResponses, ListWebhooksData, ListWebhooksErrors, ListWebhooksResponses, MarkNotificationsReadData, MarkNotificationsReadErrors, MarkNotificationsReadResponses, MarkNotificationsSeenData, MarkNotificationsSeenErrors, MarkNotificationsSeenResponses, MarkReadData, MarkReadErrors, MarkReadResponses, MoveChannelStageData, MoveChannelStageErrors, MoveChannelStageResponses, MuteData, MuteErrors, MuteResponses, PasswordChangeData, PasswordChangeErrors, PasswordChangeResponses, PasswordForgotData, PasswordForgotErrors, PasswordForgotResponses, PasswordResetData, PasswordResetErrors, PasswordResetResponses, PlanConfigData, PlanConfigErrors, PlanConfigResponses, PollDeviceLoginData, PollDeviceLoginErrors, PollDeviceLoginResponses, PutHookData, PutHookErrors, PutHookResponses, ReactivateUserData, ReactivateUserErrors, ReactivateUserResponses, RegisterDeviceData, RegisterDeviceErrors, RegisterDeviceResponses, ReleaseChannelLegalHoldData, ReleaseChannelLegalHoldErrors, ReleaseChannelLegalHoldResponses, ReleaseUserLegalHoldData, ReleaseUserLegalHoldErrors, ReleaseUserLegalHoldResponses, RemoveChannelMemberData, RemoveChannelMemberErrors, RemoveChannelMemberResponses, RemoveDeviceData, RemoveDeviceErrors, RemoveDeviceResponses, RemoveReactionData, RemoveReactionErrors, RemoveReactionResponses, ReplayDeliveriesData, ReplayDeliveriesErrors, ReplayDeliveriesResponses, ResendWebhookDeliveryData, ResendWebhookDeliveryErrors, ResendWebhookDeliveryResponses, RevokeAccessTokenData, RevokeAccessTokenErrors, RevokeAccessTokenResponses, RevokeAllSessionsData, RevokeAllSessionsErrors, RevokeAllSessionsResponses, RevokeAppSecretData, RevokeAppSecretErrors, RevokeAppSecretResponses, RevokeAppTokensData, RevokeAppTokensErrors, RevokeAppTokensResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, RevokeUserTokensData, RevokeUserTokensErrors, RevokeUserTokensResponses, SearchMessagesData, SearchMessagesErrors, SearchMessagesResponses, SendMessageData, SendMessageErrors, SendMessageResponses, SetChannelLegalHoldData, SetChannelLegalHoldErrors, SetChannelLegalHoldResponses, SetChannelMemberPartyData, SetChannelMemberPartyErrors, SetChannelMemberPartyResponses, SetChannelMemberRoleData, SetChannelMemberRoleErrors, SetChannelMemberRoleResponses, SetNotificationPreferencesData, SetNotificationPreferencesErrors, SetNotificationPreferencesResponses, SetUserContactsData, SetUserContactsErrors, SetUserContactsResponses, SetUserLegalHoldData, SetUserLegalHoldErrors, SetUserLegalHoldResponses, ShowChannelData, ShowChannelErrors, ShowChannelResponses, SignChannelData, SignChannelErrors, SignChannelResponses, SignInEmailData, SignInEmailErrors, SignInEmailResponses, SignOutData, SignOutErrors, SignOutResponses, StartDeviceLoginData, StartDeviceLoginErrors, StartDeviceLoginResponses, SyncData, SyncErrors, SyncResponses, TestAppJwksData, TestAppJwksErrors, TestAppJwksResponses, TestHookData, TestHookErrors, TestHookResponses, TestWebhookData, TestWebhookErrors, TestWebhookResponses, TotpConfirmData, TotpConfirmErrors, TotpConfirmResponses, TotpDisableData, TotpDisableErrors, TotpDisableResponses, TotpEnrolData, TotpEnrolErrors, TotpEnrolResponses, TotpRecoveryData, TotpRecoveryErrors, TotpRecoveryResponses, TotpRegenerateRecoveryCodesData, TotpRegenerateRecoveryCodesErrors, TotpRegenerateRecoveryCodesResponses, TotpVerifyData, TotpVerifyErrors, TotpVerifyResponses, TruncateChannelData, TruncateChannelErrors, TruncateChannelResponses, UnblockData, UnblockErrors, UnblockResponses, UnmuteData, UnmuteErrors, UnmuteResponses, UpdateAppData, UpdateAppErrors, UpdateAppResponses, UpdateAppSettingsData, UpdateAppSettingsErrors, UpdateAppSettingsResponses, UpdateChannelData, UpdateChannelErrors, UpdateChannelResponses, UpdateChannelTypeData, UpdateChannelTypeErrors, UpdateChannelTypeResponses, UpdateInstanceSettingsData, UpdateInstanceSettingsErrors, UpdateInstanceSettingsResponses, UpdateMessageData, UpdateMessageErrors, UpdateMessageResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses, UpdateWebhookData, UpdateWebhookErrors, UpdateWebhookResponses, UpgradeChannelPolicyData, UpgradeChannelPolicyErrors, UpgradeChannelPolicyResponses, UploadFileData, UploadFileErrors, UploadFileResponses, UpsertUsersData, UpsertUsersErrors, UpsertUsersResponses, UserDeleteData, UserDeleteErrors, UserDeleteResponses, UserDeleteVerifyData, UserDeleteVerifyErrors, UserDeleteVerifyResponses, ValidatePolicyData, ValidatePolicyErrors, ValidatePolicyResponses, VerifyRecordChannelData, VerifyRecordChannelErrors, VerifyRecordChannelResponses } from './types.gen';
+import type { AddAppSecretData, AddAppSecretErrors, AddAppSecretResponses, AddChannelMembersData, AddChannelMembersErrors, AddChannelMembersResponses, AddPolicyVersionData, AddPolicyVersionErrors, AddPolicyVersionResponses, AddReactionData, AddReactionErrors, AddReactionResponses, ApplyConfigData, ApplyConfigErrors, ApplyConfigResponses, BeginPasskeyRegistrationData, BeginPasskeyRegistrationErrors, BeginPasskeyRegistrationResponses, BeginPasskeySignInData, BeginPasskeySignInErrors, BeginPasskeySignInResponses, BlockData, BlockErrors, BlockResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, ConnectData, CreateAccessTokenData, CreateAccessTokenErrors, CreateAccessTokenResponses, CreateAppData, CreateAppErrors, CreateAppResponses, CreateChannelData, CreateChannelErrors, CreateChannelResponses, CreateChannelTypeData, CreateChannelTypeErrors, CreateChannelTypeResponses, CreateDevUserTokenData, CreateDevUserTokenErrors, CreateDevUserTokenResponses, CreateNotificationsData, CreateNotificationsErrors, CreateNotificationsResponses, CreatePolicyTemplateData, CreatePolicyTemplateErrors, CreatePolicyTemplateResponses, CreatePushProviderData, CreatePushProviderErrors, CreatePushProviderResponses, CreateWebhookData, CreateWebhookErrors, CreateWebhookResponses, DeactivateUserData, DeactivateUserErrors, DeactivateUserResponses, DecideDeviceLoginData, DecideDeviceLoginErrors, DecideDeviceLoginResponses, DeleteChannelData, DeleteChannelErrors, DeleteChannelResponses, DeleteChannelTypeData, DeleteChannelTypeErrors, DeleteChannelTypeResponses, DeleteHookData, DeleteHookErrors, DeleteHookResponses, DeleteMessageData, DeleteMessageErrors, DeleteMessageResponses, DeleteNotificationData, DeleteNotificationErrors, DeleteNotificationResponses, DeletePasskeyData, DeletePasskeyErrors, DeletePasskeyResponses, DeletePushProviderData, DeletePushProviderErrors, DeletePushProviderResponses, DeleteUserData, DeleteUserErrors, DeleteUserResponses, DeleteWebhookData, DeleteWebhookErrors, DeleteWebhookResponses, DownloadExportData, DownloadExportErrors, DownloadExportResponses, DownloadFileData, DownloadFileResponses, EmailChangeData, EmailChangeErrors, EmailChangeResponses, EmailChangeVerifyData, EmailChangeVerifyErrors, EmailChangeVerifyResponses, EmailVerificationSendData, EmailVerificationSendErrors, EmailVerificationSendResponses, EmailVerificationVerifyData, EmailVerificationVerifyErrors, EmailVerificationVerifyResponses, ExportChannelData, ExportChannelErrors, ExportChannelResponses, ExportConfigData, ExportConfigErrors, ExportConfigResponses, ExportUserData, ExportUserErrors, ExportUserResponses, FinishPasskeyRegistrationData, FinishPasskeyRegistrationErrors, FinishPasskeyRegistrationResponses, FinishPasskeySignInData, FinishPasskeySignInErrors, FinishPasskeySignInResponses, GetAccountData, GetAccountErrors, GetAccountResponses, GetAppData, GetAppErrors, GetAppResponses, GetChannelData, GetChannelErrors, GetChannelResponses, GetChannelTypeData, GetChannelTypeDefaultsData, GetChannelTypeDefaultsErrors, GetChannelTypeDefaultsResponses, GetChannelTypeErrors, GetChannelTypeResponses, GetDeadDeliveriesData, GetDeadDeliveriesErrors, GetDeadDeliveriesResponses, GetDeviceLoginData, GetDeviceLoginErrors, GetDeviceLoginResponses, GetExportData, GetExportErrors, GetExportResponses, GetHistoryData, GetHistoryErrors, GetHistoryResponses, GetHookData, GetHookErrors, GetHookResponses, GetInboxData, GetInboxErrors, GetInboxResponses, GetInstanceSettingsData, GetInstanceSettingsErrors, GetInstanceSettingsResponses, GetInstanceStatusData, GetInstanceStatusErrors, GetInstanceStatusResponses, GetMeData, GetMediaData, GetMediaErrors, GetMediaResponses, GetMeErrors, GetMeResponses, GetMessageData, GetMessageErrors, GetMessageResponses, GetMessageRevisionsData, GetMessageRevisionsErrors, GetMessageRevisionsResponses, GetNotificationPreferencesData, GetNotificationPreferencesErrors, GetNotificationPreferencesResponses, GetPolicyTemplateData, GetPolicyTemplateErrors, GetPolicyTemplateResponses, GetPolicyVersionData, GetPolicyVersionErrors, GetPolicyVersionResponses, GetSessionData, GetSessionResponses, GetSetupStatusData, GetSetupStatusErrors, GetSetupStatusResponses, GetUploadReportData, GetUploadReportErrors, GetUploadReportResponses, GetUserContactsData, GetUserContactsErrors, GetUserContactsResponses, GetUserData, GetUserErrors, GetUserResponses, GetWebhookData, GetWebhookErrors, GetWebhookResponses, GetWebPushKeyData, GetWebPushKeyErrors, GetWebPushKeyResponses, HideChannelData, HideChannelErrors, HideChannelResponses, ListAccessTokensData, ListAccessTokensErrors, ListAccessTokensResponses, ListAppsData, ListAppSecretsData, ListAppSecretsErrors, ListAppSecretsResponses, ListAppsErrors, ListAppSettingsHistoryData, ListAppSettingsHistoryErrors, ListAppSettingsHistoryResponses, ListAppsResponses, ListChannelMembersData, ListChannelMembersErrors, ListChannelMembersResponses, ListChannelsData, ListChannelsErrors, ListChannelsResponses, ListChannelTypesData, ListChannelTypesErrors, ListChannelTypesResponses, ListDevicesData, ListDevicesErrors, ListDevicesResponses, ListErasureRequestsData, ListErasureRequestsErrors, ListErasureRequestsResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, ListPasskeysData, ListPasskeysErrors, ListPasskeysResponses, ListPolicyPresetsData, ListPolicyPresetsErrors, ListPolicyPresetsResponses, ListPolicyTemplatesData, ListPolicyTemplatesErrors, ListPolicyTemplatesResponses, ListPolicyVersionsData, ListPolicyVersionsErrors, ListPolicyVersionsResponses, ListPushProvidersData, ListPushProvidersErrors, ListPushProvidersResponses, ListRepliesData, ListRepliesErrors, ListRepliesResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, ListWebhookDeliveriesData, ListWebhookDeliveriesErrors, ListWebhookDeliveriesResponses, ListWebhooksData, ListWebhooksErrors, ListWebhooksResponses, MarkNotificationsReadData, MarkNotificationsReadErrors, MarkNotificationsReadResponses, MarkNotificationsSeenData, MarkNotificationsSeenErrors, MarkNotificationsSeenResponses, MarkReadData, MarkReadErrors, MarkReadResponses, MoveChannelStageData, MoveChannelStageErrors, MoveChannelStageResponses, MuteData, MuteErrors, MuteResponses, PasswordChangeData, PasswordChangeErrors, PasswordChangeResponses, PasswordForgotData, PasswordForgotErrors, PasswordForgotResponses, PasswordResetData, PasswordResetErrors, PasswordResetResponses, PlanConfigData, PlanConfigErrors, PlanConfigResponses, PollDeviceLoginData, PollDeviceLoginErrors, PollDeviceLoginResponses, PutHookData, PutHookErrors, PutHookResponses, ReactivateUserData, ReactivateUserErrors, ReactivateUserResponses, RegisterDeviceData, RegisterDeviceErrors, RegisterDeviceResponses, ReleaseChannelLegalHoldData, ReleaseChannelLegalHoldErrors, ReleaseChannelLegalHoldResponses, ReleaseUserLegalHoldData, ReleaseUserLegalHoldErrors, ReleaseUserLegalHoldResponses, RemoveChannelMemberData, RemoveChannelMemberErrors, RemoveChannelMemberResponses, RemoveDeviceData, RemoveDeviceErrors, RemoveDeviceResponses, RemoveReactionData, RemoveReactionErrors, RemoveReactionResponses, ReplayDeliveriesData, ReplayDeliveriesErrors, ReplayDeliveriesResponses, ResendWebhookDeliveryData, ResendWebhookDeliveryErrors, ResendWebhookDeliveryResponses, RevokeAccessTokenData, RevokeAccessTokenErrors, RevokeAccessTokenResponses, RevokeAllSessionsData, RevokeAllSessionsErrors, RevokeAllSessionsResponses, RevokeAppSecretData, RevokeAppSecretErrors, RevokeAppSecretResponses, RevokeAppTokensData, RevokeAppTokensErrors, RevokeAppTokensResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, RevokeUserTokensData, RevokeUserTokensErrors, RevokeUserTokensResponses, SearchMessagesData, SearchMessagesErrors, SearchMessagesResponses, SendMessageData, SendMessageErrors, SendMessageResponses, SetChannelLegalHoldData, SetChannelLegalHoldErrors, SetChannelLegalHoldResponses, SetChannelMemberPartyData, SetChannelMemberPartyErrors, SetChannelMemberPartyResponses, SetChannelMemberRoleData, SetChannelMemberRoleErrors, SetChannelMemberRoleResponses, SetNotificationPreferencesData, SetNotificationPreferencesErrors, SetNotificationPreferencesResponses, SetUserContactsData, SetUserContactsErrors, SetUserContactsResponses, SetUserLegalHoldData, SetUserLegalHoldErrors, SetUserLegalHoldResponses, ShowChannelData, ShowChannelErrors, ShowChannelResponses, SignChannelData, SignChannelErrors, SignChannelResponses, SignInEmailData, SignInEmailErrors, SignInEmailResponses, SignOutData, SignOutErrors, SignOutResponses, StartDeviceLoginData, StartDeviceLoginErrors, StartDeviceLoginResponses, SyncData, SyncErrors, SyncResponses, TestAppJwksData, TestAppJwksErrors, TestAppJwksResponses, TestHookData, TestHookErrors, TestHookResponses, TestPushProviderData, TestPushProviderErrors, TestPushProviderResponses, TestWebhookData, TestWebhookErrors, TestWebhookResponses, TotpConfirmData, TotpConfirmErrors, TotpConfirmResponses, TotpDisableData, TotpDisableErrors, TotpDisableResponses, TotpEnrolData, TotpEnrolErrors, TotpEnrolResponses, TotpRecoveryData, TotpRecoveryErrors, TotpRecoveryResponses, TotpRegenerateRecoveryCodesData, TotpRegenerateRecoveryCodesErrors, TotpRegenerateRecoveryCodesResponses, TotpVerifyData, TotpVerifyErrors, TotpVerifyResponses, TruncateChannelData, TruncateChannelErrors, TruncateChannelResponses, UnblockData, UnblockErrors, UnblockResponses, UnmuteData, UnmuteErrors, UnmuteResponses, UpdateAppData, UpdateAppErrors, UpdateAppResponses, UpdateAppSettingsData, UpdateAppSettingsErrors, UpdateAppSettingsResponses, UpdateChannelData, UpdateChannelErrors, UpdateChannelResponses, UpdateChannelTypeData, UpdateChannelTypeErrors, UpdateChannelTypeResponses, UpdateInstanceSettingsData, UpdateInstanceSettingsErrors, UpdateInstanceSettingsResponses, UpdateMessageData, UpdateMessageErrors, UpdateMessageResponses, UpdatePushProviderData, UpdatePushProviderErrors, UpdatePushProviderResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses, UpdateWebhookData, UpdateWebhookErrors, UpdateWebhookResponses, UpgradeChannelPolicyData, UpgradeChannelPolicyErrors, UpgradeChannelPolicyResponses, UploadFileData, UploadFileErrors, UploadFileResponses, UpsertUsersData, UpsertUsersErrors, UpsertUsersResponses, UserDeleteData, UserDeleteErrors, UserDeleteResponses, UserDeleteVerifyData, UserDeleteVerifyErrors, UserDeleteVerifyResponses, ValidatePolicyData, ValidatePolicyErrors, ValidatePolicyResponses, VerifyRecordChannelData, VerifyRecordChannelErrors, VerifyRecordChannelResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -1945,6 +1945,124 @@ export const getPolicyVersion = <ThrowOnError extends boolean = false>(options: 
         }
     ],
     url: '/v1/policy-templates/{template_id}/versions/{version}',
+    ...options
+});
+
+/**
+ * List the push providers of the app
+ */
+export const listPushProviders = <ThrowOnError extends boolean = false>(options?: Options<ListPushProvidersData, ThrowOnError>): RequestResult<ListPushProvidersResponses, ListPushProvidersErrors, ThrowOnError> => (options?.client ?? client).get<ListPushProvidersResponses, ListPushProvidersErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/push-providers',
+    ...options
+});
+
+/**
+ * Add an APNs, FCM or Web Push provider
+ */
+export const createPushProvider = <ThrowOnError extends boolean = false>(options: Options<CreatePushProviderData, ThrowOnError>): RequestResult<CreatePushProviderResponses, CreatePushProviderErrors, ThrowOnError> => (options.client ?? client).post<CreatePushProviderResponses, CreatePushProviderErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/push-providers',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a push provider
+ */
+export const deletePushProvider = <ThrowOnError extends boolean = false>(options: Options<DeletePushProviderData, ThrowOnError>): RequestResult<DeletePushProviderResponses, DeletePushProviderErrors, ThrowOnError> => (options.client ?? client).delete<DeletePushProviderResponses, DeletePushProviderErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/push-providers/{provider_id}',
+    ...options
+});
+
+/**
+ * Change a push provider
+ *
+ * Fields that the body leaves out keep their value. A change clears the last test result.
+ */
+export const updatePushProvider = <ThrowOnError extends boolean = false>(options: Options<UpdatePushProviderData, ThrowOnError>): RequestResult<UpdatePushProviderResponses, UpdatePushProviderErrors, ThrowOnError> => (options.client ?? client).patch<UpdatePushProviderResponses, UpdatePushProviderErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/push-providers/{provider_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Test a push provider
+ *
+ * Checks the credentials, or sends a test push to the devices of user_id. The answer has the result and one next action.
+ */
+export const testPushProvider = <ThrowOnError extends boolean = false>(options: Options<TestPushProviderData, ThrowOnError>): RequestResult<TestPushProviderResponses, TestPushProviderErrors, ThrowOnError> => (options.client ?? client).post<TestPushProviderResponses, TestPushProviderErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/push-providers/{provider_id}/test',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get the VAPID public key of the app's Web Push provider
+ */
+export const getWebPushKey = <ThrowOnError extends boolean = false>(options?: Options<GetWebPushKeyData, ThrowOnError>): RequestResult<GetWebPushKeyResponses, GetWebPushKeyErrors, ThrowOnError> => (options?.client ?? client).get<GetWebPushKeyResponses, GetWebPushKeyErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/push/webpush-key',
     ...options
 });
 

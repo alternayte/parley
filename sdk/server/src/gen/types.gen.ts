@@ -6,6 +6,20 @@ export type ClientOptions = {
 
 export type Webhooks = BeforeSendHookWebhookRequest | BridgeEventWebhookRequest | WebhookEventWebhookRequest;
 
+export type ApnsSettings = {
+    bundle_id?: string;
+    /**
+     * sandbox for development builds; default production
+     */
+    environment?: 'sandbox' | 'production';
+    key_id?: string;
+    /**
+     * The .p8 key file of the Apple developer account, with its BEGIN and END lines. Write only.
+     */
+    key_p8?: string;
+    team_id?: string;
+};
+
 export type AccessTokenView = {
     /**
      * The app of an app token; absent for an instance token
@@ -855,6 +869,13 @@ export type ExportView = {
     view: 'full' | 'member' | 'user';
 };
 
+export type FcmSettings = {
+    /**
+     * The JSON key file of a Google service account with the Firebase Cloud Messaging role. Write only.
+     */
+    service_account?: unknown;
+};
+
 export type Features = {
     mutes: boolean;
     presence: boolean;
@@ -1562,6 +1583,90 @@ export type Problem = {
     type: string;
 };
 
+export type ProviderTest = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Devices that got a test push; 0 when the test checked only the credentials
+     */
+    devices: number;
+    /**
+     * What went wrong, in one plain sentence
+     */
+    error?: string;
+    /**
+     * The one thing to do next
+     */
+    next_action?: string;
+    ok: boolean;
+};
+
+export type ProviderTestInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Send a test push to the devices of this user. Without it, the test checks the credentials only.
+     */
+    user_id?: string;
+};
+
+export type PushProviderList = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    providers: Array<PushProviderView> | null;
+};
+
+export type PushProviderSettings = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    apns?: ApnsSettings;
+    fcm?: FcmSettings;
+    /**
+     * Required for a create
+     */
+    kind?: 'apns' | 'fcm' | 'webpush';
+    /**
+     * Devices name a provider; default default
+     */
+    name?: string;
+    webpush?: WebPushSettings;
+};
+
+export type PushProviderView = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    bundle_id?: string;
+    client_email?: string;
+    created_at: string;
+    environment?: string;
+    id: string;
+    key_id?: string;
+    kind: 'apns' | 'fcm' | 'webpush';
+    name: string;
+    project_id?: string;
+    /**
+     * Web Push: the VAPID public key that the browser subscribes with
+     */
+    public_key?: string;
+    subject?: string;
+    team_id?: string;
+    /**
+     * ok, or the error of the last test
+     */
+    test_result?: string;
+    tested_at?: string;
+};
+
 export type Reaction = {
     message_id: string;
     type: string;
@@ -2136,6 +2241,24 @@ export type VersionsOutBody = {
      */
     readonly $schema?: string;
     versions: Array<PolicyVersionSummary> | null;
+};
+
+export type WebPushKey = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Pass it as applicationServerKey to PushManager.subscribe
+     */
+    public_key: string;
+};
+
+export type WebPushSettings = {
+    /**
+     * A mailto: or https: URL where push services can reach the app owner
+     */
+    subject?: string;
 };
 
 export type WebPushSubscription = {
@@ -3151,6 +3274,70 @@ export type ProblemWritable = {
     type: string;
 };
 
+export type ProviderTestWritable = {
+    /**
+     * Devices that got a test push; 0 when the test checked only the credentials
+     */
+    devices: number;
+    /**
+     * What went wrong, in one plain sentence
+     */
+    error?: string;
+    /**
+     * The one thing to do next
+     */
+    next_action?: string;
+    ok: boolean;
+};
+
+export type ProviderTestInBodyWritable = {
+    /**
+     * Send a test push to the devices of this user. Without it, the test checks the credentials only.
+     */
+    user_id?: string;
+};
+
+export type PushProviderListWritable = {
+    providers: Array<PushProviderViewWritable> | null;
+};
+
+export type PushProviderSettingsWritable = {
+    apns?: ApnsSettings;
+    fcm?: FcmSettings;
+    /**
+     * Required for a create
+     */
+    kind?: 'apns' | 'fcm' | 'webpush';
+    /**
+     * Devices name a provider; default default
+     */
+    name?: string;
+    webpush?: WebPushSettings;
+};
+
+export type PushProviderViewWritable = {
+    bundle_id?: string;
+    client_email?: string;
+    created_at: string;
+    environment?: string;
+    id: string;
+    key_id?: string;
+    kind: 'apns' | 'fcm' | 'webpush';
+    name: string;
+    project_id?: string;
+    /**
+     * Web Push: the VAPID public key that the browser subscribes with
+     */
+    public_key?: string;
+    subject?: string;
+    team_id?: string;
+    /**
+     * ok, or the error of the last test
+     */
+    test_result?: string;
+    tested_at?: string;
+};
+
 export type ReactionWritable = {
     message_id: string;
     type: string;
@@ -3440,6 +3627,13 @@ export type ValidateOutBodyWritable = {
 
 export type VersionsOutBodyWritable = {
     versions: Array<PolicyVersionSummary> | null;
+};
+
+export type WebPushKeyWritable = {
+    /**
+     * Pass it as applicationServerKey to PushManager.subscribe
+     */
+    public_key: string;
 };
 
 export type WebhookListWritable = {
@@ -7077,6 +7271,162 @@ export type GetPolicyVersionResponses = {
 };
 
 export type GetPolicyVersionResponse = GetPolicyVersionResponses[keyof GetPolicyVersionResponses];
+
+export type ListPushProvidersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/push-providers';
+};
+
+export type ListPushProvidersErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ListPushProvidersError = ListPushProvidersErrors[keyof ListPushProvidersErrors];
+
+export type ListPushProvidersResponses = {
+    /**
+     * OK
+     */
+    200: PushProviderList;
+};
+
+export type ListPushProvidersResponse = ListPushProvidersResponses[keyof ListPushProvidersResponses];
+
+export type CreatePushProviderData = {
+    body: PushProviderSettingsWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/push-providers';
+};
+
+export type CreatePushProviderErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type CreatePushProviderError = CreatePushProviderErrors[keyof CreatePushProviderErrors];
+
+export type CreatePushProviderResponses = {
+    /**
+     * Created
+     */
+    201: PushProviderView;
+};
+
+export type CreatePushProviderResponse = CreatePushProviderResponses[keyof CreatePushProviderResponses];
+
+export type DeletePushProviderData = {
+    body?: never;
+    path: {
+        provider_id: string;
+    };
+    query?: never;
+    url: '/v1/push-providers/{provider_id}';
+};
+
+export type DeletePushProviderErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type DeletePushProviderError = DeletePushProviderErrors[keyof DeletePushProviderErrors];
+
+export type DeletePushProviderResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeletePushProviderResponse = DeletePushProviderResponses[keyof DeletePushProviderResponses];
+
+export type UpdatePushProviderData = {
+    body: PushProviderSettingsWritable;
+    path: {
+        provider_id: string;
+    };
+    query?: never;
+    url: '/v1/push-providers/{provider_id}';
+};
+
+export type UpdatePushProviderErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type UpdatePushProviderError = UpdatePushProviderErrors[keyof UpdatePushProviderErrors];
+
+export type UpdatePushProviderResponses = {
+    /**
+     * OK
+     */
+    200: PushProviderView;
+};
+
+export type UpdatePushProviderResponse = UpdatePushProviderResponses[keyof UpdatePushProviderResponses];
+
+export type TestPushProviderData = {
+    body: ProviderTestInBodyWritable;
+    path: {
+        provider_id: string;
+    };
+    query?: never;
+    url: '/v1/push-providers/{provider_id}/test';
+};
+
+export type TestPushProviderErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type TestPushProviderError = TestPushProviderErrors[keyof TestPushProviderErrors];
+
+export type TestPushProviderResponses = {
+    /**
+     * OK
+     */
+    200: ProviderTest;
+};
+
+export type TestPushProviderResponse = TestPushProviderResponses[keyof TestPushProviderResponses];
+
+export type GetWebPushKeyData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/push/webpush-key';
+};
+
+export type GetWebPushKeyErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetWebPushKeyError = GetWebPushKeyErrors[keyof GetWebPushKeyErrors];
+
+export type GetWebPushKeyResponses = {
+    /**
+     * OK
+     */
+    200: WebPushKey;
+};
+
+export type GetWebPushKeyResponse = GetWebPushKeyResponses[keyof GetWebPushKeyResponses];
 
 export type SearchMessagesData = {
     body?: never;

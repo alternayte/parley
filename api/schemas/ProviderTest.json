@@ -1,0 +1,35 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/ProviderTest.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "devices": {
+      "description": "Devices that got a test push; 0 when the test checked only the credentials",
+      "format": "int64",
+      "type": "integer"
+    },
+    "error": {
+      "description": "What went wrong, in one plain sentence",
+      "type": "string"
+    },
+    "next_action": {
+      "description": "The one thing to do next",
+      "type": "string"
+    },
+    "ok": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "ok",
+    "devices"
+  ],
+  "type": "object"
+}
