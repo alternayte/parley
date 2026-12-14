@@ -100,6 +100,7 @@ func New(ctx context.Context, cfg Config, log *slog.Logger) (*Server, error) {
 	d.OnEventCommit(s.Waker.Poke)
 	s.Tailer = &realtime.Tailer{DB: d, Wake: s.Listener.Subscribe(), Log: log}
 	s.Enricher = enrichment.New(d, &outbound.Guard{AllowPrivate: cfg.AllowPrivateNets}, log)
+	s.Enricher.Store, s.Enricher.Tools, s.Enricher.Keys = store, &s.Tools, keys
 	s.Relay = &realtime.Relay{DSN: dsn, Log: log}
 	s.Hub = &realtime.Hub{DB: d, Keys: s.Keys, Auth: s.Auth, Source: s.Tailer, Tailer: s.Tailer, Log: log, NodeID: uuid.New(), Relay: s.Relay}
 	s.Listener.OnRelay = s.Hub.HandleRelay

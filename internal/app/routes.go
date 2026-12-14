@@ -59,5 +59,6 @@ func (s *Server) routes(api huma.API) {
 	s.syncRoutes(api)
 	s.uploadRoutes(api)
 	s.uploadReportRoute(api)
+	s.mediaRoutes(api)
 	s.searchRoutes(api)
 }

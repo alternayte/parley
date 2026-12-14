@@ -3987,6 +3987,36 @@ export type GetMeResponses = {
 
 export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
 
+export type GetMediaData = {
+    body?: never;
+    path: {
+        /**
+         * The signed media ID from a preview's image_url
+         */
+        signed_id: string;
+    };
+    query?: never;
+    url: '/v1/media/{signed_id}';
+};
+
+export type GetMediaErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetMediaError = GetMediaErrors[keyof GetMediaErrors];
+
+export type GetMediaResponses = {
+    /**
+     * The image
+     */
+    200: Blob | File;
+};
+
+export type GetMediaResponse = GetMediaResponses[keyof GetMediaResponses];
+
 export type DeleteMessageData = {
     body?: never;
     path: {

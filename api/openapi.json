@@ -7946,6 +7946,76 @@
         ]
       }
     },
+    "/v1/media/{signed_id}": {
+      "get": {
+        "description": "In a policy channel, a preview's image_url points here. The viewer's browser never loads the third-party URL.",
+        "operationId": "getMedia",
+        "parameters": [
+          {
+            "description": "The signed media ID from a preview's image_url",
+            "in": "path",
+            "name": "signed_id",
+            "required": true,
+            "schema": {
+              "description": "The signed media ID from a preview's image_url",
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The image",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Security-Policy": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Type": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [],
+        "summary": "Get a preview image that Parley fetched and cleaned",
+        "tags": [
+          "Files"
+        ]
+      }
+    },
     "/v1/messages/{message_id}": {
       "delete": {
         "operationId": "deleteMessage",

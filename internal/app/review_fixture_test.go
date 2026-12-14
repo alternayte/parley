@@ -7,7 +7,9 @@ import (
 
 	"github.com/alternayte/parley/internal/app"
 	"github.com/alternayte/parley/internal/disclosure"
+	"github.com/alternayte/parley/internal/fakes/web"
 	"github.com/alternayte/parley/internal/ids"
+	"github.com/alternayte/parley/internal/outbound"
 	"github.com/alternayte/parley/internal/testkit"
 )
 
@@ -17,6 +19,7 @@ type reviewFixture struct {
 	N         *node
 	Server    *client
 	Templates map[string]string // template name → ID
+	Web       *web.Server
 }
 
 var (
@@ -51,8 +54,16 @@ func newReviewFixture(t *testing.T) *reviewFixture {
 	t.Helper()
 	f := testkit.NewFixture(t)
 	tools := testkit.ScrubTools(t)
-	n := startNode(t, f.Env, "all", func(s *app.Server) { s.Tools = tools })
-	rf := &reviewFixture{Fixture: f, N: n, Server: n.server(t, f.Acme), Templates: map[string]string{}}
+	fx, err := web.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(fx.Close)
+	n := startNode(t, f.Env, "all", func(s *app.Server) {
+		s.Tools = tools
+		s.Enricher.Guard = &outbound.Guard{Lookup: fx.Lookup, Dial: fx.Dial, RootCAs: fx.RootCAs()}
+	})
+	rf := &reviewFixture{Fixture: f, N: n, Server: n.server(t, f.Acme), Templates: map[string]string{}, Web: fx}
 	for name, body := range map[string]map[string]any{
 		"double": {"name": "double", "preset": "peer_review_double_blind"},
 		"single": {"name": "single", "preset": "peer_review_single_blind"},

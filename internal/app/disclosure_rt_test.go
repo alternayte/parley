@@ -1,7 +1,9 @@
 package app_test
 
 import (
+	"bytes"
 	"context"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -10,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/alternayte/parley/internal/disclosure"
+	"github.com/alternayte/parley/internal/fakes/web"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/testkit"
 )
@@ -287,4 +290,52 @@ func TestSCN_DSC_014_ViewAs(t *testing.T) {
 		t.Fatalf("audit rows %+v", rows)
 	}
 	rf.user(t, eve).must(http.StatusForbidden, "GET", "/v1/channels/review/m1/messages?as_user="+string(ana), nil)
+}
+
+func TestSCN_DSC_018_RemoteContent(t *testing.T) {
+	rf := newReviewFixture(t)
+	raeC := rf.user(t, rae)
+	anaWS := connect(t, rf.N, rf.Acme, ana)
+	// An external URL attachment is refused in a policy channel.
+	raeC.must(http.StatusBadRequest, "POST", "/v1/channels/review/m1/messages", map[string]any{"text": "see",
+		"attachments": []map[string]any{{"url": "https://track.test/p.png"}}})
+	m := raeC.must(http.StatusOK, "POST", "/v1/channels/review/m1/messages", map[string]any{
+		"text": "see https://docs.test/a and ![x](https://track.test/p.png)"}).JSON(t)
+	ev := anaWS.waitFor("message.updated", 10*time.Second)
+	msg := ev["message"].(map[string]any)
+	p, _ := msg["preview"].(map[string]any)
+	if msg["id"] != m["id"] || p == nil {
+		t.Fatalf("message.updated %v", msg)
+	}
+	img, _ := p["image_url"].(string)
+	if !strings.HasPrefix(img, "/v1/media/") {
+		t.Fatalf("the preview image is %q, not the media proxy", img)
+	}
+	// The media route needs no token: an <img> tag loads it.
+	res, err := http.Get(rf.N.URL + img)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK || res.Header.Get("Content-Type") != "image/jpeg" {
+		t.Fatalf("media: %d %s", res.StatusCode, res.Header.Get("Content-Type"))
+	}
+	if bytes.Contains(body, []byte(web.ExifArtist)) || bytes.Contains(body, []byte("Exif\x00\x00")) {
+		t.Fatal("the proxied image keeps its EXIF")
+	}
+	// A changed signature is not found.
+	bad := img[:len(img)-2] + "AA"
+	if bad == img {
+		bad = img[:len(img)-2] + "BB"
+	}
+	if res, err := http.Get(rf.N.URL + bad); err != nil || res.StatusCode != http.StatusNotFound {
+		t.Fatalf("a forged media ID: %v %v", res.StatusCode, err)
+	}
+	// Parley fetched the page and the image once, and never the image of the Markdown.
+	for _, r := range rf.Web.Requests() {
+		if strings.HasPrefix(r, "track.test") {
+			t.Fatalf("track.test got %s", r)
+		}
+	}
 }

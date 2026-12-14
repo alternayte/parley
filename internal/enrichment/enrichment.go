@@ -22,9 +22,11 @@ import (
 	"github.com/google/uuid"
 	"golang.org/x/net/html"
 
+	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/channels"
 	"github.com/alternayte/parley/internal/channeltypes"
 	"github.com/alternayte/parley/internal/db"
+	"github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
 	"github.com/alternayte/parley/internal/outbound"
@@ -54,6 +56,10 @@ type Enricher struct {
 	DB    *db.DB
 	Guard *outbound.Guard
 	Log   *slog.Logger
+	// The media proxy of policy channels (§11.3): the store, the scrub tools and the keyring that signs media IDs.
+	Store files.Store
+	Tools *files.Tools
+	Keys  *apps.Keyring
 
 	queue  chan job
 	once   sync.Once
@@ -135,8 +141,17 @@ func (e *Enricher) Enrich(ctx context.Context, appID, messageID uuid.UUID) error
 		return nil
 	}
 	if policy {
-		// A viewer's browser never fetches a third-party URL because of a policy channel message (§9.6).
+		// A viewer's browser never fetches a third-party URL because of a policy channel message (§9.6): Parley
+		// fetches the image, cleans it and serves it through the media proxy (§11.3). A failed fetch keeps no image.
+		img := p.ImageURL
 		p.ImageURL = ""
+		if img != "" {
+			if id, err := e.media(ctx, appID, img); err != nil {
+				e.Log.Info("preview image fetch failed", "error", err)
+			} else {
+				p.ImageURL = "/v1/media/" + id
+			}
+		}
 	}
 	return e.DB.InApp(ctx, appID, func(ctx context.Context) error {
 		_, err := messages.SetPreview(ctx, appID, messageID, *p)

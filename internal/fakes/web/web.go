@@ -114,8 +114,9 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	switch host {
 	case "docs.test":
 		if strings.HasSuffix(r.URL.Path, ".png") {
+			// The preview image carries EXIF with the photographer's name, which the media proxy must remove.
 			w.Header().Set("Content-Type", "image/png")
-			_, _ = w.Write(pngPixel)
+			_, _ = w.Write(ExifJPEG)
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
