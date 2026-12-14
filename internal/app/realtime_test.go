@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -337,6 +338,7 @@ func TestSCN_RT_006_SlowConsumer(t *testing.T) {
 	ana := n.user(t, f.Acme, testkit.ID("ana"))
 	text := strings.Repeat("y", 20000)
 	var wg sync.WaitGroup
+	var sent atomic.Int64
 	work := make(chan struct{})
 	for range 25 {
 		wg.Go(func() {
@@ -344,17 +346,24 @@ func TestSCN_RT_006_SlowConsumer(t *testing.T) {
 				if r := ana.do("POST", "/v1/channels/big/slow/messages", map[string]any{"text": text}); r.Status != http.StatusOK {
 					t.Errorf("send: %d %s", r.Status, r.Body)
 				}
+				sent.Add(1)
 			}
 		})
 	}
 	start := time.Now()
-	for range 2000 {
-		work <- struct{}{}
+	go func() {
+		for range 2000 {
+			work <- struct{}{}
+		}
+		close(work)
+	}()
+	// The client reads again after 600 events (12 MB, far past the send buffer), and well within the 30 s write
+	// timeout, after which the node drops a client that reads nothing: after the frames that fit the buffers comes
+	// the close frame with 4010.
+	for sent.Load() < 600 {
+		time.Sleep(50 * time.Millisecond)
 	}
-	close(work)
-	wg.Wait()
-	t.Logf("2,000 sends in %s", time.Since(start))
-	// The client reads again: after the frames that fit the buffers comes the close frame with 4010.
+	t.Logf("600 sends in %s", time.Since(start))
 	_ = conn.SetReadDeadline(time.Now().Add(30 * time.Second))
 	code, err := readCloseCode(br)
 	if err != nil {
@@ -363,6 +372,7 @@ func TestSCN_RT_006_SlowConsumer(t *testing.T) {
 	if code != 4010 {
 		t.Fatalf("close code %d, want 4010", code)
 	}
+	wg.Wait()
 }
 
 func maskedFrame(payload []byte) []byte {
