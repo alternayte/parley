@@ -6238,6 +6238,17 @@
         "operationId": "listChannels",
         "parameters": [
           {
+            "description": "With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.",
+            "explode": false,
+            "in": "query",
+            "name": "as_user",
+            "schema": {
+              "description": "With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.",
+              "maxLength": 255,
+              "type": "string"
+            }
+          },
+          {
             "description": "Channel types",
             "explode": false,
             "in": "query",
@@ -6514,6 +6525,17 @@
               "pattern": "^[a-zA-Z0-9_-]{1,64}$",
               "type": "string"
             }
+          },
+          {
+            "description": "With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.",
+            "explode": false,
+            "in": "query",
+            "name": "as_user",
+            "schema": {
+              "description": "With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.",
+              "maxLength": 255,
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6696,6 +6718,17 @@
             "required": true,
             "schema": {
               "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.",
+            "explode": false,
+            "in": "query",
+            "name": "as_user",
+            "schema": {
+              "description": "With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.",
+              "maxLength": 255,
               "type": "string"
             }
           }
@@ -7050,6 +7083,17 @@
             "required": true,
             "schema": {
               "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.",
+            "explode": false,
+            "in": "query",
+            "name": "as_user",
+            "schema": {
+              "description": "With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.",
+              "maxLength": 255,
               "type": "string"
             }
           },
@@ -7868,6 +7912,17 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.",
+            "explode": false,
+            "in": "query",
+            "name": "as_user",
+            "schema": {
+              "description": "With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.",
+              "maxLength": 255,
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -8112,6 +8167,17 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.",
+            "explode": false,
+            "in": "query",
+            "name": "as_user",
+            "schema": {
+              "description": "With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.",
+              "maxLength": 255,
               "type": "string"
             }
           },

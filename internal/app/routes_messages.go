@@ -46,6 +46,7 @@ type HistoryItem struct {
 
 type historyIn struct {
 	ChannelPath
+	AsUser
 	Before int64 `query:"before" minimum:"0"`
 	After  int64 `query:"after" minimum:"0"`
 	Around int64 `query:"around" minimum:"0"`
@@ -61,6 +62,11 @@ type historyPageOut struct {
 
 type MessagePath struct {
 	MessageID string `path:"message_id" format:"uuid"`
+}
+
+type getMessageIn struct {
+	MessagePath
+	AsUser
 }
 
 func (p MessagePath) id() (uuid.UUID, error) {
@@ -88,6 +94,7 @@ type deleteIn struct {
 
 type repliesIn struct {
 	MessagePath
+	AsUser
 	After int64 `query:"after" minimum:"0"`
 	Limit int   `query:"limit" minimum:"1" maximum:"100" default:"50"`
 }
@@ -232,6 +239,9 @@ func (s *Server) messageRoutes(api huma.API) {
 				if err != nil {
 					return err
 				}
+				if c, err = s.viewAs(ctx, c, in.AsUser, in.cid()); err != nil {
+					return err
+				}
 				visible, err := render.Filter(ctx, s.Keys, c.App.ID(), ch, c.Viewer())
 				if err != nil {
 					return err
@@ -267,7 +277,7 @@ func (s *Server) messageRoutes(api huma.API) {
 		})
 	handle(s, api, needAppCaller, huma.Operation{OperationID: "getMessage", Method: http.MethodGet, Path: "/v1/messages/{message_id}", Tags: tags,
 		Summary: "Get a message"},
-		func(ctx context.Context, c *Caller, in *MessagePath) (*messageOut, error) {
+		func(ctx context.Context, c *Caller, in *getMessageIn) (*messageOut, error) {
 			id, err := in.id()
 			if err != nil {
 				return nil, err
@@ -276,6 +286,9 @@ func (s *Server) messageRoutes(api huma.API) {
 			err = s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
 				m, err := messages.Get(ctx, c.App.ID(), id)
 				if err != nil {
+					return err
+				}
+				if c, err = s.viewAs(ctx, c, in.AsUser, ids.CID(m.CID)); err != nil {
 					return err
 				}
 				out, err = s.renderOne(ctx, c, m)
@@ -410,6 +423,9 @@ func (s *Server) messageRoutes(api huma.API) {
 				}
 				ch, err := loadChannel(ctx, c, ids.CID(parent.CID), channeltypes.ReadChannel)
 				if err != nil {
+					return err
+				}
+				if c, err = s.viewAs(ctx, c, in.AsUser, ids.CID(parent.CID)); err != nil {
 					return err
 				}
 				visible, err := render.Filter(ctx, s.Keys, c.App.ID(), ch, c.Viewer())

@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/alternayte/parley/internal/disclosure"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/testkit"
 )
@@ -216,4 +217,71 @@ func waitFor(t *testing.T, timeout time.Duration, cond func() bool) {
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
+}
+
+func TestSCN_DSC_012_SigningRevealsForGood(t *testing.T) {
+	rf := newReviewFixture(t)
+	rexC := rf.user(t, rex)
+	rexC.must(http.StatusOK, "POST", "/v1/channels/review-sb/s1/messages", map[string]any{"text": "a review"})
+	anaS := connect(t, rf.N, rf.Acme, ana)
+	if byName(rf.members(t, ana, "review-sb:s1"), "Reviewer 2") == nil {
+		t.Fatal("ana does not see rex as Reviewer 2 before the signing")
+	}
+	// An author may not sign in this policy.
+	rf.user(t, ana).must(http.StatusForbidden, "POST", "/v1/channels/review-sb/s1/sign", nil)
+	item := rexC.must(http.StatusOK, "POST", "/v1/channels/review-sb/s1/sign", nil).JSON(t)
+	if p := item["channel"].(map[string]any)["policy"].(map[string]any); p["signed"] != true {
+		t.Fatalf("rex's policy block after signing: %v", p)
+	}
+	if f := anaS.waitFor("channel.stage_changed", 5*time.Second); f["reason"] != "signed" {
+		t.Fatalf("event %v", f)
+	}
+	if u := rf.members(t, ana, "review-sb:s1")[string(rex)]; u == nil || u["level"] != "full" {
+		t.Fatal("ana does not see rex at full after the signing")
+	}
+	page := rf.user(t, ana).must(http.StatusOK, "GET", "/v1/channels/review-sb/s1/messages", nil)
+	if !strings.Contains(string(page.Body), testkit.People["rex"].Name) {
+		t.Fatalf("history does not show rex at full: %s", page.Body)
+	}
+	if r := rexC.do("DELETE", "/v1/channels/review-sb/s1/sign", nil); r.Status != http.StatusMethodNotAllowed {
+		t.Fatalf("unsign answers %d", r.Status)
+	}
+}
+
+func TestSCN_DSC_013_NameGuard(t *testing.T) {
+	rf := newReviewFixture(t)
+	raeC, rexC := rf.user(t, rae), rf.user(t, rex)
+	p := raeC.must(http.StatusConflict, "POST", "/v1/channels/review/m1/messages", map[string]any{"text": "Best regards, Rae Voss"}).JSON(t)
+	if p["code"] != "name_guard" || p["detail"] != "This text may identify a participant whose identity is hidden from others." {
+		t.Fatalf("warn answers %v", p)
+	}
+	raeC.must(http.StatusOK, "POST", "/v1/channels/review/m1/messages", map[string]any{"text": "Best regards, Rae Voss", "confirm_name_guard": true})
+	// Accents and case do not matter.
+	raeC.must(http.StatusConflict, "POST", "/v1/channels/review/m1/messages", map[string]any{"text": "signed: rAé"})
+	// rex does not see ana's name: writing it is like any other name.
+	rexC.must(http.StatusOK, "POST", "/v1/channels/review/m1/messages", map[string]any{"text": "I think " + testkit.People["ana"].Name + " is right"})
+	block := disclosure.Preset("peer_review_double_blind")
+	block.NameGuard = "block"
+	v := rf.Server.must(http.StatusCreated, "POST", "/v1/policy-templates/"+rf.Templates["double"]+"/versions", map[string]any{"definition": block}).JSON(t)
+	rf.Server.must(http.StatusOK, "POST", "/v1/channels/review/m1/policy/upgrade", map[string]any{"version": v["version"]})
+	p = raeC.must(http.StatusConflict, "POST", "/v1/channels/review/m1/messages", map[string]any{"text": "Rae Voss", "confirm_name_guard": true}).JSON(t)
+	if p["code"] != "name_guard_blocked" {
+		t.Fatalf("block answers %v", p)
+	}
+}
+
+func TestSCN_DSC_014_ViewAs(t *testing.T) {
+	rf := newReviewFixture(t)
+	rf.user(t, rae).must(http.StatusOK, "POST", "/v1/channels/review/m1/messages", map[string]any{"text": "hello"})
+	for _, path := range []string{"/v1/channels/review/m1/messages", "/v1/channels/review/m1", "/v1/channels/review/m1/members"} {
+		own := rf.user(t, ana).must(http.StatusOK, "GET", path, nil)
+		as := rf.Server.must(http.StatusOK, "GET", path+"?as_user="+string(ana), nil)
+		if string(own.Body) != string(as.Body) {
+			t.Fatalf("%s as ana differs:\nown %s\nas  %s", path, own.Body, as.Body)
+		}
+	}
+	if rows := auditRows(t, rf.Fixture, "channel.view_as"); len(rows) != 3 || !strings.Contains(string(rows[0].Details), string(ana)) {
+		t.Fatalf("audit rows %+v", rows)
+	}
+	rf.user(t, eve).must(http.StatusForbidden, "GET", "/v1/channels/review/m1/messages?as_user="+string(ana), nil)
 }

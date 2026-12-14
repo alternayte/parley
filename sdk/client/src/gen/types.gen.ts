@@ -3272,6 +3272,10 @@ export type ListChannelsData = {
     path?: never;
     query?: {
         /**
+         * With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.
+         */
+        as_user?: string;
+        /**
          * Channel types
          */
         type?: Array<string> | null;
@@ -3371,7 +3375,12 @@ export type GetChannelData = {
         type: string;
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.
+         */
+        as_user?: string;
+    };
     url: '/v1/channels/{type}/{id}';
 };
 
@@ -3455,7 +3464,12 @@ export type ListChannelMembersData = {
         type: string;
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.
+         */
+        as_user?: string;
+    };
     url: '/v1/channels/{type}/{id}/members';
 };
 
@@ -3599,6 +3613,10 @@ export type GetHistoryData = {
         id: string;
     };
     query?: {
+        /**
+         * With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.
+         */
+        as_user?: string;
         before?: number;
         after?: number;
         around?: number;
@@ -3952,7 +3970,12 @@ export type GetMessageData = {
     path: {
         message_id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.
+         */
+        as_user?: string;
+    };
     url: '/v1/messages/{message_id}';
 };
 
@@ -4067,6 +4090,10 @@ export type ListRepliesData = {
         message_id: string;
     };
     query?: {
+        /**
+         * With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.
+         */
+        as_user?: string;
         after?: number;
         limit?: number;
     };

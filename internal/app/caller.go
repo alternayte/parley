@@ -41,7 +41,8 @@ type Caller struct {
 	AccountID     uuid.UUID
 	Email         string
 	InstanceAdmin bool
-	AppRole       string // dashboard role in App
+	AppRole       string     // dashboard role in App
+	asUser        ids.UserID // view-as: a server caller renders as this member (§9.10)
 	authErr       error
 }
 
@@ -84,6 +85,9 @@ func (c *Caller) Messages() messages.Caller {
 
 // Viewer returns the render viewer of the caller.
 func (c *Caller) Viewer() render.Viewer {
+	if c.asUser != "" {
+		return render.Viewer{UserID: c.asUser}
+	}
 	if c.Kind == KindUser {
 		return render.Viewer{UserID: c.UserID}
 	}

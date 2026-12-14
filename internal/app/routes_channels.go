@@ -28,6 +28,7 @@ type ChannelPath struct {
 func (p ChannelPath) cid() ids.CID { return ids.CID(p.Type + ":" + p.ID) }
 
 type listChannelsIn struct {
+	AsUser
 	Type              []string  `query:"type" doc:"Channel types"`
 	CID               []string  `query:"cid" doc:"Channel IDs in type:id form"`
 	HasUnread         string    `query:"has_unread" enum:"true,false,"`
@@ -38,6 +39,11 @@ type listChannelsIn struct {
 	Sort              string    `query:"sort" enum:"last_visible_at,created_at,unread_count," default:""`
 	Limit             int       `query:"limit" minimum:"1" maximum:"50" default:"20"`
 	Cursor            string    `query:"cursor"`
+}
+
+type channelAsIn struct {
+	ChannelPath
+	AsUser
 }
 
 type channelListOut struct{ Body timeline.ChannelPage }
@@ -194,7 +200,10 @@ func (s *Server) channelRoutes(api huma.API) {
 			}
 			var page *timeline.ChannelPage
 			err := s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
-				var err error
+				c, err := s.viewAs(ctx, c, in.AsUser, "")
+				if err != nil {
+					return err
+				}
 				page, err = timeline.List(ctx, s.Keys, c.App.ID(), c.Viewer(), f)
 				return err
 			})
@@ -270,13 +279,16 @@ func (s *Server) channelRoutes(api huma.API) {
 		})
 	handle(s, api, needAppCaller, huma.Operation{OperationID: "getChannel", Method: http.MethodGet, Path: "/v1/channels/{type}/{id}", Tags: tags,
 		Summary: "Get a channel with the caller's membership, the last message and members"},
-		func(ctx context.Context, c *Caller, in *ChannelPath) (*channelItemOut, error) {
+		func(ctx context.Context, c *Caller, in *channelAsIn) (*channelItemOut, error) {
 			var out *channelItemOut
 			err := s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
 				if _, err := loadChannel(ctx, c, in.cid(), channeltypes.ReadChannel); err != nil {
 					return err
 				}
-				var err error
+				c, err := s.viewAs(ctx, c, in.AsUser, in.cid())
+				if err != nil {
+					return err
+				}
 				out, err = s.channelItem(ctx, c, in.cid())
 				return err
 			})
@@ -329,11 +341,14 @@ func (s *Server) channelRoutes(api huma.API) {
 		})
 	handle(s, api, needAppCaller, huma.Operation{OperationID: "listChannelMembers", Method: http.MethodGet, Path: "/v1/channels/{type}/{id}/members",
 		Tags: tags, Summary: "List the members of a channel that the caller may see"},
-		func(ctx context.Context, c *Caller, in *ChannelPath) (*membersOut, error) {
+		func(ctx context.Context, c *Caller, in *channelAsIn) (*membersOut, error) {
 			out := &membersOut{}
 			err := s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
 				ch, err := loadChannel(ctx, c, in.cid(), channeltypes.ReadChannel)
 				if err != nil {
+					return err
+				}
+				if c, err = s.viewAs(ctx, c, in.AsUser, in.cid()); err != nil {
 					return err
 				}
 				out.Body.Members, err = s.renderMembers(ctx, c, ch)
