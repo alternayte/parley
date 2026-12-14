@@ -275,6 +275,8 @@ func doctor(ctx context.Context, args []string) error {
 	if in.RootCAs, err = outbound.RootPool(cfg.ExtraCAFile); err != nil {
 		return err
 	}
+	push := app.NewPushEnv(cfg, in.RootCAs)
+	in.Push = &push
 	if cfg.DatabaseURL != "" {
 		if in.DB, in.DBErr = db.Open(ctx, cfg.DatabaseURL); in.DB != nil {
 			defer in.DB.Close()

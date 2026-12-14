@@ -14,8 +14,10 @@ import (
 	"github.com/alternayte/parley/internal/db"
 	"github.com/alternayte/parley/internal/delivery"
 	"github.com/alternayte/parley/internal/events"
+	"github.com/alternayte/parley/internal/fakes/apns"
 	"github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/testkit"
+	"github.com/google/uuid"
 )
 
 func TestSCN_CORE_004_Doctor(t *testing.T) {
@@ -27,9 +29,22 @@ func TestSCN_CORE_004_Doctor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	in := app.DiagnoseInput{DB: f.DB, Store: store, QueueBoxURL: qb.AdminURL, HTTP: &http.Client{Timeout: 2 * time.Second}, Keys: f.Keys}
+	fk := newPushFakes(t)
+	testkit.Secret("apns key", fk.APNs.KeyP8)
+	push := delivery.PushEnv{APNsURL: fk.APNs.URL, Client: fk.APNs.Client()}
+	keyP8, keyID, teamID, bundle, env := fk.APNs.KeyP8, fk.APNs.KeyID, fk.APNs.TeamID, "test.acme.app", "sandbox"
+	var providerID uuid.UUID
+	f.Must(t, func(ctx context.Context) error {
+		p, err := delivery.CreateProvider(ctx, f.Keys, f.Acme.ID(), "apns", delivery.ProviderInput{KeyP8: &keyP8, KeyID: &keyID,
+			TeamID: &teamID, BundleID: &bundle, Environment: &env}, "test")
+		if err == nil {
+			providerID = p.ID
+		}
+		return err
+	})
+	in := app.DiagnoseInput{DB: f.DB, Store: store, QueueBoxURL: qb.AdminURL, HTTP: &http.Client{Timeout: 2 * time.Second}, Keys: f.Keys, Push: &push}
 	names := []string{"master_key", "database", "database_roles", "row_level_security", "migrations", "queuebox_schema",
-		"event_tailer", "dispatch_cursors", "queuebox", "object_store", "smtp"}
+		"event_tailer", "dispatch_cursors", "queuebox", "object_store", "smtp", "push_providers"}
 	byName := func(d *app.Diagnosis) map[string]app.Check {
 		m := map[string]app.Check{}
 		for _, c := range d.Checks {
@@ -76,6 +91,24 @@ func TestSCN_CORE_004_Doctor(t *testing.T) {
 			if !got[n].Pass {
 				t.Errorf("check %s with QueueBox down: %+v", n, got[n])
 			}
+		}
+	})
+
+	t.Run("a push provider with a wrong key fails its check with a reason and one next action", func(t *testing.T) {
+		wrong := apns.New()
+		defer wrong.Close()
+		other := wrong.KeyP8
+		f.Must(t, func(ctx context.Context) error {
+			_, err := delivery.UpdateProvider(ctx, f.Keys, f.Acme.ID(), providerID, delivery.ProviderInput{KeyP8: &other}, "test")
+			return err
+		})
+		defer f.Must(t, func(ctx context.Context) error {
+			_, err := delivery.UpdateProvider(ctx, f.Keys, f.Acme.ID(), providerID, delivery.ProviderInput{KeyP8: &keyP8}, "test")
+			return err
+		})
+		c := byName(app.Diagnose(ctx, in))["push_providers"]
+		if c.Pass || !strings.Contains(c.Reason, "apns provider default") || !strings.Contains(c.Reason, "Check the key ID") {
+			t.Fatalf("push_providers check %+v", c)
 		}
 	})
 

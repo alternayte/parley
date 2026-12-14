@@ -136,8 +136,7 @@ func New(ctx context.Context, cfg Config, log *slog.Logger) (*Server, error) {
 	s.Dispatcher = &delivery.Dispatcher{DB: d, Keys: s.Keys, Log: log, Wake: s.Listener.Subscribe()}
 	s.Deliverer = &delivery.Deliverer{DB: d, Keys: s.Keys, Guard: guard(),
 		Token: cfg.DeliverToken, Log: log, Results: s.Metrics.deliverResult, PublicURL: cfg.PublicURL,
-		Push: delivery.PushEnv{APNsURL: cfg.APNsURL, FCMURL: cfg.FCMURL, FCMTokenURL: cfg.FCMTokenURL,
-			Client: providerClient(roots, proxy), WebPushClient: guard().Client(10*time.Second, 0)}}
+		Push: NewPushEnv(cfg, roots)}
 	s.Hooks = &hooks.Caller{DB: d, Keys: s.Keys, Guard: guard(), Log: log,
 		Observe: s.Metrics.hookCall}
 	// The pull client names the QueueBox inbox table without a schema (D-07).
@@ -428,6 +427,15 @@ func documentSocket(api huma.API) {
 				Content: map[string]*huma.MediaType{"application/json": {Schema: frames}}},
 		},
 	})
+}
+
+// NewPushEnv is how a node reaches the push services: APNs and FCM at their fixed hosts (or the operator's test
+// hosts) through the proxy and the extra CA, Web Push through the outbound guard (SI-12).
+func NewPushEnv(cfg Config, roots *x509.CertPool) delivery.PushEnv {
+	proxy := outbound.ProxyFromConfig(cfg.HTTPProxy, cfg.HTTPSProxy, cfg.NoProxy)
+	guard := &outbound.Guard{AllowPrivate: cfg.AllowPrivateNets, RootCAs: roots, Proxy: proxy}
+	return delivery.PushEnv{APNsURL: cfg.APNsURL, FCMURL: cfg.FCMURL, FCMTokenURL: cfg.FCMTokenURL,
+		Client: providerClient(roots, proxy), WebPushClient: guard.Client(10*time.Second, 0)}
 }
 
 // providerClient is the HTTP client of the fixed push provider hosts (APNs, FCM): the operator sets them, so it

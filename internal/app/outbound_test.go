@@ -2,7 +2,9 @@ package app_test
 
 import (
 	"net/http"
+	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -83,6 +85,28 @@ func TestSCN_SEC_002_OutboundGuardEveryCaller(t *testing.T) {
 				return ""
 			}
 			return r.Detail
+		},
+		"smtp": func(n *node, raw string) string {
+			u, err := url.Parse(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			port := 80
+			if p := u.Port(); p != "" {
+				port, _ = strconv.Atoi(p)
+			}
+			srv := n.server(t, f.Acme)
+			r := srv.do("PUT", "/v1/email-settings", map[string]any{"host": u.Hostname(), "port": port, "tls": "none", "from": "chat@acme.test"})
+			if r.Status != http.StatusOK {
+				return r.JSON(t)["detail"].(string)
+			}
+			var res result
+			srv.must(http.StatusOK, "POST", "/v1/email-settings/test", map[string]any{"to": "ops@acme.test"}).Decode(t, &res)
+			srv.must(http.StatusNoContent, "DELETE", "/v1/email-settings", nil)
+			if res.OK {
+				return ""
+			}
+			return res.Error
 		},
 		"enrichment": func(n *node, url string) string {
 			before := len(fx.Dialed())

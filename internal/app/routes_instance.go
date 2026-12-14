@@ -54,6 +54,6 @@ func (s *Server) instanceRoutes(api huma.API) {
 		Summary: "Report the version, migrations, dispatcher lag and a check with pass or fail and a reason for every dependency"},
 		func(ctx context.Context, c *Caller, _ *struct{}) (*statusOut, error) {
 			return &statusOut{Body: Diagnose(ctx, DiagnoseInput{DB: s.DB, Store: s.Store, QueueBoxURL: s.Config.QueueBoxURL,
-				HTTP: internalClient(3 * time.Second), Keys: s.Keys, RootCAs: s.Deliverer.Guard.RootCAs})}, nil
+				HTTP: internalClient(3 * time.Second), Keys: s.Keys, RootCAs: s.Deliverer.Guard.RootCAs, Push: &s.Deliverer.Push})}, nil
 		})
 }

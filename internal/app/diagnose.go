@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/alternayte/drel"
@@ -20,6 +21,7 @@ import (
 	"github.com/alternayte/parley/internal/events"
 	"github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/migrations"
+	"github.com/alternayte/parley/internal/outbound"
 )
 
 // Diagnosis is the result of every check of §17, for `parley doctor` and GET /v1/admin/status.
@@ -50,6 +52,8 @@ type DiagnoseInput struct {
 	Keys *apps.Keyring
 	// RootCAs are the roots of the SMTP check (system roots and PARLEY_EXTRA_CA_FILE).
 	RootCAs *x509.CertPool
+	// Push reaches the push services for the push provider check; nil leaves the check out.
+	Push *delivery.PushEnv
 }
 
 // Diagnose runs every check of §17 and reports pass or fail with a reason for each.
@@ -114,6 +118,9 @@ func Diagnose(ctx context.Context, in DiagnoseInput) *Diagnosis {
 			add("smtp", delivery.CheckEmail(ctx, in.Keys, func(ctx context.Context, fn func(context.Context) error) error {
 				return d.InInstance(ctx, fn)
 			}, delivery.Mailer{RootCAs: in.RootCAs}))
+			if in.Push != nil {
+				add("push_providers", checkPushProviders(ctx, d, in.Keys, *in.Push, in.RootCAs))
+			}
 		}
 	}
 
@@ -248,6 +255,44 @@ func checkStore(ctx context.Context, s files.Store) error {
 	}
 	if err := s.Delete(ctx, key); err != nil {
 		return fmt.Errorf("the object store cannot delete an object: %w", err)
+	}
+	return nil
+}
+
+// checkPushProviders tests the credentials of every push provider of every app: APNs and FCM with a call that
+// sends nothing to a phone, Web Push offline. It passes when no provider is set.
+func checkPushProviders(ctx context.Context, d *db.DB, keys *apps.Keyring, env delivery.PushEnv, roots *x509.CertPool) error {
+	var list []*apps.App
+	if err := d.InInstance(ctx, func(ctx context.Context) error {
+		var err error
+		list, err = apps.List(ctx)
+		return err
+	}, drel.WithReadOnly()); err != nil {
+		return err
+	}
+	dl := &delivery.Deliverer{DB: d, Keys: keys, Guard: &outbound.Guard{RootCAs: roots}, Push: env}
+	var bad []string
+	for _, a := range list {
+		var providers []*delivery.Provider
+		if err := d.InApp(ctx, a.ID(), func(ctx context.Context) error {
+			var err error
+			providers, err = delivery.ListProviders(ctx, a.ID())
+			return err
+		}, drel.WithReadOnly()); err != nil {
+			return err
+		}
+		for _, p := range providers {
+			res, err := dl.TestProvider(ctx, a.ID(), p.ID, "")
+			if err != nil {
+				return err
+			}
+			if !res.OK {
+				bad = append(bad, fmt.Sprintf("app %s, %s provider %s: %s %s", a.Name, p.Kind, p.Name, res.Error, res.NextAction))
+			}
+		}
+	}
+	if len(bad) > 0 {
+		return errors.New(strings.Join(bad, "; "))
 	}
 	return nil
 }
