@@ -11,6 +11,7 @@
   "signIn.verify": "Verify",
   "signIn.useRecovery": "Use a recovery code",
   "signIn.recovery": "Recovery code",
+  "signIn.codeRejected": "The code is not correct. Sign in again with your password and a new code.",
   "signIn.recoveryNote": "A recovery code removes your second factor. Set it up again after you sign in.",
   "setup.title": "Set up the first admin",
   "setup.intro": "This link works once. Choose a password with at least 12 characters.",

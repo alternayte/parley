@@ -150,7 +150,13 @@ export class ParleyClient {
   }
 
   /** Creates a channel by type and ID, or gets the distinct channel of a member set when id is left out. */
-  async createChannel(input: { type: string; id?: string; name?: string; members: string[]; custom?: Record<string, unknown> }): Promise<ChannelItem> {
+  async createChannel(input: {
+    type: string;
+    id?: string;
+    name?: string;
+    members: string[];
+    custom?: Record<string, unknown>;
+  }): Promise<ChannelItem> {
     const item = await this.request<ChannelItem>("POST", "/v1/channels", {
       type: input.type,
       id: input.id,
@@ -207,9 +213,7 @@ export class ParleyClient {
     } as StoredMessage;
     this.store.addPending(cid, pending);
     const prev = this.#queues.get(cid) ?? Promise.resolve();
-    const done = prev
-      .catch(() => undefined)
-      .then(() => this.#sendWithRetry(cid, { ...input, client_msg_id: clientMsgId }));
+    const done = prev.catch(() => undefined).then(() => this.#sendWithRetry(cid, { ...input, client_msg_id: clientMsgId }));
     this.#queues.set(cid, done);
     done.catch(() => this.store.markFailed(cid, clientMsgId));
     return { clientMsgId, done };
@@ -245,7 +249,11 @@ export class ParleyClient {
 
   /** Marks a channel read up to seq, or to the latest message. */
   async markRead(cid: string, seq?: number): Promise<void> {
-    const res = await this.request<{ last_read_seq: number; total_unread_count: number }>("POST", `/v1/channels/${path(cid)}/read`, seq ? { seq } : {});
+    const res = await this.request<{ last_read_seq: number; total_unread_count: number }>(
+      "POST",
+      `/v1/channels/${path(cid)}/read`,
+      seq ? { seq } : {},
+    );
     this.store.setRead(cid, res.last_read_seq, res.total_unread_count);
   }
 

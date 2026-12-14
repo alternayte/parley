@@ -1,0 +1,9 @@
+**/gen/
+web/dashboard/src/api/
+**/dist/
+internal/app/ui/
+api/
+node_modules/
+tests/e2e/.state/
+tests/e2e/test-results/
+.build/

@@ -1,0 +1,92 @@
+// Access to the Compose stack that `just e2e` starts, and the state that global setup writes.
+import { createHmac } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
+export const project = process.env.PARLEY_E2E_PROJECT ?? "parley-e2e";
+export const node1 = process.env.PARLEY_E2E_URL ?? "http://localhost:18080";
+export const node2 = process.env.PARLEY_E2E_URL_2 ?? "http://localhost:18090";
+export const exampleOrigin = "http://localhost:5173";
+export const statePath = join(root, "tests/e2e/.state/state.json");
+
+/** Runs `docker compose` for the e2e project. */
+export function compose(args: string[], input?: string): string {
+  return execFileSync("docker", ["compose", "-p", project, "-f", join(root, "deploy/compose.yaml"), ...args], {
+    encoding: "utf8",
+    input,
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+}
+
+/** Runs the parley CLI inside node 1 with the stack's connection settings. */
+export function cli(args: string[], input?: string): string {
+  return compose(["exec", "-T", "parley", "sh", "/etc/parley/env.sh", ...args], input).trim();
+}
+
+export interface AppState {
+  id: string;
+  api_key: string;
+  secret: string;
+}
+
+export interface State {
+  acme: AppState;
+  other: AppState;
+  operator: { email: string; password: string };
+}
+
+export function state(): State {
+  return JSON.parse(readFileSync(statePath, "utf8")) as State;
+}
+
+const b64 = (v: string | Buffer) => Buffer.from(v).toString("base64url");
+
+/** Signs an HS256 JWT with an app secret. */
+export function sign(secret: string, claims: Record<string, unknown>): string {
+  const head = b64(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+  const body = b64(JSON.stringify(claims));
+  return `${head}.${body}.${b64(createHmac("sha256", secret).update(`${head}.${body}`).digest())}`;
+}
+
+export const now = () => Math.floor(Date.now() / 1000);
+export const serverToken = (a: AppState) => sign(a.secret, { server: true, iat: now() });
+export const userToken = (a: AppState, userId: string, ttl = 3600) => sign(a.secret, { user_id: userId, iat: now(), exp: now() + ttl });
+
+/** The canary users of the SDD fixtures that S1 uses. */
+export const people = {
+  ana: { id: "u_cnry7f3a_ana", name: "Cnry7f3a Ana Quill" },
+  ben: { id: "ben", name: "Ben Hart" },
+  rae: { id: "u_cnry91c2_rae", name: "Cnry91c2 Rae Voss" },
+  mallory: { id: "mallory", name: "Mallory" },
+} as const;
+
+/** Calls the API with a server token of the app. */
+export async function server<T = unknown>(a: AppState, method: string, path: string, body?: unknown, base = node1): Promise<T> {
+  const res = await fetch(base + path, {
+    method,
+    headers: { "Parley-Api-Key": a.api_key, Authorization: "Bearer " + serverToken(a), "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${text}`);
+  return (text ? JSON.parse(text) : undefined) as T;
+}
+
+/** Makes a channel name that no other test run uses. */
+export const unique = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+
+/** Makes the 6-digit TOTP code of RFC 6238 for a base32 secret. */
+export function totp(secretB32: string, at = Date.now()): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const ch of secretB32.replace(/=+$/, "").toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, "0");
+  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(at / 1000 / 30)));
+  const mac = createHmac("sha1", key).update(counter).digest();
+  const off = mac[mac.length - 1] & 0xf;
+  return String((mac.readUInt32BE(off) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}

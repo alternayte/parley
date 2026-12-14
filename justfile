@@ -34,6 +34,7 @@ web:
 typecheck:
     bun run --cwd sdk/client typecheck
     bun run --cwd web/dashboard typecheck
+    bun run --cwd tests/e2e typecheck
 
 # Builds the server binary with the dashboard.
 build: web
@@ -50,6 +51,7 @@ up: image
 # Checks formatting.
 fmt-check:
     test -z "$(gofmt -l cmd internal)"
+    bunx prettier --check "sdk/client/src/**/*.ts" "web/dashboard/src/**/*.{ts,tsx,css}" "examples/plain-html/**/*.{ts,js,html,css}" "tests/e2e/**/*.ts"
 
 # Static checks and forbidden words.
 lint: forbid typecheck
@@ -64,5 +66,14 @@ test:
     mkdir -p {{reports}}
     go test -race -count=1 ./... 2>&1 | tee {{reports}}/test.txt
 
+# Layer E: the Compose stack, the TypeScript client flows and Playwright.
+e2e: image
+    bun run --cwd sdk/client build
+    PARLEY_REPORTS={{reports}} scripts/e2e.sh
+
+# Layer S: the Compose quickstart against the built image.
+smoke: image
+    PARLEY_REPORTS={{reports}} scripts/smoke.sh
+
 # The CI gate.
-ci: gen-check fmt-check lint test
+ci: gen-check fmt-check lint test e2e smoke

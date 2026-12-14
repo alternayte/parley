@@ -2,10 +2,12 @@ package app_test
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/cookiejar"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"slices"
@@ -16,6 +18,7 @@ import (
 	"github.com/alternayte/drel"
 	"github.com/google/uuid"
 
+	"github.com/alternayte/parley/internal/app"
 	"github.com/alternayte/parley/internal/dashboard"
 	"github.com/alternayte/parley/internal/db"
 	"github.com/alternayte/parley/internal/testkit"
@@ -516,5 +519,46 @@ func TestClientChannelCreationContacts(t *testing.T) {
 	set("any")
 	if r := create(ben, "c5", "ben", "ana"); r.Status != http.StatusOK {
 		t.Fatalf("channel under any: %d %s", r.Status, r.Body)
+	}
+}
+
+// SCN-APP-001 checks HttpOnly and SameSite on the Compose stack over HTTP. This checks Secure behind HTTPS.
+func TestDashboardCookieSecureOnHTTPS(t *testing.T) {
+	f := testkit.NewFixture(t)
+	ctx := context.Background()
+	srv := httptest.NewUnstartedServer(nil)
+	public := "https://" + srv.Listener.Addr().String()
+	s, err := app.New(ctx, app.Config{DatabaseURL: f.Env.DBT.AppDSN, MasterKey: base64.StdEncoding.EncodeToString(f.Env.Master),
+		PublicURL: public, Role: "api", DispatchPartitions: 4}, testLogger())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	srv.Config.Handler = s.Handler()
+	srv.StartTLS()
+	t.Cleanup(srv.Close)
+	if _, err := s.Accounts.CreateAccount(ctx, "secure@example.com", "correct horse battery staple"); err != nil {
+		t.Fatal(err)
+	}
+	req, _ := http.NewRequest("POST", srv.URL+"/auth/sign-in/email",
+		strings.NewReader(`{"email":"secure@example.com","password":"correct horse battery staple"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Origin", public)
+	res, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("sign-in: %d", res.StatusCode)
+	}
+	var session *http.Cookie
+	for _, c := range res.Cookies() {
+		if c.Name == "parley.session" {
+			session = c
+		}
+	}
+	if session == nil || !session.Secure || !session.HttpOnly || session.SameSite != http.SameSiteLaxMode {
+		t.Fatalf("session cookie over HTTPS: %+v", session)
 	}
 }

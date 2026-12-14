@@ -2,12 +2,18 @@
   "name": "parley-workspace",
   "private": true,
   "license": "AGPL-3.0-only",
-  "workspaces": ["sdk/client", "web/dashboard", "examples/plain-html"],
+  "workspaces": [
+    "sdk/client",
+    "web/dashboard",
+    "examples/plain-html",
+    "tests/e2e"
+  ],
   "scripts": {
     "gen": "bun run --cwd sdk/client gen && bun run --cwd web/dashboard gen"
   },
   "devDependencies": {
     "@hey-api/openapi-ts": "0.99.0",
+    "prettier": "3.10.3",
     "typescript": "6.0.3"
   }
 }

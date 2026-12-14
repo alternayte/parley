@@ -17,6 +17,8 @@ You need Docker with Compose.
 
    The first start makes random passwords and keys in a Docker volume. Node 1 serves the dashboard and the API on <http://localhost:8080>. Node 2 serves the API on <http://localhost:8090>.
 
+   To check the stack, run `sh quickstart.sh`. It makes an app named `quickstart`, sends a message as one user and reads it as another user.
+
 2. Get the one-time setup link:
 
    ```sh
@@ -63,7 +65,9 @@ Run `parley help` for the full list. The main commands:
 
 You need Go 1.26, Bun, Docker and [just](https://github.com/casey/just).
 
-- `just ci` runs code generation checks, formatting, lint, type checks and the tests. The tests start PostgreSQL and QueueBox in containers.
+- `just ci` runs code generation checks, formatting, lint, type checks, the tests, the end-to-end specs and the smoke check. The tests start PostgreSQL and QueueBox in containers.
+- `just e2e` builds the image, starts a fresh Compose stack on ports 18080 and 18090, and runs the Playwright specs in `tests/e2e`.
+- `just smoke` starts a fresh stack on port 28080 and runs `deploy/quickstart.sh`.
 - `just build` builds the dashboard and the server binary.
 - `just up` builds the image and starts the Compose stack.
 

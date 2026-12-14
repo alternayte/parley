@@ -159,6 +159,7 @@ export function AppPage({ id, account }: { id: string; account: AccountOutBody }
               {t("app.clientCreation")}
               <select name="client_creation" defaultValue={s.client_channel_creation}>
                 <option value="any">{t("app.clientCreation.any")}</option>
+                <option value="contacts">{t("app.clientCreation.contacts")}</option>
                 <option value="off">{t("app.clientCreation.off")}</option>
               </select>
             </label>

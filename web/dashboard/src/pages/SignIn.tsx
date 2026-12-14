@@ -6,7 +6,9 @@ import { ErrorText, useAction } from "../ui";
 export function SignInPage({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
   const [mfaToken, setMfaToken] = useState<string | null>(null);
   const [recovery, setRecovery] = useState(false);
+  const [codeRejected, setCodeRejected] = useState(false);
   const signIn = useAction(async (form: FormData) => {
+    setCodeRejected(false);
     const out = await call(signInEmail({ body: { email: String(form.get("email")), password: String(form.get("password")) } }));
     if (out.mfaRequired && out.mfaToken) {
       setMfaToken(out.mfaToken);
@@ -16,8 +18,16 @@ export function SignInPage({ onSignedIn }: { onSignedIn: () => Promise<void> }) 
   });
   const verify = useAction(async (form: FormData) => {
     const code = String(form.get("code")).trim();
-    if (recovery) await call(totpRecovery({ body: { code, mfaToken: mfaToken! } }));
-    else await call(totpVerify({ body: { code, mfaToken: mfaToken! } }));
+    try {
+      if (recovery) await call(totpRecovery({ body: { code, mfaToken: mfaToken! } }));
+      else await call(totpVerify({ body: { code, mfaToken: mfaToken! } }));
+    } catch {
+      // The server uses up the challenge on a wrong code, so the next try starts with the password again.
+      setMfaToken(null);
+      setRecovery(false);
+      setCodeRejected(true);
+      return;
+    }
     await onSignedIn();
   });
 
@@ -59,6 +69,11 @@ export function SignInPage({ onSignedIn }: { onSignedIn: () => Promise<void> }) 
         <button type="submit" disabled={signIn.busy}>
           {t("signIn.submit")}
         </button>
+        {codeRejected && (
+          <p className="error" role="alert">
+            {t("signIn.codeRejected")}
+          </p>
+        )}
         <ErrorText error={signIn.error} />
       </form>
     </main>

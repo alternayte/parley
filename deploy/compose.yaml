@@ -1,6 +1,7 @@
 # Parley with PostgreSQL and QueueBox. Start it with `docker compose up` in this folder.
 # The first start makes random passwords and keys in the `secrets` volume.
 # Node 1 serves the dashboard and the API on http://localhost:8080. Node 2 serves the API on http://localhost:8090.
+# PARLEY_PORT and PARLEY_2_PORT change the published ports. Set PARLEY_PUBLIC_URL to match PARLEY_PORT.
 
 name: parley
 
@@ -126,7 +127,7 @@ services:
     entrypoint: ["sh", "/etc/parley/env.sh"]
     command: ["serve"]
     ports:
-      - "8080:8080"
+      - "${PARLEY_PORT:-8080}:8080"
     expose:
       - "8081"
     stop_grace_period: 30s
@@ -147,7 +148,7 @@ services:
     entrypoint: ["sh", "/etc/parley/env.sh"]
     command: ["serve"]
     ports:
-      - "8090:8080"
+      - "${PARLEY_2_PORT:-8090}:8080"
     expose:
       - "8081"
     stop_grace_period: 30s

@@ -7,6 +7,17 @@ let client;
 let current; // the open channel ID
 let myId;
 
+fetch("/servers")
+  .then((res) => res.json())
+  .then((nodes) =>
+    nodes.forEach((url, i) => {
+      const o = document.createElement("option");
+      o.value = url;
+      o.textContent = `Node ${i + 1} (${new URL(url).host})`;
+      $("server").append(o);
+    }),
+  );
+
 $("signin-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const f = new FormData(ev.target);
@@ -15,7 +26,11 @@ $("signin-form").addEventListener("submit", async (ev) => {
     const user_id = String(f.get("user_id"));
     const name = String(f.get("name") || user_id);
     const getToken = async () => {
-      const res = await fetch("/token", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user_id, name }) });
+      const res = await fetch("/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id, name }),
+      });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || "token request failed");
       return body;
@@ -56,7 +71,10 @@ $("dm-form").addEventListener("submit", (ev) =>
 
 $("group-form").addEventListener("submit", (ev) =>
   guard(ev, async (f) => {
-    const members = String(f.get("members")).split(",").map((s) => s.trim()).filter(Boolean);
+    const members = String(f.get("members"))
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
     const id = String(f.get("id")).trim();
     const item = await client.createChannel({ type: "messaging", id, name: id, members: [myId, ...members] });
     await openChannel(item.channel.cid);

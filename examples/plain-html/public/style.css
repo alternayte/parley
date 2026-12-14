@@ -1,37 +1,167 @@
-:root { font-family: system-ui, sans-serif; color: #1b1d22; background: #f6f6f4; }
-[hidden] { display: none !important; }
-* { box-sizing: border-box; }
-body { margin: 0; }
-.card { max-width: 22rem; margin: 10vh auto; padding: 1.5rem; background: #fff; border: 1px solid #ddd; border-radius: 6px; }
-label { display: block; margin: 0 0 0.75rem; font-size: 0.875rem; }
-input, select { display: block; width: 100%; padding: 0.4rem; margin-top: 0.25rem; font: inherit; }
-button { font: inherit; padding: 0.35rem 0.75rem; cursor: pointer; }
-.error { color: #a40000; min-height: 1.2em; }
-#app { display: grid; grid-template-columns: 18rem 1fr; height: 100vh; }
-aside { border-right: 1px solid #ddd; padding: 0.75rem; overflow: auto; background: #fff; }
-aside header { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; }
-.inline { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-bottom: 0.5rem; }
-.inline input { flex: 1 1 8rem; margin: 0; }
-#channels { list-style: none; padding: 0; margin: 0.75rem 0 0; }
-#channels button { width: 100%; text-align: left; background: none; border: 0; border-radius: 4px; padding: 0.5rem; }
-#channels button.active { background: #e8eefc; }
-.badge:not(:empty) { background: #2350c8; color: #fff; border-radius: 999px; padding: 0 0.45rem; font-size: 0.75rem; }
-.state { color: #8a5a00; font-size: 0.75rem; }
-#conversation { display: flex; flex-direction: column; min-height: 0; padding: 0.75rem 1rem; }
-#conversation h2 { margin: 0 0 0.5rem; font-size: 1.1rem; }
-#older { align-self: center; }
-#messages { flex: 1; overflow: auto; list-style: none; margin: 0.5rem 0; padding: 0; }
-#messages li { padding: 0.3rem 0; display: flex; gap: 0.5rem; }
-#messages .who { font-weight: 600; min-width: 6rem; }
-#messages .text { white-space: pre-wrap; overflow-wrap: anywhere; }
-#messages li.pending { opacity: 0.6; }
-#messages li.failed .text { color: #a40000; }
-#messages li.deleted .text { font-style: italic; color: #777; }
-#composer { display: flex; gap: 0.5rem; }
-#composer input { margin: 0; }
+:root {
+  font-family: system-ui, sans-serif;
+  color: #1b1d22;
+  background: #f6f6f4;
+}
+[hidden] {
+  display: none !important;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+.card {
+  max-width: 22rem;
+  margin: 10vh auto;
+  padding: 1.5rem;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+}
+label {
+  display: block;
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+}
+input,
+select {
+  display: block;
+  width: 100%;
+  padding: 0.4rem;
+  margin-top: 0.25rem;
+  font: inherit;
+}
+button {
+  font: inherit;
+  padding: 0.35rem 0.75rem;
+  cursor: pointer;
+}
+.error {
+  color: #a40000;
+  min-height: 1.2em;
+}
+#app {
+  display: grid;
+  grid-template-columns: 18rem 1fr;
+  height: 100vh;
+}
+aside {
+  border-right: 1px solid #ddd;
+  padding: 0.75rem;
+  overflow: auto;
+  background: #fff;
+}
+aside header {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+.inline input {
+  flex: 1 1 8rem;
+  margin: 0;
+}
+#channels {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0 0;
+}
+#channels button {
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  padding: 0.5rem;
+}
+#channels button.active {
+  background: #e8eefc;
+}
+.badge:not(:empty) {
+  background: #2350c8;
+  color: #fff;
+  border-radius: 999px;
+  padding: 0 0.45rem;
+  font-size: 0.75rem;
+}
+.state {
+  color: #8a5a00;
+  font-size: 0.75rem;
+}
+#conversation {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0.75rem 1rem;
+}
+#conversation h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+#older {
+  align-self: center;
+}
+#messages {
+  flex: 1;
+  overflow: auto;
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+}
+#messages li {
+  padding: 0.3rem 0;
+  display: flex;
+  gap: 0.5rem;
+}
+#messages .who {
+  font-weight: 600;
+  min-width: 6rem;
+}
+#messages .text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#messages li.pending {
+  opacity: 0.6;
+}
+#messages li.failed .text {
+  color: #a40000;
+}
+#messages li.deleted .text {
+  font-style: italic;
+  color: #777;
+}
+#composer {
+  display: flex;
+  gap: 0.5rem;
+}
+#composer input {
+  margin: 0;
+}
 @media (max-width: 640px) {
-  #app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; min-height: 100vh; }
-  aside { border-right: 0; border-bottom: 1px solid #ddd; }
-  #conversation { min-height: 70vh; }
-  #messages li { flex-direction: column; gap: 0; }
+  #app {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+    height: auto;
+    min-height: 100vh;
+  }
+  aside {
+    border-right: 0;
+    border-bottom: 1px solid #ddd;
+  }
+  #conversation {
+    min-height: 70vh;
+  }
+  #messages li {
+    flex-direction: column;
+    gap: 0;
+  }
 }
