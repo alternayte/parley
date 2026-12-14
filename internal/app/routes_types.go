@@ -6,6 +6,10 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/google/uuid"
+
+	"github.com/alternayte/parley/internal/audit"
+	"github.com/alternayte/parley/internal/disclosure"
 
 	"github.com/alternayte/parley/internal/channels"
 	"github.com/alternayte/parley/internal/channeltypes"
@@ -13,16 +17,21 @@ import (
 
 // ChannelTypeView is a channel type.
 type ChannelTypeView struct {
-	Name      string              `json:"name"`
-	Config    channeltypes.Config `json:"config"`
-	Record    bool                `json:"record"`
-	Revision  int                 `json:"revision"`
-	CreatedAt time.Time           `json:"created_at"`
-	UpdatedAt time.Time           `json:"updated_at"`
+	Name             string              `json:"name"`
+	Config           channeltypes.Config `json:"config"`
+	Record           bool                `json:"record"`
+	PolicyTemplateID string              `json:"policy_template_id,omitempty"`
+	Revision         int                 `json:"revision"`
+	CreatedAt        time.Time           `json:"created_at"`
+	UpdatedAt        time.Time           `json:"updated_at"`
 }
 
 func typeView(t *channeltypes.ChannelType) ChannelTypeView {
-	return ChannelTypeView{Name: t.ID().Name, Config: t.Config, Record: t.Record, Revision: t.Revision, CreatedAt: t.CreatedAt(), UpdatedAt: t.UpdatedAt()}
+	v := ChannelTypeView{Name: t.ID().Name, Config: t.Config, Record: t.Record, Revision: t.Revision, CreatedAt: t.CreatedAt(), UpdatedAt: t.UpdatedAt()}
+	if t.PolicyTemplateID != nil {
+		v.PolicyTemplateID = t.PolicyTemplateID.String()
+	}
+	return v
 }
 
 type typesOut struct {
@@ -39,9 +48,10 @@ type TypePath struct {
 
 type createTypeIn struct {
 	Body struct {
-		Name   string               `json:"name" pattern:"^[a-z0-9_-]{1,64}$"`
-		Config *channeltypes.Config `json:"config,omitempty" doc:"Defaults apply when it is left out"`
-		Record bool                 `json:"record,omitempty"`
+		Name             string               `json:"name" pattern:"^[a-z0-9_-]{1,64}$"`
+		Config           *channeltypes.Config `json:"config,omitempty" doc:"Defaults apply when it is left out"`
+		Record           bool                 `json:"record,omitempty"`
+		PolicyTemplateID string               `json:"policy_template_id,omitempty" format:"uuid" doc:"A policy template: channels of this type become policy channels"`
 	}
 }
 
@@ -92,15 +102,34 @@ func (s *Server) channelTypeRoutes(api huma.API) {
 	handle(s, api, needServer, huma.Operation{OperationID: "createChannelType", Method: http.MethodPost, Path: "/v1/channel-types", Tags: tags,
 		Summary: "Create a channel type", DefaultStatus: http.StatusCreated},
 		func(ctx context.Context, c *Caller, in *createTypeIn) (*typeOut, error) {
+			var tpl *uuid.UUID
+			if in.Body.PolicyTemplateID != "" {
+				id, err := uuid.Parse(in.Body.PolicyTemplateID)
+				if err != nil {
+					return nil, NewProblem("validation_failed", "policy_template_id is not a UUID", "policy_template_id")
+				}
+				tpl = &id
+			}
 			cfg := channeltypes.DefaultConfig()
+			if tpl != nil {
+				cfg = channeltypes.DefaultPolicyConfig()
+			}
 			if in.Body.Config != nil {
 				cfg = *in.Body.Config
 			}
 			var t *channeltypes.ChannelType
 			err := s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
+				if tpl != nil {
+					if _, err := disclosure.GetTemplate(ctx, c.App.ID(), *tpl); err != nil {
+						return err
+					}
+				}
 				var err error
-				t, err = channeltypes.Create(ctx, c.App.ID(), channeltypes.Input{Name: in.Body.Name, Config: cfg, Record: in.Body.Record})
-				return err
+				t, err = channeltypes.Create(ctx, c.App.ID(), channeltypes.Input{Name: in.Body.Name, Config: cfg, Record: in.Body.Record, PolicyTemplateID: tpl})
+				if err != nil {
+					return err
+				}
+				return audit.App(ctx, c.App.ID(), c.Actor(), "channel_type.created", t.ID().Name, map[string]any{"policy_template_id": in.Body.PolicyTemplateID, "record": t.Record})
 			})
 			if err != nil {
 				return nil, err

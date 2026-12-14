@@ -42,8 +42,8 @@ type Definition struct {
 	ServerView   string                                 `json:"server_view" enum:"full,handles"`
 }
 
-// Problem is one reason why a definition is not valid, or why a change would lower disclosure.
-type Problem struct {
+// PolicyProblem is one reason why a definition is not valid, or why a change would lower disclosure.
+type PolicyProblem struct {
 	Field   string `json:"field"`
 	Message string `json:"message"`
 }
@@ -117,10 +117,10 @@ func (d *Definition) Cell(stage, viewer, subject string) (Level, bool) {
 }
 
 // Validate lists every problem of a definition (§9.2). An empty list means the definition is valid.
-func (d *Definition) Validate() []Problem {
-	var out []Problem
+func (d *Definition) Validate() []PolicyProblem {
+	var out []PolicyProblem
 	add := func(field, format string, a ...any) {
-		out = append(out, Problem{Field: field, Message: fmt.Sprintf(format, a...)})
+		out = append(out, PolicyProblem{Field: field, Message: fmt.Sprintf(format, a...)})
 	}
 	parties := d.PartyNames()
 	if len(parties) == 0 {
@@ -255,10 +255,10 @@ func partyName(s string) bool {
 
 // UpgradeProblems lists every item that a move from old to next at the current stage would lower (§9.3). An empty
 // list means the upgrade is monotonic.
-func UpgradeProblems(old, next *Definition, stage string) []Problem {
-	var out []Problem
+func UpgradeProblems(old, next *Definition, stage string) []PolicyProblem {
+	var out []PolicyProblem
 	add := func(field, format string, a ...any) {
-		out = append(out, Problem{Field: field, Message: fmt.Sprintf(format, a...)})
+		out = append(out, PolicyProblem{Field: field, Message: fmt.Sprintf(format, a...)})
 	}
 	from := old.StageIndex(stage)
 	if next.StageIndex(stage) < 0 {
@@ -340,18 +340,18 @@ func sameSet(a, b []string) bool {
 // PartyChangeProblems lists the viewers that would see a member at a lower level after a move from party from to
 // party to (§9.4): at the current stage and every later stage, every viewer party must see the member at the same
 // or a higher level.
-func PartyChangeProblems(d *Definition, stage, from, to string) []Problem {
-	var out []Problem
+func PartyChangeProblems(d *Definition, stage, from, to string) []PolicyProblem {
+	var out []PolicyProblem
 	i := d.StageIndex(stage)
 	if i < 0 || !d.HasParty(from) || !d.HasParty(to) {
-		return []Problem{{Field: "party", Message: "the party or the stage is not defined"}}
+		return []PolicyProblem{{Field: "party", Message: "the party or the stage is not defined"}}
 	}
 	for _, s := range d.Stages[i:] {
 		for _, v := range d.PartyNames() {
 			ol, _ := d.Cell(s, v, from)
 			nl, ok := d.Cell(s, v, to)
 			if !ok || rank(nl) < rank(ol) {
-				out = append(out, Problem{Field: "party", Message: fmt.Sprintf("in stage %s, party %s would see the member at %s instead of %s", s, v, nl, ol)})
+				out = append(out, PolicyProblem{Field: "party", Message: fmt.Sprintf("in stage %s, party %s would see the member at %s instead of %s", s, v, nl, ol)})
 			}
 		}
 	}
@@ -380,4 +380,38 @@ func Parse(raw []byte) (*Definition, error) {
 func hashID(s string) string {
 	h := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(h[:6])
+}
+
+// Changes lists what differs between two versions, one line per item, for audit rows.
+func Changes(old, next *Definition) []string {
+	out := []string{}
+	for _, s := range next.Stages {
+		for _, v := range next.PartyNames() {
+			for _, sub := range next.PartyNames() {
+				ol, _ := old.Cell(s, v, sub)
+				nl, _ := next.Cell(s, v, sub)
+				if ol != nl {
+					out = append(out, fmt.Sprintf("matrix.%s.%s.%s: %s → %s", s, v, sub, ol, nl))
+				}
+			}
+		}
+	}
+	for _, m := range metaOrders {
+		if o, n := m.get(old.Metadata), m.get(next.Metadata); o != n {
+			out = append(out, fmt.Sprintf("metadata.%s: %s → %s", m.field, o, n))
+		}
+	}
+	if old.ServerView != next.ServerView {
+		out = append(out, fmt.Sprintf("server_view: %s → %s", old.ServerView, next.ServerView))
+	}
+	if old.NameGuard != next.NameGuard {
+		out = append(out, fmt.Sprintf("name_guard: %s → %s", old.NameGuard, next.NameGuard))
+	}
+	if !sameSet(old.Signing, next.Signing) {
+		out = append(out, fmt.Sprintf("signing: [%s] → [%s]", strings.Join(old.Signing, ", "), strings.Join(next.Signing, ", ")))
+	}
+	if !slices.Equal(old.Stages, next.Stages) {
+		out = append(out, fmt.Sprintf("stages: [%s] → [%s]", strings.Join(old.Stages, ", "), strings.Join(next.Stages, ", ")))
+	}
+	return out
 }

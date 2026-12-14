@@ -12,12 +12,18 @@
     },
     "custom": {},
     "id": {
+      "description": "The user ID at full, a handle below it, or hidden",
       "type": "string"
     },
     "image": {
       "type": "string"
     },
     "level": {
+      "enum": [
+        "full",
+        "alias",
+        "hidden"
+      ],
       "type": "string"
     },
     "name": {

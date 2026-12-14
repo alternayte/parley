@@ -1,0 +1,31 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/ValidateOutBody.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "problems": {
+      "items": {
+        "$ref": "#/components/schemas/PolicyProblem"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "valid": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "valid",
+    "problems"
+  ],
+  "type": "object"
+}

@@ -20,6 +20,9 @@
     "name": {
       "type": "string"
     },
+    "policy_template_id": {
+      "type": "string"
+    },
     "record": {
       "type": "boolean"
     },

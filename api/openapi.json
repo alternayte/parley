@@ -99,6 +99,27 @@
         ],
         "type": "object"
       },
+      "AddVersionInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/AddVersionInBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/Definition"
+          }
+        },
+        "required": [
+          "definition"
+        ],
+        "type": "object"
+      },
       "AppView": {
         "additionalProperties": false,
         "properties": {
@@ -320,6 +341,10 @@
           "name": {
             "type": "string"
           },
+          "policy": {
+            "$ref": "#/components/schemas/ChannelPolicy",
+            "description": "Policy channels: the stage and the viewer's place in the policy"
+          },
           "type": {
             "type": "string"
           },
@@ -423,6 +448,93 @@
         ],
         "type": "object"
       },
+      "ChannelPolicy": {
+        "additionalProperties": false,
+        "properties": {
+          "alias": {
+            "description": "The viewer's alias in this channel",
+            "type": "string"
+          },
+          "audiences": {
+            "description": "The audiences the viewer may choose for a restricted message",
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "can_sign": {
+            "type": "boolean"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/Metadata"
+          },
+          "name_guard": {
+            "type": "string"
+          },
+          "parties": {
+            "items": {
+              "$ref": "#/components/schemas/PartyLabel"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "party": {
+            "description": "The viewer's party",
+            "type": "string"
+          },
+          "party_label": {
+            "type": "string"
+          },
+          "seen_as": {
+            "description": "For each party: the level at which its members see the viewer",
+            "items": {
+              "$ref": "#/components/schemas/PartyView"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "signed": {
+            "type": "boolean"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "stages": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "stage",
+          "stages",
+          "signed",
+          "can_sign",
+          "audiences",
+          "name_guard",
+          "seen_as",
+          "parties",
+          "metadata"
+        ],
+        "type": "object"
+      },
       "ChannelTypeView": {
         "additionalProperties": false,
         "properties": {
@@ -443,6 +555,9 @@
             "type": "string"
           },
           "name": {
+            "type": "string"
+          },
+          "policy_template_id": {
             "type": "string"
           },
           "record": {
@@ -724,6 +839,36 @@
         ],
         "type": "object"
       },
+      "CreateTemplateInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/CreateTemplateInBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/Definition"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "preset": {
+            "description": "Copy a preset. Leave out when definition is given.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "CreateTypeInBody": {
         "additionalProperties": false,
         "properties": {
@@ -742,6 +887,11 @@
           },
           "name": {
             "pattern": "^[a-z0-9_-]{1,64}$",
+            "type": "string"
+          },
+          "policy_template_id": {
+            "description": "A policy template: channels of this type become policy channels",
+            "format": "uuid",
             "type": "string"
           },
           "record": {
@@ -776,6 +926,119 @@
         "required": [
           "app",
           "secret"
+        ],
+        "type": "object"
+      },
+      "Definition": {
+        "additionalProperties": false,
+        "properties": {
+          "aliases": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "per party, a pattern with {n}",
+            "type": "object"
+          },
+          "audiences": {
+            "additionalProperties": {
+              "items": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "description": "per sender party, the audiences it may choose",
+            "type": "object"
+          },
+          "default_party": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hidden_label": {
+            "type": "string"
+          },
+          "matrix": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "type": "object"
+            },
+            "description": "stage, then viewer party, then subject party",
+            "type": "object"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/Metadata"
+          },
+          "name_guard": {
+            "enum": [
+              "off",
+              "warn",
+              "block"
+            ],
+            "type": "string"
+          },
+          "parties": {
+            "items": {
+              "$ref": "#/components/schemas/Party"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "server_view": {
+            "enum": [
+              "full",
+              "handles"
+            ],
+            "type": "string"
+          },
+          "signing": {
+            "description": "the parties that may sign",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "stages": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "parties",
+          "stages",
+          "matrix",
+          "aliases",
+          "hidden_label",
+          "default_party",
+          "metadata",
+          "audiences",
+          "signing",
+          "name_guard",
+          "server_view"
         ],
         "type": "object"
       },
@@ -924,6 +1187,10 @@
           },
           "reaction": {
             "$ref": "#/components/schemas/Reaction"
+          },
+          "reason": {
+            "description": "channel.stage_changed: stage, signed or upgraded",
+            "type": "string"
           },
           "seq": {
             "format": "int64",
@@ -1270,6 +1537,11 @@
             ],
             "type": "string"
           },
+          "party": {
+            "description": "Policy channels: the party of the member. Leave out for the policy's default party.",
+            "maxLength": 32,
+            "type": "string"
+          },
           "user_id": {
             "maxLength": 255,
             "minLength": 1,
@@ -1497,6 +1769,80 @@
         ],
         "type": "object"
       },
+      "Metadata": {
+        "additionalProperties": false,
+        "properties": {
+          "edit_history": {
+            "enum": [
+              "none",
+              "auditors"
+            ],
+            "type": "string"
+          },
+          "file_names": {
+            "enum": [
+              "replace",
+              "keep"
+            ],
+            "type": "string"
+          },
+          "member_list": {
+            "enum": [
+              "own_party_only",
+              "rendered"
+            ],
+            "type": "string"
+          },
+          "presence": {
+            "enum": [
+              "none",
+              "rendered"
+            ],
+            "type": "string"
+          },
+          "reaction_authors": {
+            "enum": [
+              "counts",
+              "rendered"
+            ],
+            "type": "string"
+          },
+          "receipts": {
+            "enum": [
+              "none",
+              "count",
+              "rendered"
+            ],
+            "type": "string"
+          },
+          "timestamps": {
+            "enum": [
+              "hour",
+              "minute",
+              "exact"
+            ],
+            "type": "string"
+          },
+          "typing": {
+            "enum": [
+              "none",
+              "rendered"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "receipts",
+          "typing",
+          "presence",
+          "reaction_authors",
+          "member_list",
+          "edit_history",
+          "timestamps",
+          "file_names"
+        ],
+        "type": "object"
+      },
       "MuteInBody": {
         "additionalProperties": false,
         "properties": {
@@ -1543,12 +1889,18 @@
           },
           "custom": {},
           "id": {
+            "description": "The user ID at full, a handle below it, or hidden",
             "type": "string"
           },
           "image": {
             "type": "string"
           },
           "level": {
+            "enum": [
+              "full",
+              "alias",
+              "hidden"
+            ],
             "type": "string"
           },
           "name": {
@@ -1567,6 +1919,58 @@
         "required": [
           "id",
           "name",
+          "level"
+        ],
+        "type": "object"
+      },
+      "Party": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "label"
+        ],
+        "type": "object"
+      },
+      "PartyLabel": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "label"
+        ],
+        "type": "object"
+      },
+      "PartyView": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string"
+          },
+          "party": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "party",
+          "label",
           "level"
         ],
         "type": "object"
@@ -1633,6 +2037,170 @@
         },
         "required": [
           "passkey"
+        ],
+        "type": "object"
+      },
+      "PolicyPreset": {
+        "additionalProperties": false,
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/Definition"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "definition"
+        ],
+        "type": "object"
+      },
+      "PolicyProblem": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "message"
+        ],
+        "type": "object"
+      },
+      "PolicyTemplateSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "latest_version": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "latest_version",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "PolicyTemplateView": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/PolicyTemplateView.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/Definition"
+          },
+          "id": {
+            "type": "string"
+          },
+          "latest_version": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "description": "The version of definition",
+            "format": "int64",
+            "type": "integer"
+          },
+          "version_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "latest_version",
+          "version",
+          "version_id",
+          "definition",
+          "created_by",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "PolicyVersionSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "version_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "version_id",
+          "created_by",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "PresetsOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/PresetsOutBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "presets": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyPreset"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "presets"
         ],
         "type": "object"
       },
@@ -2145,6 +2713,29 @@
         ],
         "type": "object"
       },
+      "SetPartyInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/SetPartyInBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "party": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "party"
+        ],
+        "type": "object"
+      },
       "SetRoleInBody": {
         "additionalProperties": false,
         "properties": {
@@ -2322,6 +2913,30 @@
         ],
         "type": "object"
       },
+      "StageInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/StageInBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "stage": {
+            "description": "A later stage of the channel's policy",
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage"
+        ],
+        "type": "object"
+      },
       "SuccessResponse": {
         "properties": {
           "success": {
@@ -2432,6 +3047,33 @@
         "required": [
           "secret",
           "uri"
+        ],
+        "type": "object"
+      },
+      "TemplatesOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/TemplatesOutBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "templates": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyTemplateSummary"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "templates"
         ],
         "type": "object"
       },
@@ -2562,6 +3204,27 @@
         "required": [
           "config"
         ],
+        "type": "object"
+      },
+      "UpgradeInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/UpgradeInBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "version": {
+            "description": "The template version. Leave out for the latest.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
         "type": "object"
       },
       "UploadView": {
@@ -2806,6 +3469,83 @@
         },
         "required": [
           "users"
+        ],
+        "type": "object"
+      },
+      "ValidateInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/ValidateInBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "definition": {}
+        },
+        "required": [
+          "definition"
+        ],
+        "type": "object"
+      },
+      "ValidateOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/ValidateOutBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyProblem"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "valid": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "valid",
+          "problems"
+        ],
+        "type": "object"
+      },
+      "VersionsOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/VersionsOutBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyVersionSummary"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "versions"
         ],
         "type": "object"
       }
@@ -6176,6 +6916,87 @@
         ]
       }
     },
+    "/v1/channels/{type}/{id}/members/{user_id}/party": {
+      "put": {
+        "operationId": "setChannelMemberParty",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPartyInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembersOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Move a member to another party, when no viewer sees the member at a lower level",
+        "tags": [
+          "Disclosure"
+        ]
+      }
+    },
     "/v1/channels/{type}/{id}/messages": {
       "get": {
         "operationId": "getHistory",
@@ -6348,6 +7169,77 @@
         ]
       }
     },
+    "/v1/channels/{type}/{id}/policy/upgrade": {
+      "post": {
+        "operationId": "upgradeChannelPolicy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpgradeInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelItem"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Move a policy channel to a newer version of its template, when nothing goes down",
+        "tags": [
+          "Disclosure"
+        ]
+      }
+    },
     "/v1/channels/{type}/{id}/read": {
       "post": {
         "operationId": "markRead",
@@ -6470,6 +7362,138 @@
         "summary": "Show a hidden channel again",
         "tags": [
           "Channels"
+        ]
+      }
+    },
+    "/v1/channels/{type}/{id}/sign": {
+      "post": {
+        "operationId": "signChannel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelItem"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Reveal the caller to every member of a policy channel. Signing cannot be undone.",
+        "tags": [
+          "Disclosure"
+        ]
+      }
+    },
+    "/v1/channels/{type}/{id}/stage": {
+      "post": {
+        "operationId": "moveChannelStage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StageInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelItem"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Move a policy channel to a later stage",
+        "tags": [
+          "Disclosure"
         ]
       }
     },
@@ -7216,6 +8240,414 @@
         "summary": "Mute a channel or a user",
         "tags": [
           "Mutes and blocks"
+        ]
+      }
+    },
+    "/v1/policy-presets": {
+      "get": {
+        "operationId": "listPolicyPresets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresetsOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "List the policy presets that an app can copy",
+        "tags": [
+          "Policy templates"
+        ]
+      }
+    },
+    "/v1/policy-templates": {
+      "get": {
+        "operationId": "listPolicyTemplates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplatesOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "List the policy templates of the app",
+        "tags": [
+          "Policy templates"
+        ]
+      },
+      "post": {
+        "operationId": "createPolicyTemplate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTemplateInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyTemplateView"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Create a policy template from a definition or a preset",
+        "tags": [
+          "Policy templates"
+        ]
+      }
+    },
+    "/v1/policy-templates/validate": {
+      "post": {
+        "operationId": "validatePolicy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidateInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidateOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Validate a policy definition and list every problem",
+        "tags": [
+          "Policy templates"
+        ]
+      }
+    },
+    "/v1/policy-templates/{template_id}": {
+      "get": {
+        "operationId": "getPolicyTemplate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyTemplateView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Get a policy template with its latest version",
+        "tags": [
+          "Policy templates"
+        ]
+      }
+    },
+    "/v1/policy-templates/{template_id}/versions": {
+      "get": {
+        "operationId": "listPolicyVersions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionsOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "List the versions of a policy template",
+        "tags": [
+          "Policy templates"
+        ]
+      },
+      "post": {
+        "operationId": "addPolicyVersion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddVersionInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyTemplateView"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Add a version to a policy template. Channels keep their snapshot until a policy upgrade.",
+        "tags": [
+          "Policy templates"
+        ]
+      }
+    },
+    "/v1/policy-templates/{template_id}/versions/{version}": {
+      "get": {
+        "operationId": "getPolicyVersion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyTemplateView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Get one version of a policy template",
+        "tags": [
+          "Policy templates"
         ]
       }
     },

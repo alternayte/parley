@@ -6,6 +6,7 @@ import (
 	"io/fs"
 
 	apps "github.com/alternayte/parley/internal/apps/migrations"
+	audit "github.com/alternayte/parley/internal/audit/migrations"
 	channels "github.com/alternayte/parley/internal/channels/migrations"
 	channeltypes "github.com/alternayte/parley/internal/channeltypes/migrations"
 	authdash "github.com/alternayte/parley/internal/dashboard"
@@ -23,6 +24,7 @@ import (
 func Sets() []fs.FS {
 	return []fs.FS{
 		events.FS,
+		audit.FS,
 		apps.FS,
 		users.FS,
 		disclosure.FS,

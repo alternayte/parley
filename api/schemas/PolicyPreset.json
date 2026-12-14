@@ -1,0 +1,16 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "definition": {
+      "$ref": "#/components/schemas/Definition"
+    },
+    "name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "definition"
+  ],
+  "type": "object"
+}

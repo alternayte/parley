@@ -149,7 +149,8 @@ func Events(ctx context.Context, keys *apps.Keyring, r events.Row, viewers []ids
 					return err
 				}
 			}
-		case events.ChannelCreated, events.ChannelUpdated, events.ChannelTruncated, events.ChannelDeleted:
+		case events.ChannelCreated, events.ChannelUpdated, events.ChannelTruncated, events.ChannelDeleted, events.ChannelStageChanged:
+			base.Reason = r.Refs["reason"]
 			ch, err := channels.Get(ctx, r.AppID, ids.CID(r.CID))
 			if errors.Is(err, channels.ErrNotFound) {
 				for _, v := range viewers {

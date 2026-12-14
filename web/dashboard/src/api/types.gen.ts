@@ -36,6 +36,14 @@ export type AddSecretOutBody = {
     value: string;
 };
 
+export type AddVersionInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    definition: Definition;
+};
+
 export type AppView = {
     /**
      * A URL to the JSON Schema for this object.
@@ -111,6 +119,10 @@ export type Channel = {
     last_seq: number;
     member_count: number;
     name: string;
+    /**
+     * Policy channels: the stage and the viewer's place in the policy
+     */
+    policy?: ChannelPolicy;
     type: string;
     updated_at: string;
 };
@@ -138,6 +150,33 @@ export type ChannelPage = {
     next_cursor?: string;
 };
 
+export type ChannelPolicy = {
+    /**
+     * The viewer's alias in this channel
+     */
+    alias?: string;
+    /**
+     * The audiences the viewer may choose for a restricted message
+     */
+    audiences: Array<Array<string> | null> | null;
+    can_sign: boolean;
+    metadata: Metadata;
+    name_guard: string;
+    parties: Array<PartyLabel> | null;
+    /**
+     * The viewer's party
+     */
+    party?: string;
+    party_label?: string;
+    /**
+     * For each party: the level at which its members see the viewer
+     */
+    seen_as: Array<PartyView> | null;
+    signed: boolean;
+    stage: string;
+    stages: Array<string> | null;
+};
+
 export type ChannelTypeView = {
     /**
      * A URL to the JSON Schema for this object.
@@ -146,6 +185,7 @@ export type ChannelTypeView = {
     config: Config;
     created_at: string;
     name: string;
+    policy_template_id?: string;
     record: boolean;
     revision: number;
     updated_at: string;
@@ -226,6 +266,19 @@ export type CreateChannelInBody = {
     type: string;
 };
 
+export type CreateTemplateInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    definition?: Definition;
+    name: string;
+    /**
+     * Copy a preset. Leave out when definition is given.
+     */
+    preset?: string;
+};
+
 export type CreateTypeInBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -236,6 +289,10 @@ export type CreateTypeInBody = {
      */
     config?: Config;
     name: string;
+    /**
+     * A policy template: channels of this type become policy channels
+     */
+    policy_template_id?: string;
     record?: boolean;
 };
 
@@ -249,6 +306,42 @@ export type CreatedAppOutBody = {
      * The app secret. It is shown only once.
      */
     secret: string;
+};
+
+export type Definition = {
+    /**
+     * per party, a pattern with {n}
+     */
+    aliases: {
+        [key: string]: string;
+    };
+    /**
+     * per sender party, the audiences it may choose
+     */
+    audiences: {
+        [key: string]: Array<Array<string> | null> | null;
+    };
+    default_party: string | null;
+    hidden_label: string;
+    /**
+     * stage, then viewer party, then subject party
+     */
+    matrix: {
+        [key: string]: {
+            [key: string]: {
+                [key: string]: string;
+            };
+        };
+    };
+    metadata: Metadata;
+    name_guard: 'off' | 'warn' | 'block';
+    parties: Array<Party> | null;
+    server_view: 'full' | 'handles';
+    /**
+     * the parties that may sign
+     */
+    signing: Array<string> | null;
+    stages: Array<string> | null;
 };
 
 export type DeleteResponse = {
@@ -319,6 +412,10 @@ export type Event = {
      */
     parent_id?: string;
     reaction?: Reaction;
+    /**
+     * channel.stage_changed: stage, signed or upgraded
+     */
+    reason?: string;
     seq?: number;
     type: string;
     user?: Participant;
@@ -425,6 +522,10 @@ export type Member = {
 
 export type MemberIn = {
     channel_role?: 'member' | 'moderator' | 'owner' | '';
+    /**
+     * Policy channels: the party of the member. Leave out for the policy's default party.
+     */
+    party?: string;
     user_id: string;
 };
 
@@ -489,6 +590,17 @@ export type MessageResponse = {
     message: string;
 };
 
+export type Metadata = {
+    edit_history: 'none' | 'auditors';
+    file_names: 'replace' | 'keep';
+    member_list: 'own_party_only' | 'rendered';
+    presence: 'none' | 'rendered';
+    reaction_authors: 'counts' | 'rendered';
+    receipts: 'none' | 'count' | 'rendered';
+    timestamps: 'hour' | 'minute' | 'exact';
+    typing: 'none' | 'rendered';
+};
+
 export type MuteInBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -514,13 +626,32 @@ export type Participant = {
      */
     readonly $schema?: string;
     custom?: unknown;
+    /**
+     * The user ID at full, a handle below it, or hidden
+     */
     id: string;
     image?: string;
-    level: string;
+    level: 'full' | 'alias' | 'hidden';
     name: string;
     online?: boolean;
     party?: string;
     role?: string;
+};
+
+export type Party = {
+    label: string;
+    name: string;
+};
+
+export type PartyLabel = {
+    label: string;
+    name: string;
+};
+
+export type PartyView = {
+    label: string;
+    level: string;
+    party: string;
 };
 
 export type Passkey = {
@@ -543,6 +674,56 @@ export type PasskeyListResponse = {
 
 export type PasskeyResponse = {
     passkey: Passkey;
+};
+
+export type PolicyPreset = {
+    definition: Definition;
+    name: string;
+};
+
+export type PolicyProblem = {
+    field: string;
+    message: string;
+};
+
+export type PolicyTemplateSummary = {
+    id: string;
+    latest_version: number;
+    name: string;
+    updated_at: string;
+};
+
+export type PolicyTemplateView = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    created_at: string;
+    created_by: string;
+    definition: Definition;
+    id: string;
+    latest_version: number;
+    name: string;
+    /**
+     * The version of definition
+     */
+    version: number;
+    version_id: string;
+};
+
+export type PolicyVersionSummary = {
+    created_at: string;
+    created_by: string;
+    version: number;
+    version_id: string;
+};
+
+export type PresetsOutBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    presets: Array<PolicyPreset> | null;
 };
 
 export type Preview = {
@@ -721,6 +902,14 @@ export type SetContactsInBody = {
     user_ids: Array<string> | null;
 };
 
+export type SetPartyInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    party: string;
+};
+
 export type SetRoleInBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -775,6 +964,17 @@ export type SetupStatusOutBody = {
     needs_setup: boolean;
 };
 
+export type StageInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * A later stage of the channel's policy
+     */
+    stage: string;
+};
+
 export type SuccessResponse = {
     success: boolean;
 };
@@ -817,6 +1017,14 @@ export type TotpConfirmResponse = {
 export type TotpEnrolResponse = {
     secret: string;
     uri: string;
+};
+
+export type TemplatesOutBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    templates: Array<PolicyTemplateSummary> | null;
 };
 
 export type TokenOutBody = {
@@ -862,6 +1070,17 @@ export type UpdateTypeInBody = {
      */
     readonly $schema?: string;
     config: Config;
+};
+
+export type UpgradeInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * The template version. Leave out for the latest.
+     */
+    version?: number;
 };
 
 export type UploadView = {
@@ -941,6 +1160,31 @@ export type UsersOutBody = {
     users: Array<Participant> | null;
 };
 
+export type ValidateInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    definition: unknown;
+};
+
+export type ValidateOutBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    problems: Array<PolicyProblem> | null;
+    valid: boolean;
+};
+
+export type VersionsOutBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    versions: Array<PolicyVersionSummary> | null;
+};
+
 export type AccountOutBodyWritable = {
     apps: Array<AppViewWritable> | null;
     email: string;
@@ -959,6 +1203,10 @@ export type AddSecretOutBodyWritable = {
      * The new secret. It is shown only once.
      */
     value: string;
+};
+
+export type AddVersionInBodyWritable = {
+    definition: Definition;
 };
 
 export type AppViewWritable = {
@@ -994,6 +1242,10 @@ export type ChannelWritable = {
     last_seq: number;
     member_count: number;
     name: string;
+    /**
+     * Policy channels: the stage and the viewer's place in the policy
+     */
+    policy?: ChannelPolicy;
     type: string;
     updated_at: string;
 };
@@ -1017,6 +1269,7 @@ export type ChannelTypeViewWritable = {
     config: ConfigWritable;
     created_at: string;
     name: string;
+    policy_template_id?: string;
     record: boolean;
     revision: number;
     updated_at: string;
@@ -1081,12 +1334,25 @@ export type CreateChannelInBodyWritable = {
     type: string;
 };
 
+export type CreateTemplateInBodyWritable = {
+    definition?: Definition;
+    name: string;
+    /**
+     * Copy a preset. Leave out when definition is given.
+     */
+    preset?: string;
+};
+
 export type CreateTypeInBodyWritable = {
     /**
      * Defaults apply when it is left out
      */
     config?: ConfigWritable;
     name: string;
+    /**
+     * A policy template: channels of this type become policy channels
+     */
+    policy_template_id?: string;
     record?: boolean;
 };
 
@@ -1131,6 +1397,10 @@ export type EventWritable = {
      */
     parent_id?: string;
     reaction?: ReactionWritable;
+    /**
+     * channel.stage_changed: stage, signed or upgraded
+     */
+    reason?: string;
     seq?: number;
     type: string;
     user?: ParticipantWritable;
@@ -1235,13 +1505,34 @@ export type MuteInBodyWritable = {
 
 export type ParticipantWritable = {
     custom?: unknown;
+    /**
+     * The user ID at full, a handle below it, or hidden
+     */
     id: string;
     image?: string;
-    level: string;
+    level: 'full' | 'alias' | 'hidden';
     name: string;
     online?: boolean;
     party?: string;
     role?: string;
+};
+
+export type PolicyTemplateViewWritable = {
+    created_at: string;
+    created_by: string;
+    definition: Definition;
+    id: string;
+    latest_version: number;
+    name: string;
+    /**
+     * The version of definition
+     */
+    version: number;
+    version_id: string;
+};
+
+export type PresetsOutBodyWritable = {
+    presets: Array<PolicyPreset> | null;
 };
 
 export type ProblemWritable = {
@@ -1332,6 +1623,10 @@ export type SetContactsInBodyWritable = {
     user_ids: Array<string> | null;
 };
 
+export type SetPartyInBodyWritable = {
+    party: string;
+};
+
 export type SetRoleInBodyWritable = {
     channel_role: 'member' | 'moderator' | 'owner';
 };
@@ -1347,6 +1642,13 @@ export type SetupOutBodyWritable = {
 
 export type SetupStatusOutBodyWritable = {
     needs_setup: boolean;
+};
+
+export type StageInBodyWritable = {
+    /**
+     * A later stage of the channel's policy
+     */
+    stage: string;
 };
 
 export type SyncInBodyWritable = {
@@ -1369,6 +1671,10 @@ export type SyncResultWritable = {
      * Missed events in order, rendered for the caller; seq.skip items stand for messages the caller may not see
      */
     events: Array<EventWritable> | null;
+};
+
+export type TemplatesOutBodyWritable = {
+    templates: Array<PolicyTemplateSummary> | null;
 };
 
 export type TokenOutBodyWritable = {
@@ -1394,6 +1700,13 @@ export type UpdateChannelInBodyWritable = {
 
 export type UpdateTypeInBodyWritable = {
     config: ConfigWritable;
+};
+
+export type UpgradeInBodyWritable = {
+    /**
+     * The template version. Leave out for the latest.
+     */
+    version?: number;
 };
 
 export type UploadViewWritable = {
@@ -1430,6 +1743,19 @@ export type UserPatchWritable = {
 
 export type UsersOutBodyWritable = {
     users: Array<ParticipantWritable> | null;
+};
+
+export type ValidateInBodyWritable = {
+    definition: unknown;
+};
+
+export type ValidateOutBodyWritable = {
+    problems: Array<PolicyProblem> | null;
+    valid: boolean;
+};
+
+export type VersionsOutBodyWritable = {
+    versions: Array<PolicyVersionSummary> | null;
 };
 
 export type EmailVerificationSendData = {
@@ -3191,6 +3517,35 @@ export type SetChannelMemberRoleResponses = {
 
 export type SetChannelMemberRoleResponse = SetChannelMemberRoleResponses[keyof SetChannelMemberRoleResponses];
 
+export type SetChannelMemberPartyData = {
+    body: SetPartyInBodyWritable;
+    path: {
+        type: string;
+        id: string;
+        user_id: string;
+    };
+    query?: never;
+    url: '/v1/channels/{type}/{id}/members/{user_id}/party';
+};
+
+export type SetChannelMemberPartyErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type SetChannelMemberPartyError = SetChannelMemberPartyErrors[keyof SetChannelMemberPartyErrors];
+
+export type SetChannelMemberPartyResponses = {
+    /**
+     * OK
+     */
+    200: MembersOutBody;
+};
+
+export type SetChannelMemberPartyResponse = SetChannelMemberPartyResponses[keyof SetChannelMemberPartyResponses];
+
 export type GetHistoryData = {
     body?: never;
     path: {
@@ -3252,6 +3607,34 @@ export type SendMessageResponses = {
 
 export type SendMessageResponse = SendMessageResponses[keyof SendMessageResponses];
 
+export type UpgradeChannelPolicyData = {
+    body: UpgradeInBodyWritable;
+    path: {
+        type: string;
+        id: string;
+    };
+    query?: never;
+    url: '/v1/channels/{type}/{id}/policy/upgrade';
+};
+
+export type UpgradeChannelPolicyErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type UpgradeChannelPolicyError = UpgradeChannelPolicyErrors[keyof UpgradeChannelPolicyErrors];
+
+export type UpgradeChannelPolicyResponses = {
+    /**
+     * OK
+     */
+    200: ChannelItem;
+};
+
+export type UpgradeChannelPolicyResponse = UpgradeChannelPolicyResponses[keyof UpgradeChannelPolicyResponses];
+
 export type MarkReadData = {
     body: ReadInBodyWritable;
     path: {
@@ -3307,6 +3690,62 @@ export type ShowChannelResponses = {
 };
 
 export type ShowChannelResponse = ShowChannelResponses[keyof ShowChannelResponses];
+
+export type SignChannelData = {
+    body?: never;
+    path: {
+        type: string;
+        id: string;
+    };
+    query?: never;
+    url: '/v1/channels/{type}/{id}/sign';
+};
+
+export type SignChannelErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type SignChannelError = SignChannelErrors[keyof SignChannelErrors];
+
+export type SignChannelResponses = {
+    /**
+     * OK
+     */
+    200: ChannelItem;
+};
+
+export type SignChannelResponse = SignChannelResponses[keyof SignChannelResponses];
+
+export type MoveChannelStageData = {
+    body: StageInBodyWritable;
+    path: {
+        type: string;
+        id: string;
+    };
+    query?: never;
+    url: '/v1/channels/{type}/{id}/stage';
+};
+
+export type MoveChannelStageErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type MoveChannelStageError = MoveChannelStageErrors[keyof MoveChannelStageErrors];
+
+export type MoveChannelStageResponses = {
+    /**
+     * OK
+     */
+    200: ChannelItem;
+};
+
+export type MoveChannelStageResponse = MoveChannelStageResponses[keyof MoveChannelStageResponses];
 
 export type TruncateChannelData = {
     body?: never;
@@ -3664,6 +4103,215 @@ export type MuteResponses = {
 };
 
 export type MuteResponse = MuteResponses[keyof MuteResponses];
+
+export type ListPolicyPresetsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/policy-presets';
+};
+
+export type ListPolicyPresetsErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ListPolicyPresetsError = ListPolicyPresetsErrors[keyof ListPolicyPresetsErrors];
+
+export type ListPolicyPresetsResponses = {
+    /**
+     * OK
+     */
+    200: PresetsOutBody;
+};
+
+export type ListPolicyPresetsResponse = ListPolicyPresetsResponses[keyof ListPolicyPresetsResponses];
+
+export type ListPolicyTemplatesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/policy-templates';
+};
+
+export type ListPolicyTemplatesErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ListPolicyTemplatesError = ListPolicyTemplatesErrors[keyof ListPolicyTemplatesErrors];
+
+export type ListPolicyTemplatesResponses = {
+    /**
+     * OK
+     */
+    200: TemplatesOutBody;
+};
+
+export type ListPolicyTemplatesResponse = ListPolicyTemplatesResponses[keyof ListPolicyTemplatesResponses];
+
+export type CreatePolicyTemplateData = {
+    body: CreateTemplateInBodyWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/policy-templates';
+};
+
+export type CreatePolicyTemplateErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type CreatePolicyTemplateError = CreatePolicyTemplateErrors[keyof CreatePolicyTemplateErrors];
+
+export type CreatePolicyTemplateResponses = {
+    /**
+     * Created
+     */
+    201: PolicyTemplateView;
+};
+
+export type CreatePolicyTemplateResponse = CreatePolicyTemplateResponses[keyof CreatePolicyTemplateResponses];
+
+export type ValidatePolicyData = {
+    body: ValidateInBodyWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/policy-templates/validate';
+};
+
+export type ValidatePolicyErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ValidatePolicyError = ValidatePolicyErrors[keyof ValidatePolicyErrors];
+
+export type ValidatePolicyResponses = {
+    /**
+     * OK
+     */
+    200: ValidateOutBody;
+};
+
+export type ValidatePolicyResponse = ValidatePolicyResponses[keyof ValidatePolicyResponses];
+
+export type GetPolicyTemplateData = {
+    body?: never;
+    path: {
+        template_id: string;
+    };
+    query?: never;
+    url: '/v1/policy-templates/{template_id}';
+};
+
+export type GetPolicyTemplateErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetPolicyTemplateError = GetPolicyTemplateErrors[keyof GetPolicyTemplateErrors];
+
+export type GetPolicyTemplateResponses = {
+    /**
+     * OK
+     */
+    200: PolicyTemplateView;
+};
+
+export type GetPolicyTemplateResponse = GetPolicyTemplateResponses[keyof GetPolicyTemplateResponses];
+
+export type ListPolicyVersionsData = {
+    body?: never;
+    path: {
+        template_id: string;
+    };
+    query?: never;
+    url: '/v1/policy-templates/{template_id}/versions';
+};
+
+export type ListPolicyVersionsErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ListPolicyVersionsError = ListPolicyVersionsErrors[keyof ListPolicyVersionsErrors];
+
+export type ListPolicyVersionsResponses = {
+    /**
+     * OK
+     */
+    200: VersionsOutBody;
+};
+
+export type ListPolicyVersionsResponse = ListPolicyVersionsResponses[keyof ListPolicyVersionsResponses];
+
+export type AddPolicyVersionData = {
+    body: AddVersionInBodyWritable;
+    path: {
+        template_id: string;
+    };
+    query?: never;
+    url: '/v1/policy-templates/{template_id}/versions';
+};
+
+export type AddPolicyVersionErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type AddPolicyVersionError = AddPolicyVersionErrors[keyof AddPolicyVersionErrors];
+
+export type AddPolicyVersionResponses = {
+    /**
+     * Created
+     */
+    201: PolicyTemplateView;
+};
+
+export type AddPolicyVersionResponse = AddPolicyVersionResponses[keyof AddPolicyVersionResponses];
+
+export type GetPolicyVersionData = {
+    body?: never;
+    path: {
+        template_id: string;
+        version: number;
+    };
+    query?: never;
+    url: '/v1/policy-templates/{template_id}/versions/{version}';
+};
+
+export type GetPolicyVersionErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetPolicyVersionError = GetPolicyVersionErrors[keyof GetPolicyVersionErrors];
+
+export type GetPolicyVersionResponses = {
+    /**
+     * OK
+     */
+    200: PolicyTemplateView;
+};
+
+export type GetPolicyVersionResponse = GetPolicyVersionResponses[keyof GetPolicyVersionResponses];
 
 export type GetSetupStatusData = {
     body?: never;

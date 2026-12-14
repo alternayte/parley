@@ -1,0 +1,74 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "edit_history": {
+      "enum": [
+        "none",
+        "auditors"
+      ],
+      "type": "string"
+    },
+    "file_names": {
+      "enum": [
+        "replace",
+        "keep"
+      ],
+      "type": "string"
+    },
+    "member_list": {
+      "enum": [
+        "own_party_only",
+        "rendered"
+      ],
+      "type": "string"
+    },
+    "presence": {
+      "enum": [
+        "none",
+        "rendered"
+      ],
+      "type": "string"
+    },
+    "reaction_authors": {
+      "enum": [
+        "counts",
+        "rendered"
+      ],
+      "type": "string"
+    },
+    "receipts": {
+      "enum": [
+        "none",
+        "count",
+        "rendered"
+      ],
+      "type": "string"
+    },
+    "timestamps": {
+      "enum": [
+        "hour",
+        "minute",
+        "exact"
+      ],
+      "type": "string"
+    },
+    "typing": {
+      "enum": [
+        "none",
+        "rendered"
+      ],
+      "type": "string"
+    }
+  },
+  "required": [
+    "receipts",
+    "typing",
+    "presence",
+    "reaction_authors",
+    "member_list",
+    "edit_history",
+    "timestamps",
+    "file_names"
+  ],
+  "type": "object"
+}

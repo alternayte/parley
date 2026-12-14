@@ -15,6 +15,14 @@ A problem body has these members:
 
 Each code below has its own section, so the `type` URI links to it.
 
+## cannot-sign
+
+- Code: `cannot_sign`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#cannot-sign`
+- Status: 403
+- Title: The party of the member may not sign
+- Next action: Add the party to signing in a new policy version, then upgrade the channel.
+
 ## channel-frozen
 
 - Code: `channel_frozen`
@@ -46,6 +54,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Status: 409
 - Title: The request conflicts with the current state
 - Next action: Read the resource again and send a request that fits its current state.
+
+## disclosure-would-decrease
+
+- Code: `disclosure_would_decrease`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#disclosure-would-decrease`
+- Status: 409
+- Title: The change would show someone at a lower level
+- Next action: Keep every level the same or higher at the current and later stages; errors lists each item that goes down.
 
 ## distinct-refused
 
@@ -111,6 +127,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Title: The method is not allowed
 - Next action: Use a method that the route lists in the API reference.
 
+## no-policy
+
+- Code: `no_policy`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#no-policy`
+- Status: 400
+- Title: The channel has no disclosure policy
+- Next action: Use a channel of a type with a policy template.
+
 ## not-contact
 
 - Code: `not_contact`
@@ -135,6 +159,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Title: The channel does not exist or the user is not a member
 - Next action: Add the user to the channel with a server token.
 
+## party-required
+
+- Code: `party_required`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#party-required`
+- Status: 400
+- Title: A member of a policy channel needs a party
+- Next action: Give each member a party of the channel's policy, or set default_party in the policy.
+
 ## payload-too-large
 
 - Code: `payload_too_large`
@@ -142,6 +174,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Status: 413
 - Title: The request body is too large
 - Next action: Send a smaller body.
+
+## policy-template-exists
+
+- Code: `policy_template_exists`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#policy-template-exists`
+- Status: 409
+- Title: A policy template with this name exists
+- Next action: Use another name, or add a version to the existing template.
 
 ## rate-limited
 
@@ -158,6 +198,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Status: 409
 - Title: The sync cursor is too old or too far behind
 - Next action: Reload the channel list and the history, then sync with the cursor of the next connection.ok.
+
+## stage-not-forward
+
+- Code: `stage_not_forward`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#stage-not-forward`
+- Status: 409
+- Title: A stage only moves forward
+- Next action: Move the channel to a stage after its current stage.
 
 ## too-many-members
 

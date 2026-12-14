@@ -32,6 +32,10 @@
     "reaction": {
       "$ref": "#/components/schemas/Reaction"
     },
+    "reason": {
+      "description": "channel.stage_changed: stage, signed or upgraded",
+      "type": "string"
+    },
     "seq": {
       "format": "int64",
       "type": "integer"

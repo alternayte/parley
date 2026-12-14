@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -222,17 +224,86 @@ type Channel struct {
 	MemberCount int                        `json:"member_count"`
 	Frozen      bool                       `json:"frozen"`
 	LastSeq     int64                      `json:"last_seq"`
+	Policy      *ChannelPolicy             `json:"policy,omitempty" doc:"Policy channels: the stage and the viewer's place in the policy"`
 	CreatedAt   time.Time                  `json:"created_at"`
 	UpdatedAt   time.Time                  `json:"updated_at"`
 }
 
 func (Channel) parleyPayload() {}
 
+// ChannelPolicy is what a member needs to know about the policy of a channel: the stage, the member's own party
+// and alias, and how each party sees the member. It holds no other person (§9).
+type ChannelPolicy struct {
+	Stage      string        `json:"stage"`
+	Stages     []string      `json:"stages"`
+	Party      string        `json:"party,omitempty" doc:"The viewer's party"`
+	PartyLabel string        `json:"party_label,omitempty"`
+	Alias      string        `json:"alias,omitempty" doc:"The viewer's alias in this channel"`
+	Signed     bool          `json:"signed"`
+	CanSign    bool          `json:"can_sign"`
+	Audiences  [][]string    `json:"audiences" doc:"The audiences the viewer may choose for a restricted message"`
+	NameGuard  string        `json:"name_guard"`
+	SeenAs     []PartyView   `json:"seen_as" doc:"For each party: the level at which its members see the viewer"`
+	Parties    []PartyLabel  `json:"parties"`
+	Metadata   PolicyDetails `json:"metadata"`
+}
+
+// PartyView is the level at which the members of one party see the viewer.
+type PartyView struct {
+	Party string           `json:"party"`
+	Label string           `json:"label"`
+	Level disclosure.Level `json:"level"`
+}
+
+// PartyLabel is a party with its display label.
+type PartyLabel struct {
+	Name  string `json:"name"`
+	Label string `json:"label"`
+}
+
+// PolicyDetails are the metadata controls that clients apply in their views (§9.6).
+type PolicyDetails = disclosure.Metadata
+
+func (s *Set) policy(v Viewer, ch *channels.Channel) *ChannelPolicy {
+	d := s.View.Policy
+	if d == nil || ch.PolicyVersionID == nil {
+		return nil
+	}
+	p := &ChannelPolicy{Stage: s.View.Stage, Stages: d.Stages, NameGuard: d.NameGuard, Metadata: d.Metadata,
+		Audiences: [][]string{}, SeenAs: []PartyView{}, Parties: []PartyLabel{}}
+	for _, party := range d.Parties {
+		p.Parties = append(p.Parties, PartyLabel{Name: party.Name, Label: party.Label})
+	}
+	if v.Server {
+		return p
+	}
+	m, ok := s.View.Members[v.UserID]
+	if !ok {
+		return p
+	}
+	p.Party, p.PartyLabel, p.Signed, p.CanSign = m.Party, d.PartyLabel(m.Party), m.Signed, d.CanSign(m.Party) && !m.Signed
+	p.Alias = strings.ReplaceAll(d.Aliases[m.Party], "{n}", strconv.Itoa(m.AliasNo))
+	if aud := d.Audiences[m.Party]; aud != nil {
+		p.Audiences = aud
+	}
+	for _, party := range d.Parties {
+		l, ok := d.Cell(s.View.Stage, party.Name, m.Party)
+		if !ok {
+			l = disclosure.Hidden
+		}
+		if m.Signed {
+			l = disclosure.Full
+		}
+		p.SeenAs = append(p.SeenAs, PartyView{Party: party.Name, Label: party.Label, Level: l})
+	}
+	return p
+}
+
 // Channel renders a channel. The channel's own last_message_at is never returned to clients (§7.4).
 func (s *Set) Channel(v Viewer, ch *channels.Channel) Channel {
 	out := Channel{CID: ch.ID().CID, Type: ch.Type, ID: ch.ChannelID, Name: ch.Name, Image: ch.Image,
 		Custom: ch.Custom.Object().Raw, MemberCount: ch.MemberCount, Frozen: ch.Frozen, LastSeq: ch.LastSeq,
-		CreatedAt: ch.CreatedAt(), UpdatedAt: ch.UpdatedAt()}
+		CreatedAt: ch.CreatedAt(), UpdatedAt: ch.UpdatedAt(), Policy: s.policy(v, ch)}
 	if ch.CreatedBy != "" {
 		r := s.Ref(v, ids.UserID(ch.CreatedBy))
 		if r.Level() != disclosure.Hidden {

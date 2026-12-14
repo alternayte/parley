@@ -23,7 +23,7 @@ var (
 // InvalidError lists every problem of a definition or of a change that would lower disclosure.
 type InvalidError struct {
 	Summary  string
-	Problems []Problem
+	Problems []PolicyProblem
 }
 
 func (e *InvalidError) Error() string {
@@ -45,7 +45,7 @@ type TemplateWithVersion struct {
 func CreateTemplate(ctx context.Context, appID uuid.UUID, name string, d *Definition, createdBy string) (*TemplateWithVersion, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || len(name) > 128 {
-		return nil, &InvalidError{Summary: "invalid policy template", Problems: []Problem{{Field: "name", Message: "name has 1 to 128 characters"}}}
+		return nil, &InvalidError{Summary: "invalid policy template", Problems: []PolicyProblem{{Field: "name", Message: "name has 1 to 128 characters"}}}
 	}
 	if p := d.Validate(); len(p) > 0 {
 		return nil, &InvalidError{Summary: "invalid policy definition", Problems: p}

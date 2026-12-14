@@ -18,6 +18,11 @@
       "pattern": "^[a-z0-9_-]{1,64}$",
       "type": "string"
     },
+    "policy_template_id": {
+      "description": "A policy template: channels of this type become policy channels",
+      "format": "uuid",
+      "type": "string"
+    },
     "record": {
       "type": "boolean"
     }

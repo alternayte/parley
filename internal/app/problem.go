@@ -13,6 +13,7 @@ import (
 	"github.com/alternayte/parley/internal/auth"
 	"github.com/alternayte/parley/internal/channels"
 	"github.com/alternayte/parley/internal/channeltypes"
+	"github.com/alternayte/parley/internal/disclosure"
 	files "github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/messages"
 	"github.com/alternayte/parley/internal/timeline"
@@ -59,31 +60,37 @@ var Codes = map[string]struct {
 	Title      string
 	NextAction string
 }{
-	"validation_failed":   {400, "The request is not valid", "Fix the fields named in errors and send the request again."},
-	"unauthenticated":     {401, "Authentication failed", "Send a valid token in the Authorization header and the app API key in Parley-Api-Key."},
-	"forbidden":           {403, "The action is not allowed", "Use a token whose user or role has the grant for this action."},
-	"not_found":           {404, "The resource does not exist", "Check the ID in the path. Create the resource first if it does not exist."},
-	"conflict":            {409, "The request conflicts with the current state", "Read the resource again and send a request that fits its current state."},
-	"method_not_allowed":  {405, "The method is not allowed", "Use a method that the route lists in the API reference."},
-	"payload_too_large":   {413, "The request body is too large", "Send a smaller body."},
-	"idempotency_reuse":   {422, "The idempotency key was used with another body", "Use a new Idempotency-Key for a new request."},
-	"rate_limited":        {429, "Too many requests", "Wait for the time in Retry-After, then send the request again."},
-	"internal":            {500, "The server failed", "Send the request again. If it fails again, give the request ID to the operator."},
-	"unavailable":         {503, "The service is not ready", "Wait and send the request again. Run parley doctor to see which check fails."},
-	"channel_frozen":      {403, "The channel is frozen", "Unfreeze the channel with a server token or a user who has the freeze_channel grant."},
-	"too_many_members":    {400, "The channel has the most members its type allows", "Remove a member, or raise max_members on the channel type."},
-	"distinct_refused":    {400, "The channel type does not allow distinct channels", "Create the channel with an ID, or use a type that allows distinct channels."},
-	"message_too_long":    {400, "The message text is too long", "Shorten the text, or raise max_message_length on the channel type."},
-	"not_member":          {404, "The channel does not exist or the user is not a member", "Add the user to the channel with a server token."},
-	"too_many_secrets":    {409, "The app has two active secrets", "Revoke the older secret, then add a new one."},
-	"last_secret":         {409, "The app needs one active secret", "Add a new secret first, then revoke this one."},
-	"channel_type_exists": {409, "A channel type with this name exists", "Use another name, or update the existing type."},
-	"channel_type_in_use": {409, "The channel type has channels", "Delete the channels of this type first."},
-	"not_contact":         {403, "A member is not a contact of the creator", "Add the user to the creator's contacts with PUT /v1/users/{user_id}/contacts, or create the channel with a server token."},
-	"user_deactivated":    {403, "The user is deactivated", "Reactivate the user with a server token."},
-	"file_type_refused":   {415, "The channel type does not allow this file type", "Upload a file of an allowed type, or add the type to allowed_mime_types of the channel type."},
-	"upload_not_ready":    {409, "The upload is not ready", "Wait until the scrub of the upload is done, then attach it again."},
-	"resync_required":     {409, "The sync cursor is too old or too far behind", "Reload the channel list and the history, then sync with the cursor of the next connection.ok."},
+	"validation_failed":         {400, "The request is not valid", "Fix the fields named in errors and send the request again."},
+	"unauthenticated":           {401, "Authentication failed", "Send a valid token in the Authorization header and the app API key in Parley-Api-Key."},
+	"forbidden":                 {403, "The action is not allowed", "Use a token whose user or role has the grant for this action."},
+	"not_found":                 {404, "The resource does not exist", "Check the ID in the path. Create the resource first if it does not exist."},
+	"conflict":                  {409, "The request conflicts with the current state", "Read the resource again and send a request that fits its current state."},
+	"method_not_allowed":        {405, "The method is not allowed", "Use a method that the route lists in the API reference."},
+	"payload_too_large":         {413, "The request body is too large", "Send a smaller body."},
+	"idempotency_reuse":         {422, "The idempotency key was used with another body", "Use a new Idempotency-Key for a new request."},
+	"rate_limited":              {429, "Too many requests", "Wait for the time in Retry-After, then send the request again."},
+	"internal":                  {500, "The server failed", "Send the request again. If it fails again, give the request ID to the operator."},
+	"unavailable":               {503, "The service is not ready", "Wait and send the request again. Run parley doctor to see which check fails."},
+	"channel_frozen":            {403, "The channel is frozen", "Unfreeze the channel with a server token or a user who has the freeze_channel grant."},
+	"too_many_members":          {400, "The channel has the most members its type allows", "Remove a member, or raise max_members on the channel type."},
+	"distinct_refused":          {400, "The channel type does not allow distinct channels", "Create the channel with an ID, or use a type that allows distinct channels."},
+	"message_too_long":          {400, "The message text is too long", "Shorten the text, or raise max_message_length on the channel type."},
+	"not_member":                {404, "The channel does not exist or the user is not a member", "Add the user to the channel with a server token."},
+	"too_many_secrets":          {409, "The app has two active secrets", "Revoke the older secret, then add a new one."},
+	"last_secret":               {409, "The app needs one active secret", "Add a new secret first, then revoke this one."},
+	"channel_type_exists":       {409, "A channel type with this name exists", "Use another name, or update the existing type."},
+	"channel_type_in_use":       {409, "The channel type has channels", "Delete the channels of this type first."},
+	"not_contact":               {403, "A member is not a contact of the creator", "Add the user to the creator's contacts with PUT /v1/users/{user_id}/contacts, or create the channel with a server token."},
+	"user_deactivated":          {403, "The user is deactivated", "Reactivate the user with a server token."},
+	"file_type_refused":         {415, "The channel type does not allow this file type", "Upload a file of an allowed type, or add the type to allowed_mime_types of the channel type."},
+	"upload_not_ready":          {409, "The upload is not ready", "Wait until the scrub of the upload is done, then attach it again."},
+	"party_required":            {400, "A member of a policy channel needs a party", "Give each member a party of the channel's policy, or set default_party in the policy."},
+	"disclosure_would_decrease": {409, "The change would show someone at a lower level", "Keep every level the same or higher at the current and later stages; errors lists each item that goes down."},
+	"stage_not_forward":         {409, "A stage only moves forward", "Move the channel to a stage after its current stage."},
+	"policy_template_exists":    {409, "A policy template with this name exists", "Use another name, or add a version to the existing template."},
+	"cannot_sign":               {403, "The party of the member may not sign", "Add the party to signing in a new policy version, then upgrade the channel."},
+	"no_policy":                 {400, "The channel has no disclosure policy", "Use a channel of a type with a policy template."},
+	"resync_required":           {409, "The sync cursor is too old or too far behind", "Reload the channel list and the history, then sync with the cursor of the next connection.ok."},
 }
 
 // NewProblem builds a problem from a code.
@@ -153,7 +160,35 @@ func toProblem(err error) error {
 		return se
 	}
 	var ct *channeltypes.InvalidError
+	var inv *disclosure.InvalidError
 	switch {
+	case errors.As(err, &inv):
+		code := "validation_failed"
+		if errors.Is(err, channels.ErrStageNotForward) || inv.Summary != "invalid policy definition" && inv.Summary != "invalid policy template" {
+			code = "disclosure_would_decrease"
+		}
+		pr := NewProblem(code, err.Error(), "")
+		for _, p := range inv.Problems {
+			pr.Errors = append(pr.Errors, &huma.ErrorDetail{Location: p.Field, Message: p.Message})
+		}
+		if len(inv.Problems) > 0 {
+			pr.Field = inv.Problems[0].Field
+		}
+		return pr
+	case errors.Is(err, channels.ErrPartyRequired):
+		return NewProblem("party_required", err.Error(), "members")
+	case errors.Is(err, channels.ErrUnknownParty), errors.Is(err, channels.ErrUnknownStage):
+		return NewProblem("validation_failed", err.Error(), "")
+	case errors.Is(err, channels.ErrStageNotForward):
+		return NewProblem("stage_not_forward", err.Error(), "stage")
+	case errors.Is(err, disclosure.ErrTemplateExists):
+		return NewProblem("policy_template_exists", err.Error(), "name")
+	case errors.Is(err, disclosure.ErrTemplateNotFound):
+		return NewProblem("not_found", err.Error(), "")
+	case errors.Is(err, channels.ErrCannotSign):
+		return NewProblem("cannot_sign", err.Error(), "")
+	case errors.Is(err, channels.ErrNoPolicy):
+		return NewProblem("no_policy", err.Error(), "")
 	case errors.As(err, &ct):
 		pr := NewProblem("validation_failed", err.Error(), "config")
 		for _, msg := range ct.Problems {

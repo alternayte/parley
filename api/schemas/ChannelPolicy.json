@@ -1,0 +1,87 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "alias": {
+      "description": "The viewer's alias in this channel",
+      "type": "string"
+    },
+    "audiences": {
+      "description": "The audiences the viewer may choose for a restricted message",
+      "items": {
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "can_sign": {
+      "type": "boolean"
+    },
+    "metadata": {
+      "$ref": "#/components/schemas/Metadata"
+    },
+    "name_guard": {
+      "type": "string"
+    },
+    "parties": {
+      "items": {
+        "$ref": "#/components/schemas/PartyLabel"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "party": {
+      "description": "The viewer's party",
+      "type": "string"
+    },
+    "party_label": {
+      "type": "string"
+    },
+    "seen_as": {
+      "description": "For each party: the level at which its members see the viewer",
+      "items": {
+        "$ref": "#/components/schemas/PartyView"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "signed": {
+      "type": "boolean"
+    },
+    "stage": {
+      "type": "string"
+    },
+    "stages": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "stage",
+    "stages",
+    "signed",
+    "can_sign",
+    "audiences",
+    "name_guard",
+    "seen_as",
+    "parties",
+    "metadata"
+  ],
+  "type": "object"
+}

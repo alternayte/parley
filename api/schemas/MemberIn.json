@@ -10,6 +10,11 @@
       ],
       "type": "string"
     },
+    "party": {
+      "description": "Policy channels: the party of the member. Leave out for the policy's default party.",
+      "maxLength": 32,
+      "type": "string"
+    },
     "user_id": {
       "maxLength": 255,
       "minLength": 1,

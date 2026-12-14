@@ -1,0 +1,26 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "created_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "created_by": {
+      "type": "string"
+    },
+    "version": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "version_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "version",
+    "version_id",
+    "created_by",
+    "created_at"
+  ],
+  "type": "object"
+}

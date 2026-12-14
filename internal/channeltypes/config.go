@@ -159,6 +159,17 @@ func DefaultConfig() Config {
 	}
 }
 
+// DefaultPolicyConfig is the configuration of a new policy channel type: no distinct channels, no client
+// creation, push in hidden mode (SI-19), and the before-send hook fails closed when set.
+func DefaultPolicyConfig() Config {
+	c := DefaultConfig()
+	c.ClientCanCreate = false
+	c.DistinctAllowed = false
+	c.PushTemplate = "New message in {{channel}}"
+	c.PushContentMode = "hidden"
+	return c
+}
+
 // Validate checks the value rules of a configuration.
 func (c Config) Validate() error {
 	var problems []string

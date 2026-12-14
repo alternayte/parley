@@ -22,6 +22,7 @@ import (
 	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/channeltypes"
 	"github.com/alternayte/parley/internal/db"
+	"github.com/alternayte/parley/internal/disclosure"
 	"github.com/alternayte/parley/internal/events"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/users"
@@ -43,7 +44,13 @@ var (
 	ErrDistinctRefused = errors.New("this channel type does not allow distinct channels")
 	ErrFrozen          = errors.New("the channel is frozen")
 	ErrUnknownUser     = errors.New("a member does not exist")
+	ErrPartyRequired   = errors.New("a member of a policy channel needs a party, and the policy has no default party")
+	ErrUnknownParty    = errors.New("the policy of the channel does not define this party")
+	ErrNoPolicy        = errors.New("the channel has no disclosure policy")
 )
+
+// DecreaseError lists why a change would show a member, or the channel, at a lower level to someone (§9.3, §9.4).
+type DecreaseError = disclosure.InvalidError
 
 func invalid(format string, a ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalid, fmt.Sprintf(format, a...))
@@ -153,15 +160,26 @@ func Create(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, in CreateI
 	if err := requireUsers(ctx, appID, members); err != nil {
 		return nil, err
 	}
+	// A policy channel copies the latest version of its template (the snapshot, D-04) and starts at the first stage.
+	var versionID *uuid.UUID
+	snapshot, stage := []byte("null"), ""
+	if ct.PolicyTemplateID != nil {
+		tv, err := disclosure.GetVersion(ctx, appID, *ct.PolicyTemplateID, 0)
+		if err != nil {
+			return nil, fmt.Errorf("load the policy of channel type %s: %w", ct.ID().Name, err)
+		}
+		id := tv.Version.VersionID
+		versionID, snapshot, stage = &id, tv.Version.Definition.Raw, tv.Definition.Stages[0]
+	}
 	tx := drel.MustFromContext(ctx)
 	var inserted bool
 	err = tx.QueryRow(ctx, `
 		INSERT INTO channels (app_id, cid, type, channel_id, name, image, custom, created_by, distinct_hash,
-			member_count, members_version, last_seq, frozen, record, policy_snapshot, policy_stage, legal_hold, slow_mode_s)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 0, 0, 0, false, $10, 'null'::jsonb, '', false, $11)
+			member_count, members_version, last_seq, frozen, record, policy_version_id, policy_snapshot, policy_stage, legal_hold, slow_mode_s)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 0, 0, 0, false, $10, $12, $13, $14, false, $11)
 		ON CONFLICT DO NOTHING RETURNING true`,
 		appID, string(cid), in.Type, channelID, in.Name, in.Image, db.JSON{Raw: in.Custom}.Object().Raw, string(in.CreatedBy),
-		distinct, ct.Record, ct.Config.SlowModeDefaultS).Scan(&inserted)
+		distinct, ct.Record, ct.Config.SlowModeDefaultS, versionID, snapshot, stage).Scan(&inserted)
 	if errors.Is(err, pgx.ErrNoRows) {
 		// Another transaction created it first.
 		ch, err := Get(ctx, appID, cid)
@@ -366,23 +384,45 @@ func addMembers(ctx context.Context, appID uuid.UUID, ch *Channel, in []MemberIn
 		return err
 	}
 	tx := drel.MustFromContext(ctx)
+	def, err := ch.Policy()
+	if err != nil {
+		return err
+	}
 	var added []MemberInput
 	for _, m := range in {
+		alias := 0
+		if def != nil {
+			if m.Party, alias, err = joinParty(ctx, appID, ch, def, m); err != nil {
+				return err
+			}
+			if m.Party == "" {
+				continue // already an active member
+			}
+		} else {
+			m.Party = ""
+		}
 		var inserted bool
 		err := tx.QueryRow(ctx, `
-			INSERT INTO channel_members (app_id, cid, user_id, channel_role, party, joined_at, last_read_seq, last_visible_seq)
-			VALUES ($1, $2, $3, $4, $5, now(), $6, 0)
+			INSERT INTO channel_members (app_id, cid, user_id, channel_role, party, alias_no, joined_at, last_read_seq, last_visible_seq)
+			VALUES ($1, $2, $3, $4, $5, $7, now(), $6, 0)
 			ON CONFLICT (app_id, cid, user_id) DO UPDATE SET
 				left_at = NULL, joined_at = now(), channel_role = EXCLUDED.channel_role, hidden = false,
+				party = EXCLUDED.party, alias_no = EXCLUDED.alias_no,
 				last_read_seq = EXCLUDED.last_read_seq, unread_count = 0, unread_mentions = 0, updated_at = now()
 			WHERE channel_members.left_at IS NOT NULL
 			RETURNING true`,
-			appID, ch.ID().CID, string(m.UserID), m.ChannelRole, m.Party, ch.LastSeq).Scan(&inserted)
+			appID, ch.ID().CID, string(m.UserID), m.ChannelRole, m.Party, ch.LastSeq, alias).Scan(&inserted)
 		if errors.Is(err, pgx.ErrNoRows) {
 			continue // already an active member
 		}
 		if err != nil {
 			return fmt.Errorf("add member: %w", err)
+		}
+		if def != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO party_history (app_id, cid, user_id, party, alias_no) VALUES ($1, $2, $3, $4, $5)`,
+				appID, ch.ID().CID, string(m.UserID), m.Party, alias); err != nil {
+				return fmt.Errorf("write party history: %w", err)
+			}
 		}
 		added = append(added, m)
 	}
@@ -426,6 +466,10 @@ func RemoveMembers(ctx context.Context, appID uuid.UUID, cid ids.CID, list []ids
 		}
 		if n > 0 {
 			removed = append(removed, u)
+			if _, err := tx.Exec(ctx, `UPDATE party_history SET "to" = now() WHERE app_id = $1 AND cid = $2 AND user_id = $3 AND "to" IS NULL`,
+				appID, ch.ID().CID, string(u)); err != nil {
+				return nil, fmt.Errorf("close party history: %w", err)
+			}
 		}
 	}
 	if len(removed) == 0 {

@@ -1,0 +1,16 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "label": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "label"
+  ],
+  "type": "object"
+}

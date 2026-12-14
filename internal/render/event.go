@@ -20,6 +20,7 @@ type Event struct {
 	Reaction    *Reaction                  `json:"reaction,omitempty"`
 	ParentID    string                     `json:"parent_id,omitempty" doc:"typing in a thread: the parent message"`
 	Online      *bool                      `json:"online,omitempty" doc:"user.presence.changed: the new state"`
+	Reason      string                     `json:"reason,omitempty" doc:"channel.stage_changed: stage, signed or upgraded"`
 }
 
 // Reaction is one reaction in a reaction.new or reaction.deleted event.

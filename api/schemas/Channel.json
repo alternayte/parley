@@ -32,6 +32,10 @@
     "name": {
       "type": "string"
     },
+    "policy": {
+      "$ref": "#/components/schemas/ChannelPolicy",
+      "description": "Policy channels: the stage and the viewer's place in the policy"
+    },
     "type": {
       "type": "string"
     },

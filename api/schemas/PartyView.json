@@ -1,0 +1,20 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "label": {
+      "type": "string"
+    },
+    "level": {
+      "type": "string"
+    },
+    "party": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "party",
+    "label",
+    "level"
+  ],
+  "type": "object"
+}

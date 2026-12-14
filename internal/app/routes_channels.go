@@ -45,6 +45,7 @@ type channelListOut struct{ Body timeline.ChannelPage }
 type memberIn struct {
 	UserID      string `json:"user_id" minLength:"1" maxLength:"255"`
 	ChannelRole string `json:"channel_role,omitempty" enum:"member,moderator,owner,"`
+	Party       string `json:"party,omitempty" maxLength:"32" doc:"Policy channels: the party of the member. Leave out for the policy's default party."`
 }
 
 type createChannelIn struct {
@@ -149,6 +150,15 @@ func refuseBlockedDistinct(ctx context.Context, c *Caller, creator ids.UserID, m
 	return nil
 }
 
+func partied(list []channels.MemberInput) bool {
+	for _, m := range list {
+		if m.Party != "" {
+			return true
+		}
+	}
+	return false
+}
+
 func unreadTotal(ctx context.Context, c *Caller) (int, int, error) {
 	return messages.UnreadTotal(ctx, c.App.ID(), c.UserID)
 }
@@ -222,7 +232,10 @@ func (s *Server) channelRoutes(api huma.API) {
 				if !c.AsServer() && role != "" && role != "member" {
 					return nil, NewProblem("forbidden", "clients add members with the member role only", "members")
 				}
-				members = append(members, channels.MemberInput{UserID: uid, ChannelRole: role})
+				if !c.AsServer() && m.Party != "" {
+					return nil, NewProblem("forbidden", "clients cannot assign parties; a server token sets them", "members")
+				}
+				members = append(members, channels.MemberInput{UserID: uid, ChannelRole: role, Party: m.Party})
 			}
 			var out *channelItemOut
 			err := s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
@@ -340,12 +353,17 @@ func (s *Server) channelRoutes(api huma.API) {
 				if !c.AsServer() && m.ChannelRole != "" && m.ChannelRole != "member" {
 					return nil, NewProblem("forbidden", "set a channel role with the members route of a member", "members")
 				}
-				list = append(list, channels.MemberInput{UserID: uid, ChannelRole: m.ChannelRole})
+				list = append(list, channels.MemberInput{UserID: uid, ChannelRole: m.ChannelRole, Party: m.Party})
 			}
 			out := &membersOut{}
 			err := s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
 				if _, err := loadChannel(ctx, c, in.cid(), channeltypes.AddMembers); err != nil {
 					return err
+				}
+				if partied(list) {
+					if _, err := loadChannel(ctx, c, in.cid(), channeltypes.SetParty); err != nil {
+						return err
+					}
 				}
 				ch, err := channels.AddMembers(ctx, c.App.ID(), in.cid(), list, c.UserID)
 				if err != nil {

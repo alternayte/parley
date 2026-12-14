@@ -1,0 +1,113 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "aliases": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "per party, a pattern with {n}",
+      "type": "object"
+    },
+    "audiences": {
+      "additionalProperties": {
+        "items": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "description": "per sender party, the audiences it may choose",
+      "type": "object"
+    },
+    "default_party": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "hidden_label": {
+      "type": "string"
+    },
+    "matrix": {
+      "additionalProperties": {
+        "additionalProperties": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "type": "object"
+      },
+      "description": "stage, then viewer party, then subject party",
+      "type": "object"
+    },
+    "metadata": {
+      "$ref": "#/components/schemas/Metadata"
+    },
+    "name_guard": {
+      "enum": [
+        "off",
+        "warn",
+        "block"
+      ],
+      "type": "string"
+    },
+    "parties": {
+      "items": {
+        "$ref": "#/components/schemas/Party"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "server_view": {
+      "enum": [
+        "full",
+        "handles"
+      ],
+      "type": "string"
+    },
+    "signing": {
+      "description": "the parties that may sign",
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "stages": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "parties",
+    "stages",
+    "matrix",
+    "aliases",
+    "hidden_label",
+    "default_party",
+    "metadata",
+    "audiences",
+    "signing",
+    "name_guard",
+    "server_view"
+  ],
+  "type": "object"
+}

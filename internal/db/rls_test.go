@@ -10,7 +10,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/alternayte/parley/internal/apps"
+	"github.com/alternayte/parley/internal/audit"
 	"github.com/alternayte/parley/internal/channels"
+	"github.com/alternayte/parley/internal/channeltypes"
 	"github.com/alternayte/parley/internal/dashboard"
 	"github.com/alternayte/parley/internal/db"
 	"github.com/alternayte/parley/internal/db/dbtest"
@@ -102,7 +104,20 @@ func TestSCN_CORE_011_RowLevelSecurityIsolatesApps(t *testing.T) {
 				files.ScrubNotNeeded); err != nil {
 				return err
 			}
-			if _, err := disclosure.CreateTemplate(ctx, a.ID(), "rls", disclosure.Preset("peer_review_double_blind"), "test"); err != nil {
+			tpl, err := disclosure.CreateTemplate(ctx, a.ID(), "rls", disclosure.Preset("peer_review_double_blind"), "test")
+			if err != nil {
+				return err
+			}
+			id := tpl.Template.ID().ID
+			if _, err := channeltypes.Create(ctx, a.ID(), channeltypes.Input{Name: "rls-review", Config: channeltypes.DefaultPolicyConfig(),
+				PolicyTemplateID: &id}); err != nil {
+				return err
+			}
+			if _, err := channels.Create(ctx, f.Keys, a.ID(), channels.CreateInput{Type: "rls-review", ID: "p",
+				Members: []channels.MemberInput{{UserID: user, Party: "author"}}}); err != nil {
+				return err
+			}
+			if err := audit.App(ctx, a.ID(), "server", "test.row", "rls", nil); err != nil {
 				return err
 			}
 			return users.MuteUser(ctx, a.ID(), user, "rls-contact", nil)
