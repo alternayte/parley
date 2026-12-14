@@ -12,17 +12,20 @@ setup:
     go mod download
     go install golang.org/x/tools/cmd/goimports@v0.40.0
 
-# Regenerates drel code, the OpenAPI document with its JSON Schemas, and the TypeScript clients.
+# Regenerates drel code, the OpenAPI document with its JSON Schemas, the TypeScript clients and the Go and .NET
+# server SDK clients (.NET through a container).
 gen:
     go run github.com/alternayte/drel/cmd/drel generate
     gofmt -w internal
     go run ./cmd/parley openapi --out api
     bun install --frozen-lockfile
     bun run gen
+    cd sdk/go && go generate ./...
+    scripts/gen-dotnet.sh
 
 # Fails when generated files differ from the code.
 gen-check: gen
-    git diff --exit-code -- internal api sdk/client/src/gen web/dashboard/src/api
+    git diff --exit-code -- internal api sdk/client/src/gen sdk/server/src/gen sdk/go/gen.go sdk/dotnet/src/Generated.cs web/dashboard/src/api
 
 # Builds the TypeScript client and the dashboard into the Go embed folder.
 web:
@@ -36,6 +39,7 @@ web:
 typecheck:
     bun run --cwd sdk/client build
     bun run --cwd sdk/client typecheck
+    bun run --cwd sdk/server typecheck
     bun run --cwd sdk/widget typecheck
     bun run --cwd sdk/react build
     bun run --cwd sdk/react typecheck
@@ -58,8 +62,8 @@ up: image
 
 # Checks formatting.
 fmt-check:
-    test -z "$(gofmt -l cmd internal)"
-    bunx prettier --check "sdk/*/src/**/*.{ts,tsx}" "sdk/react/test/**/*.tsx" "sdk/widget/locales/*.json" "web/dashboard/src/**/*.{ts,tsx,css}" "examples/*/{src,public}/**/*.{ts,tsx,js,html,css}" "examples/*/*.ts" "tests/e2e/**/*.ts"
+    test -z "$(gofmt -l cmd internal sdk/go)"
+    bunx prettier --check "sdk/*/src/**/*.{ts,tsx}" "sdk/*/test/**/*.{ts,tsx}" "sdk/widget/locales/*.json" "web/dashboard/src/**/*.{ts,tsx,css}" "examples/*/{src,public}/**/*.{ts,tsx,js,html,css}" "examples/*/*.ts" "tests/e2e/**/*.ts"
 
 # Static checks and forbidden words.
 lint: forbid typecheck
@@ -67,6 +71,7 @@ lint: forbid typecheck
     go build -o bin/parley-lint ./cmd/parley-lint
     go vet -vettool="$PWD/bin/parley-lint" ./...
     golangci-lint run ./...
+    cd sdk/go && go vet ./...
 
 # Fails on placeholder markers and private words.
 forbid:

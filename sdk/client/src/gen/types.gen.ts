@@ -4,6 +4,8 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type Webhooks = BeforeSendHookWebhookRequest | BridgeEventWebhookRequest | WebhookEventWebhookRequest;
+
 export type AccessTokenView = {
     /**
      * The app of an app token; absent for an instance token
@@ -126,6 +128,37 @@ export type BlockInBody = {
 export type BlocklistRef = {
     action: string;
     name: string;
+};
+
+export type BridgePayload = {
+    app_id: string;
+    channel?: Channel;
+    cid?: string;
+    created_at?: string;
+    event_id: number;
+    last_read_seq?: number;
+    member?: Member;
+    message?: Message;
+    /**
+     * user.presence.changed: the new state
+     */
+    online?: boolean;
+    /**
+     * typing in a thread: the parent message
+     */
+    parent_id?: string;
+    reaction?: Reaction;
+    /**
+     * message.read in a policy channel with receipts count: the members who read up to last_read_seq
+     */
+    read_count?: number;
+    /**
+     * channel.stage_changed: stage, signed or upgraded
+     */
+    reason?: string;
+    seq?: number;
+    type: string;
+    user?: Participant;
 };
 
 export type Bridges = {
@@ -745,6 +778,12 @@ export type HoldState = {
     held: boolean;
 };
 
+export type HookAnswer = {
+    action: string;
+    message?: Rewrite;
+    reason?: string;
+};
+
 export type HookBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -767,6 +806,26 @@ export type HookBody = {
      * An http or https URL. Required for a new hook.
      */
     url?: string;
+};
+
+export type HookMessage = {
+    attachments: Array<AttachmentInput> | null;
+    audience?: Array<string> | null;
+    cid: string;
+    client_msg_id?: string;
+    custom: unknown;
+    mentioned_users: Array<Participant> | null;
+    parent_id?: string;
+    quoted_message_id?: string;
+    silent?: boolean;
+    text: string;
+    type: 'regular' | 'reply' | 'system';
+};
+
+export type HookRequest = {
+    channel: Channel;
+    message: HookMessage;
+    user: Participant;
 };
 
 export type HookTestResult = {
@@ -1298,6 +1357,12 @@ export type RevokeAllResponse = {
     revoked: number;
 };
 
+export type Rewrite = {
+    attachments?: Array<unknown> | null;
+    custom?: unknown;
+    text?: string;
+};
+
 export type SearchHit = {
     cid: string;
     message: Message;
@@ -1733,6 +1798,37 @@ export type WebhookList = {
     webhooks: Array<WebhookView> | null;
 };
 
+export type WebhookPayload = {
+    channel?: Channel;
+    cid?: string;
+    created_at?: string;
+    event_id: number;
+    last_read_seq?: number;
+    member?: Member;
+    message?: Message;
+    /**
+     * user.presence.changed: the new state
+     */
+    online?: boolean;
+    /**
+     * typing in a thread: the parent message
+     */
+    parent_id?: string;
+    reaction?: Reaction;
+    /**
+     * message.read in a policy channel with receipts count: the members who read up to last_read_seq
+     */
+    read_count?: number;
+    /**
+     * channel.stage_changed: stage, signed or upgraded
+     */
+    reason?: string;
+    seq?: number;
+    type: string;
+    user?: Participant;
+    webhook_id: string;
+};
+
 export type WebhookSettings = {
     /**
      * A URL to the JSON Schema for this object.
@@ -1823,6 +1919,37 @@ export type BlockInBodyWritable = {
      * The user to block, by real user ID
      */
     user_id: string;
+};
+
+export type BridgePayloadWritable = {
+    app_id: string;
+    channel?: ChannelWritable;
+    cid?: string;
+    created_at?: string;
+    event_id: number;
+    last_read_seq?: number;
+    member?: MemberWritable;
+    message?: MessageWritable;
+    /**
+     * user.presence.changed: the new state
+     */
+    online?: boolean;
+    /**
+     * typing in a thread: the parent message
+     */
+    parent_id?: string;
+    reaction?: ReactionWritable;
+    /**
+     * message.read in a policy channel with receipts count: the members who read up to last_read_seq
+     */
+    read_count?: number;
+    /**
+     * channel.stage_changed: stage, signed or upgraded
+     */
+    reason?: string;
+    seq?: number;
+    type: string;
+    user?: ParticipantWritable;
 };
 
 export type ChainReportWritable = {
@@ -2226,6 +2353,26 @@ export type HookBodyWritable = {
      * An http or https URL. Required for a new hook.
      */
     url?: string;
+};
+
+export type HookMessageWritable = {
+    attachments: Array<AttachmentInput> | null;
+    audience?: Array<string> | null;
+    cid: string;
+    client_msg_id?: string;
+    custom: unknown;
+    mentioned_users: Array<ParticipantWritable> | null;
+    parent_id?: string;
+    quoted_message_id?: string;
+    silent?: boolean;
+    text: string;
+    type: 'regular' | 'reply' | 'system';
+};
+
+export type HookRequestWritable = {
+    channel: ChannelWritable;
+    message: HookMessageWritable;
+    user: ParticipantWritable;
 };
 
 export type HookTestResultWritable = {
@@ -2706,6 +2853,37 @@ export type VersionsOutBodyWritable = {
 
 export type WebhookListWritable = {
     webhooks: Array<WebhookViewWritable> | null;
+};
+
+export type WebhookPayloadWritable = {
+    channel?: ChannelWritable;
+    cid?: string;
+    created_at?: string;
+    event_id: number;
+    last_read_seq?: number;
+    member?: MemberWritable;
+    message?: MessageWritable;
+    /**
+     * user.presence.changed: the new state
+     */
+    online?: boolean;
+    /**
+     * typing in a thread: the parent message
+     */
+    parent_id?: string;
+    reaction?: ReactionWritable;
+    /**
+     * message.read in a policy channel with receipts count: the members who read up to last_read_seq
+     */
+    read_count?: number;
+    /**
+     * channel.stage_changed: stage, signed or upgraded
+     */
+    reason?: string;
+    seq?: number;
+    type: string;
+    user?: ParticipantWritable;
+    webhook_id: string;
 };
 
 export type WebhookSettingsWritable = {
@@ -6722,3 +6900,30 @@ export type TestWebhookResponses = {
 };
 
 export type TestWebhookResponse = TestWebhookResponses[keyof TestWebhookResponses];
+
+export type BeforeSendHookWebhookPayload = HookRequestWritable;
+
+export type BeforeSendHookWebhookRequest = {
+    body: BeforeSendHookWebhookPayload;
+    key: 'beforeSend';
+    path?: never;
+    query?: never;
+};
+
+export type BridgeEventWebhookPayload = BridgePayloadWritable;
+
+export type BridgeEventWebhookRequest = {
+    body: BridgeEventWebhookPayload;
+    key: 'bridge';
+    path?: never;
+    query?: never;
+};
+
+export type WebhookEventWebhookPayload = WebhookPayloadWritable;
+
+export type WebhookEventWebhookRequest = {
+    body: WebhookEventWebhookPayload;
+    key: 'event';
+    path?: never;
+    query?: never;
+};

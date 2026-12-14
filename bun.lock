@@ -68,6 +68,13 @@
         "react": ">=18",
       },
     },
+    "sdk/server": {
+      "name": "@parley/server",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@types/node": "26.6.12",
+      },
+    },
     "sdk/widget": {
       "name": "@parley/widget",
       "version": "0.0.1",
@@ -154,6 +161,8 @@
     "@parley/example-vue": ["@parley/example-vue@workspace:examples/vue"],
 
     "@parley/react": ["@parley/react@workspace:sdk/react"],
+
+    "@parley/server": ["@parley/server@workspace:sdk/server"],
 
     "@parley/widget": ["@parley/widget@workspace:sdk/widget"],
 

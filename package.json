@@ -4,6 +4,7 @@
   "license": "AGPL-3.0-only",
   "workspaces": [
     "sdk/client",
+    "sdk/server",
     "sdk/widget",
     "sdk/react",
     "web/dashboard",
@@ -13,7 +14,7 @@
     "tests/e2e"
   ],
   "scripts": {
-    "gen": "bun run --cwd sdk/client gen && bun run --cwd web/dashboard gen"
+    "gen": "bun run --cwd sdk/client gen && bun run --cwd sdk/server gen && bun run --cwd web/dashboard gen"
   },
   "devDependencies": {
     "@hey-api/openapi-ts": "0.99.0",

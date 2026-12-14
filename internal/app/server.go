@@ -331,10 +331,26 @@ func (s *Server) Run(ctx context.Context) error {
 // with the answer a hook gives (§12.5).
 func documentPayloads(api huma.API) {
 	reg := api.OpenAPI().Components.Schemas
-	reg.Schema(reflect.TypeFor[delivery.WebhookPayload](), true, "WebhookPayload")
-	reg.Schema(reflect.TypeFor[HookRequest](), true, "HookRequest")
-	reg.Schema(reflect.TypeFor[hooks.HookAnswer](), true, "HookAnswer")
-	reg.Schema(reflect.TypeFor[delivery.BridgePayload](), true, "BridgePayload")
+	webhook := reg.Schema(reflect.TypeFor[delivery.WebhookPayload](), true, "WebhookPayload")
+	hookReq := reg.Schema(reflect.TypeFor[HookRequest](), true, "HookRequest")
+	hookAns := reg.Schema(reflect.TypeFor[hooks.HookAnswer](), true, "HookAnswer")
+	bridge := reg.Schema(reflect.TypeFor[delivery.BridgePayload](), true, "BridgePayload")
+	// The calls that Parley makes to the customer and the operator are the OpenAPI webhooks of the document, so
+	// generators make their types.
+	call := func(id, summary string, body, answer *huma.Schema) *huma.PathItem {
+		res := &huma.Response{Description: "Any 2xx answer acknowledges the call."}
+		if answer != nil {
+			res = &huma.Response{Description: "The decision of the hook.", Content: map[string]*huma.MediaType{"application/json": {Schema: answer}}}
+		}
+		return &huma.PathItem{Post: &huma.Operation{OperationID: id, Summary: summary,
+			RequestBody: &huma.RequestBody{Required: true, Content: map[string]*huma.MediaType{"application/json": {Schema: body}}},
+			Responses:   map[string]*huma.Response{"200": res}}}
+	}
+	api.OpenAPI().Webhooks = map[string]*huma.PathItem{
+		"event":      call("webhookEvent", "A signed event to a webhook URL (X-Parley-Signature, X-Parley-Timestamp, X-Parley-Delivery-Id)", webhook, nil),
+		"beforeSend": call("beforeSendHook", "A signed before-send hook call; the answer allows, rejects or rewrites the message", hookReq, hookAns),
+		"bridge":     call("bridgeEvent", "An event at full on a bridge.<event type> row, through a QueueBox destination of the operator", bridge, nil),
+	}
 	reg.Schema(reflect.TypeFor[IngestCommand](), true, "IngestCommand")
 	for name, t := range map[string]reflect.Type{
 		"IngestUser": reflect.TypeFor[IngestUser](), "IngestUserRef": reflect.TypeFor[IngestUserRef](),
