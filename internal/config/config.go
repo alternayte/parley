@@ -32,6 +32,8 @@ type File struct {
 	ChannelTypes    []ChannelType              `json:"channel_types,omitempty"`
 	Webhooks        []Webhook                  `json:"webhooks,omitempty"`
 	Hooks           []Hook                     `json:"hooks,omitempty"`
+	PushProviders   []PushProvider             `json:"push_providers,omitempty"`
+	Email           *Email                     `json:"email,omitempty" doc:"The app's SMTP override; leave it out to use the instance settings"`
 }
 
 // PolicyTemplate declares a template by preset or by definition.
@@ -68,7 +70,7 @@ type Hook struct {
 
 // Change is one item of a plan or an apply.
 type Change struct {
-	Kind   string   `json:"kind" enum:"settings,policy_template,channel_type,webhook,hook,channel"`
+	Kind   string   `json:"kind" enum:"settings,policy_template,channel_type,webhook,hook,channel,push_provider,email"`
 	Name   string   `json:"name"`
 	Action string   `json:"action" enum:"create,update,upgrade"`
 	Fields []string `json:"fields,omitempty" doc:"The fields that change"`
@@ -86,6 +88,8 @@ type Env struct {
 	Apps  *apps.Service
 	App   *apps.App
 	Actor string
+	// CheckSMTPHost refuses an SMTP host that the outbound guard refuses (SI-12).
+	CheckSMTPHost func(context.Context, string) error
 }
 
 // ErrInvalid is a file that does not fit the rules.
@@ -120,6 +124,12 @@ func Run(ctx context.Context, env Env, f *File, plan bool) (*Result, error) {
 		return nil, err
 	}
 	if err := applyHooks(ctx, env, f, r); err != nil {
+		return nil, err
+	}
+	if err := applyPushProviders(ctx, env, f, r); err != nil {
+		return nil, err
+	}
+	if err := applyEmail(ctx, env, f, r); err != nil {
 		return nil, err
 	}
 	if len(r.Changes) > 0 && !plan {

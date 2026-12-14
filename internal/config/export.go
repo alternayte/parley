@@ -15,7 +15,7 @@ import (
 
 // Export writes the current state of an app as a file. Values that equal their defaults are left out, so applying
 // the export changes nothing and an export of that state is the same file.
-func Export(ctx context.Context, app *apps.App) (*File, error) {
+func Export(ctx context.Context, keys *apps.Keyring, app *apps.App) (*File, error) {
 	appID := app.ID()
 	f := &File{}
 
@@ -123,5 +123,8 @@ func Export(ctx context.Context, app *apps.App) (*File, error) {
 		f.Webhooks = append(f.Webhooks, x)
 	}
 	sort.Slice(f.Webhooks, func(i, j int) bool { return f.Webhooks[i].URL < f.Webhooks[j].URL })
-	return f, nil
+	if err := exportPush(ctx, appID, f); err != nil {
+		return nil, err
+	}
+	return f, exportEmail(ctx, keys, appID, f)
 }

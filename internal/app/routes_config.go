@@ -29,7 +29,11 @@ func (s *Server) configRoutes(api huma.API) {
 	run := func(ctx context.Context, c *Caller, f *config.File, plan bool) (*configResultOut, error) {
 		out := &configResultOut{}
 		err := s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
-			r, err := config.Run(ctx, config.Env{Keys: s.Keys, Apps: s.Apps, App: c.App, Actor: c.Actor()}, f, plan)
+			r, err := config.Run(ctx, config.Env{Keys: s.Keys, Apps: s.Apps, App: c.App, Actor: c.Actor(),
+				CheckSMTPHost: func(ctx context.Context, host string) error {
+					_, err := s.Deliverer.Guard.Resolve(ctx, host)
+					return err
+				}}, f, plan)
 			if r != nil {
 				out.Body = *r
 			}
@@ -55,7 +59,7 @@ func (s *Server) configRoutes(api huma.API) {
 		func(ctx context.Context, c *Caller, _ *struct{}) (*configExportOut, error) {
 			out := &configExportOut{}
 			err := s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
-				f, err := config.Export(ctx, c.App)
+				f, err := config.Export(ctx, s.Keys, c.App)
 				if f != nil {
 					out.Body.Config = *f
 				}

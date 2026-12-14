@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"regexp"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -30,6 +31,9 @@ func readConfigFile(path string) (json.RawMessage, error) {
 	}
 	if doc == nil {
 		doc = map[string]any{}
+	}
+	if doc, err = expandEnv(doc); err != nil {
+		return nil, usageErr("%s: %v", path, err)
 	}
 	body, err := json.Marshal(map[string]any{"config": doc})
 	if err != nil {
@@ -139,4 +143,43 @@ func exportCmd(ctx context.Context, args []string) error {
 		return err
 	}
 	return os.WriteFile(dest, text, 0o644)
+}
+
+var envRef = regexp.MustCompile(`^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$`)
+
+// expandEnv replaces every string value that is exactly ${NAME} with the environment variable NAME, so that a
+// parley.yaml file in a repository holds no credentials.
+func expandEnv(v any) (any, error) {
+	switch x := v.(type) {
+	case string:
+		m := envRef.FindStringSubmatch(x)
+		if m == nil {
+			return x, nil
+		}
+		val, ok := os.LookupEnv(m[1])
+		if !ok {
+			return nil, fmt.Errorf("the environment variable %s is not set", m[1])
+		}
+		return val, nil
+	case map[string]any:
+		for k, e := range x {
+			r, err := expandEnv(e)
+			if err != nil {
+				return nil, err
+			}
+			x[k] = r
+		}
+		return x, nil
+	case []any:
+		for i, e := range x {
+			r, err := expandEnv(e)
+			if err != nil {
+				return nil, err
+			}
+			x[i] = r
+		}
+		return x, nil
+	default:
+		return v, nil
+	}
 }

@@ -612,7 +612,9 @@
               "channel_type",
               "webhook",
               "hook",
-              "channel"
+              "channel",
+              "push_provider",
+              "email"
             ],
             "type": "string"
           },
@@ -2007,6 +2009,47 @@
         },
         "type": "object"
       },
+      "Email": {
+        "additionalProperties": false,
+        "properties": {
+          "digest_delay_min": {
+            "description": "Default 30",
+            "format": "int64",
+            "type": "integer"
+          },
+          "from": {
+            "type": "string"
+          },
+          "host": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "port": {
+            "description": "Default by tls: 587, 465 or 25",
+            "format": "int64",
+            "type": "integer"
+          },
+          "tls": {
+            "description": "Default starttls",
+            "enum": [
+              "starttls",
+              "tls",
+              "none"
+            ],
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "host",
+          "from"
+        ],
+        "type": "object"
+      },
       "EmailContent": {
         "additionalProperties": false,
         "properties": {
@@ -2569,6 +2612,10 @@
             "nullable": true,
             "type": "array"
           },
+          "email": {
+            "$ref": "#/components/schemas/Email",
+            "description": "The app's SMTP override; leave it out to use the instance settings"
+          },
           "hooks": {
             "items": {
               "$ref": "#/components/schemas/Hook"
@@ -2579,6 +2626,13 @@
           "policy_templates": {
             "items": {
               "$ref": "#/components/schemas/PolicyTemplate"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "push_providers": {
+            "items": {
+              "$ref": "#/components/schemas/PushProvider"
             },
             "nullable": true,
             "type": "array"
@@ -4489,6 +4543,56 @@
           "title",
           "body",
           "data"
+        ],
+        "type": "object"
+      },
+      "PushProvider": {
+        "additionalProperties": false,
+        "properties": {
+          "bundle_id": {
+            "type": "string"
+          },
+          "environment": {
+            "description": "APNs; default production",
+            "enum": [
+              "sandbox",
+              "production"
+            ],
+            "type": "string"
+          },
+          "key_id": {
+            "type": "string"
+          },
+          "key_p8": {
+            "description": "APNs: the .p8 key; required at create",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "apns",
+              "fcm",
+              "webpush"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "Default default",
+            "type": "string"
+          },
+          "service_account": {
+            "description": "FCM: the service account JSON key file as text",
+            "type": "string"
+          },
+          "subject": {
+            "description": "Web Push: a mailto: or https: URL",
+            "type": "string"
+          },
+          "team_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
         ],
         "type": "object"
       },

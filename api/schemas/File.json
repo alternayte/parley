@@ -10,6 +10,10 @@
         "null"
       ]
     },
+    "email": {
+      "$ref": "#/components/schemas/Email",
+      "description": "The app's SMTP override; leave it out to use the instance settings"
+    },
     "hooks": {
       "items": {
         "$ref": "#/components/schemas/Hook"
@@ -22,6 +26,15 @@
     "policy_templates": {
       "items": {
         "$ref": "#/components/schemas/PolicyTemplate"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "push_providers": {
+      "items": {
+        "$ref": "#/components/schemas/PushProvider"
       },
       "type": [
         "array",

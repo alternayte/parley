@@ -18550,6 +18550,45 @@ namespace Parley.Server.Sdk
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class Email
+    {
+
+        /// <summary>
+        /// Default 30
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("digest_delay_min")]
+        public long? Digest_delay_min { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("from")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string From { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("host")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Host { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("password")]
+        public string? Password { get; set; } = default!;
+
+        /// <summary>
+        /// Default by tls: 587, 465 or 25
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("port")]
+        public long? Port { get; set; } = default!;
+
+        /// <summary>
+        /// Default starttls
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("tls")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<EmailTls>))]
+        public EmailTls? Tls { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("username")]
+        public string? Username { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class EmailContent
     {
 
@@ -19037,11 +19076,20 @@ namespace Parley.Server.Sdk
         [System.Text.Json.Serialization.JsonPropertyName("channel_types")]
         public System.Collections.Generic.ICollection<ChannelType>? Channel_types { get; set; } = default!;
 
+        /// <summary>
+        /// The app's SMTP override; leave it out to use the instance settings
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("email")]
+        public Email? Email { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonPropertyName("hooks")]
         public System.Collections.Generic.ICollection<Hook>? Hooks { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonPropertyName("policy_templates")]
         public System.Collections.Generic.ICollection<PolicyTemplate>? Policy_templates { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("push_providers")]
+        public System.Collections.Generic.ICollection<PushProvider>? Push_providers { get; set; } = default!;
 
         /// <summary>
         /// App settings by key; keys left out keep their value
@@ -20704,6 +20752,57 @@ namespace Parley.Server.Sdk
         [System.Text.Json.Serialization.JsonPropertyName("title")]
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
         public string Title { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PushProvider
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("bundle_id")]
+        public string? Bundle_id { get; set; } = default!;
+
+        /// <summary>
+        /// APNs; default production
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("environment")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<PushProviderEnvironment>))]
+        public PushProviderEnvironment? Environment { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("key_id")]
+        public string? Key_id { get; set; } = default!;
+
+        /// <summary>
+        /// APNs: the .p8 key; required at create
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("key_p8")]
+        public string? Key_p8 { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("kind")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<PushProviderKind>))]
+        public PushProviderKind Kind { get; set; } = default!;
+
+        /// <summary>
+        /// Default default
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("name")]
+        public string? Name { get; set; } = default!;
+
+        /// <summary>
+        /// FCM: the service account JSON key file as text
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("service_account")]
+        public string? Service_account { get; set; } = default!;
+
+        /// <summary>
+        /// Web Push: a mailto: or https: URL
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("subject")]
+        public string? Subject { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("team_id")]
+        public string? Team_id { get; set; } = default!;
 
     }
 
@@ -23169,6 +23268,14 @@ namespace Parley.Server.Sdk
         [System.Runtime.Serialization.EnumMember(Value = @"channel")]
         Channel = 5,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"push_provider")]
+        [System.Runtime.Serialization.EnumMember(Value = @"push_provider")]
+        Push_provider = 6,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"email")]
+        [System.Runtime.Serialization.EnumMember(Value = @"email")]
+        Email = 7,
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
@@ -23296,6 +23403,24 @@ namespace Parley.Server.Sdk
         [System.Text.Json.Serialization.JsonStringEnumMemberName(@"webpush")]
         [System.Runtime.Serialization.EnumMember(Value = @"webpush")]
         Webpush = 2,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum EmailTls
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"starttls")]
+        [System.Runtime.Serialization.EnumMember(Value = @"starttls")]
+        Starttls = 0,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"tls")]
+        [System.Runtime.Serialization.EnumMember(Value = @"tls")]
+        Tls = 1,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"none")]
+        [System.Runtime.Serialization.EnumMember(Value = @"none")]
+        None = 2,
 
     }
 
@@ -23915,6 +24040,38 @@ namespace Parley.Server.Sdk
         [System.Text.Json.Serialization.JsonStringEnumMemberName(@"hidden")]
         [System.Runtime.Serialization.EnumMember(Value = @"hidden")]
         Hidden = 2,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum PushProviderEnvironment
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"sandbox")]
+        [System.Runtime.Serialization.EnumMember(Value = @"sandbox")]
+        Sandbox = 0,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"production")]
+        [System.Runtime.Serialization.EnumMember(Value = @"production")]
+        Production = 1,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum PushProviderKind
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"apns")]
+        [System.Runtime.Serialization.EnumMember(Value = @"apns")]
+        Apns = 0,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"fcm")]
+        [System.Runtime.Serialization.EnumMember(Value = @"fcm")]
+        Fcm = 1,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"webpush")]
+        [System.Runtime.Serialization.EnumMember(Value = @"webpush")]
+        Webpush = 2,
 
     }
 

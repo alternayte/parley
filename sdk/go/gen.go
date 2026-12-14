@@ -88,8 +88,10 @@ const (
 const (
 	ChangeKindChannel        ChangeKind = "channel"
 	ChangeKindChannelType    ChangeKind = "channel_type"
+	ChangeKindEmail          ChangeKind = "email"
 	ChangeKindHook           ChangeKind = "hook"
 	ChangeKindPolicyTemplate ChangeKind = "policy_template"
+	ChangeKindPushProvider   ChangeKind = "push_provider"
 	ChangeKindSettings       ChangeKind = "settings"
 	ChangeKindWebhook        ChangeKind = "webhook"
 )
@@ -144,6 +146,13 @@ const (
 	DeviceViewKindApns    DeviceViewKind = "apns"
 	DeviceViewKindFcm     DeviceViewKind = "fcm"
 	DeviceViewKindWebpush DeviceViewKind = "webpush"
+)
+
+// Defines values for EmailTls.
+const (
+	EmailTlsNone     EmailTls = "none"
+	EmailTlsStarttls EmailTls = "starttls"
+	EmailTlsTls      EmailTls = "tls"
 )
 
 // Defines values for EmailSettingsBodyTls.
@@ -368,6 +377,19 @@ const (
 	ParticipantLevelAlias  ParticipantLevel = "alias"
 	ParticipantLevelFull   ParticipantLevel = "full"
 	ParticipantLevelHidden ParticipantLevel = "hidden"
+)
+
+// Defines values for PushProviderEnvironment.
+const (
+	PushProviderEnvironmentProduction PushProviderEnvironment = "production"
+	PushProviderEnvironmentSandbox    PushProviderEnvironment = "sandbox"
+)
+
+// Defines values for PushProviderKind.
+const (
+	PushProviderKindApns    PushProviderKind = "apns"
+	PushProviderKindFcm     PushProviderKind = "fcm"
+	PushProviderKindWebpush PushProviderKind = "webpush"
 )
 
 // Defines values for PushProviderSettingsKind.
@@ -1251,6 +1273,25 @@ type EditInBody struct {
 	Text             *string     `json:"text,omitempty"`
 }
 
+// Email defines model for Email.
+type Email struct {
+	// DigestDelayMin Default 30
+	DigestDelayMin *int64  `json:"digest_delay_min,omitempty"`
+	From           string  `json:"from"`
+	Host           string  `json:"host"`
+	Password       *string `json:"password,omitempty"`
+
+	// Port Default by tls: 587, 465 or 25
+	Port *int64 `json:"port,omitempty"`
+
+	// Tls Default starttls
+	Tls      *EmailTls `json:"tls,omitempty"`
+	Username *string   `json:"username,omitempty"`
+}
+
+// EmailTls Default starttls
+type EmailTls string
+
 // EmailContent defines model for EmailContent.
 type EmailContent struct {
 	Digest   DigestContent `json:"digest"`
@@ -1478,8 +1519,10 @@ type Features struct {
 // File defines model for File.
 type File struct {
 	ChannelTypes    *[]ChannelType    `json:"channel_types"`
+	Email           *Email            `json:"email,omitempty"`
 	Hooks           *[]Hook           `json:"hooks"`
 	PolicyTemplates *[]PolicyTemplate `json:"policy_templates"`
+	PushProviders   *[]PushProvider   `json:"push_providers"`
 
 	// Settings App settings by key; keys left out keep their value
 	Settings *map[string]interface{} `json:"settings,omitempty"`
@@ -2207,6 +2250,35 @@ type PushContent struct {
 	Data  map[string]string `json:"data"`
 	Title string            `json:"title"`
 }
+
+// PushProvider defines model for PushProvider.
+type PushProvider struct {
+	BundleId *string `json:"bundle_id,omitempty"`
+
+	// Environment APNs; default production
+	Environment *PushProviderEnvironment `json:"environment,omitempty"`
+	KeyId       *string                  `json:"key_id,omitempty"`
+
+	// KeyP8 APNs: the .p8 key; required at create
+	KeyP8 *string          `json:"key_p8,omitempty"`
+	Kind  PushProviderKind `json:"kind"`
+
+	// Name Default default
+	Name *string `json:"name,omitempty"`
+
+	// ServiceAccount FCM: the service account JSON key file as text
+	ServiceAccount *string `json:"service_account,omitempty"`
+
+	// Subject Web Push: a mailto: or https: URL
+	Subject *string `json:"subject,omitempty"`
+	TeamId  *string `json:"team_id,omitempty"`
+}
+
+// PushProviderEnvironment APNs; default production
+type PushProviderEnvironment string
+
+// PushProviderKind defines model for PushProvider.Kind.
+type PushProviderKind string
 
 // PushProviderList defines model for PushProviderList.
 type PushProviderList struct {

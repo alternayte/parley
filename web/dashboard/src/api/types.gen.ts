@@ -241,7 +241,7 @@ export type Change = {
      * The fields that change
      */
     fields?: Array<string> | null;
-    kind: 'settings' | 'policy_template' | 'channel_type' | 'webhook' | 'hook' | 'channel';
+    kind: 'settings' | 'policy_template' | 'channel_type' | 'webhook' | 'hook' | 'channel' | 'push_provider' | 'email';
     name: string;
 };
 
@@ -787,6 +787,25 @@ export type EditInBody = {
     text?: string;
 };
 
+export type Email = {
+    /**
+     * Default 30
+     */
+    digest_delay_min?: number;
+    from: string;
+    host: string;
+    password?: string;
+    /**
+     * Default by tls: 587, 465 or 25
+     */
+    port?: number;
+    /**
+     * Default starttls
+     */
+    tls?: 'starttls' | 'tls' | 'none';
+    username?: string;
+};
+
 export type EmailContent = {
     digest: DigestContent;
     digest_id: string;
@@ -1022,8 +1041,13 @@ export type Features = {
 
 export type File = {
     channel_types?: Array<ChannelType> | null;
+    /**
+     * The app's SMTP override; leave it out to use the instance settings
+     */
+    email?: Email;
     hooks?: Array<Hook> | null;
     policy_templates?: Array<PolicyTemplate> | null;
+    push_providers?: Array<PushProvider> | null;
     /**
      * App settings by key; keys left out keep their value
      */
@@ -1763,6 +1787,33 @@ export type PushContent = {
         [key: string]: string;
     };
     title: string;
+};
+
+export type PushProvider = {
+    bundle_id?: string;
+    /**
+     * APNs; default production
+     */
+    environment?: 'sandbox' | 'production';
+    key_id?: string;
+    /**
+     * APNs: the .p8 key; required at create
+     */
+    key_p8?: string;
+    kind: 'apns' | 'fcm' | 'webpush';
+    /**
+     * Default default
+     */
+    name?: string;
+    /**
+     * FCM: the service account JSON key file as text
+     */
+    service_account?: string;
+    /**
+     * Web Push: a mailto: or https: URL
+     */
+    subject?: string;
+    team_id?: string;
 };
 
 export type PushProviderList = {

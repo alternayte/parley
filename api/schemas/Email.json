@@ -1,0 +1,41 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "digest_delay_min": {
+      "description": "Default 30",
+      "format": "int64",
+      "type": "integer"
+    },
+    "from": {
+      "type": "string"
+    },
+    "host": {
+      "type": "string"
+    },
+    "password": {
+      "type": "string"
+    },
+    "port": {
+      "description": "Default by tls: 587, 465 or 25",
+      "format": "int64",
+      "type": "integer"
+    },
+    "tls": {
+      "description": "Default starttls",
+      "enum": [
+        "starttls",
+        "tls",
+        "none"
+      ],
+      "type": "string"
+    },
+    "username": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "host",
+    "from"
+  ],
+  "type": "object"
+}

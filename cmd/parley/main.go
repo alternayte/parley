@@ -63,7 +63,7 @@ var commands = []command{
 	{"context", "context [list] | use <name> [--app app]: the instances that the CLI knows", contextCmd},
 	{"api", "api <METHOD> </path> [--data <json>|@file|-] [--app app] [--dry-run]: call any route and print the answer", apiCmd},
 	{"plan", "plan [-f parley.yaml] [--app app] [--json]: list what apply would change", planOrApply(false)},
-	{"apply", "apply [-f parley.yaml] [--app app] [--dry-run] [--json]: apply the file in one transaction", planOrApply(true)},
+	{"apply", "apply [-f parley.yaml] [--app app] [--dry-run] [--json]: apply the file in one transaction; a value ${NAME} reads the environment variable NAME", planOrApply(true)},
 	{"export", "export [-o parley.yaml] [--app app] [--json]: write the configuration of an app", exportCmd},
 	{"mcp", "mcp [--context name]: serve the MCP tools over stdio with the CLI login", mcpCmd},
 	{"version", "version: print the version", func(context.Context, []string) error { fmt.Println(app.Version); return nil }},

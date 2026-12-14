@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/alternayte/parley/internal/disclosure"
+	"github.com/alternayte/parley/internal/fakes/fcm"
 	"github.com/alternayte/parley/internal/testkit"
 )
 
@@ -15,6 +16,11 @@ func TestConfigPlanApplyExport(t *testing.T) {
 	t.Parallel()
 	rf := newReviewFixture(t)
 	srv := rf.Server
+	fcmFake := fcm.New()
+	defer fcmFake.Close()
+	sa := string(fcmFake.ServiceAccount(false))
+	testkit.Secret("fcm service account", sa)
+	testkit.Secret("smtp password", "cnry-config-smtp-pass")
 	file := map[string]any{
 		"settings":         map[string]any{"allowed_origins": []string{"https://app.acme.test"}},
 		"policy_templates": []any{map[string]any{"name": "blind2", "preset": "peer_review_double_blind"}},
@@ -23,6 +29,11 @@ func TestConfigPlanApplyExport(t *testing.T) {
 			map[string]any{"name": "papers", "policy_template": "blind2"},
 		},
 		"webhooks": []any{map[string]any{"url": "https://hooks.acme.test/config", "events": []string{"message.new"}}},
+		"push_providers": []any{
+			map[string]any{"kind": "webpush", "subject": "mailto:push@acme.test"},
+			map[string]any{"kind": "fcm", "service_account": sa},
+		},
+		"email": map[string]any{"host": "203.0.113.25", "from": "Acme <chat@acme.test>", "username": "mailer", "password": "cnry-config-smtp-pass"},
 	}
 	type change struct {
 		Kind, Name, Action string
@@ -32,7 +43,8 @@ func TestConfigPlanApplyExport(t *testing.T) {
 		Secrets map[string]string `json:"secrets"`
 	}
 	want := []change{{"settings", "settings", "update"}, {"policy_template", "blind2", "create"}, {"channel_type", "support", "create"},
-		{"channel_type", "papers", "create"}, {"webhook", "https://hooks.acme.test/config", "create"}}
+		{"channel_type", "papers", "create"}, {"webhook", "https://hooks.acme.test/config", "create"},
+		{"push_provider", "webpush/default", "create"}, {"push_provider", "fcm/default", "create"}, {"email", "smtp", "create"}}
 
 	t.Run("plan lists the creates and changes nothing", func(t *testing.T) {
 		srv.must(http.StatusOK, "POST", "/v1/config/plan", map[string]any{"config": file}).Decode(t, &res)
@@ -71,6 +83,12 @@ func TestConfigPlanApplyExport(t *testing.T) {
 		second := srv.must(http.StatusOK, "GET", "/v1/config/export", nil).JSON(t)["config"]
 		if !reflect.DeepEqual(first, second) {
 			t.Fatalf("export changed:\n%v\n%v", first, second)
+		}
+		// Credentials are write only: the export names the providers and the SMTP host, never a secret.
+		raw := toJSON(t, first)
+		if !strings.Contains(raw, `"subject":"mailto:push@acme.test"`) || !strings.Contains(raw, `"host":"203.0.113.25"`) ||
+			strings.Contains(raw, "PRIVATE KEY") || strings.Contains(raw, "cnry-config-smtp-pass") || strings.Contains(raw, "service_account") {
+			t.Fatalf("export of push and email: %s", raw)
 		}
 		types := first.(map[string]any)["channel_types"].([]any)
 		found := false
