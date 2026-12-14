@@ -107,7 +107,7 @@ func TestSCN_CHAT_004_MaxMembersAndHidden(t *testing.T) {
 		return err
 	})
 	err := f.Do(func(ctx context.Context) error {
-		_, err := channels.AddMembers(ctx, f.Acme.ID(), cid, []channels.MemberInput{{UserID: testkit.ID("rex")}}, "")
+		_, err := channels.AddMembers(ctx, f.Keys, f.Acme.ID(), cid, []channels.MemberInput{{UserID: testkit.ID("rex")}}, "")
 		return err
 	})
 	if !errors.Is(err, channels.ErrTooManyMembers) {
@@ -147,7 +147,7 @@ func TestSCN_CHAT_005_SendIdempotencyEditDeleteSeq(t *testing.T) {
 		return err
 	})
 	f.Must(t, func(ctx context.Context) error {
-		m, err := messages.Delete(ctx, f.Acme.ID(), ana, a1.Message.ID(), false)
+		m, err := messages.Delete(ctx, f.Keys, f.Acme.ID(), ana, a1.Message.ID(), false)
 		if err == nil && m.Type != messages.TypeDeleted {
 			return fmt.Errorf("type = %s", m.Type)
 		}
@@ -242,7 +242,7 @@ func TestSCN_CHAT_006_HistoryPages(t *testing.T) {
 		return err
 	})
 	f.Must(t, func(ctx context.Context) error {
-		_, err := messages.Delete(ctx, f.Acme.ID(), server, target.ID(), true)
+		_, err := messages.Delete(ctx, f.Keys, f.Acme.ID(), server, target.ID(), true)
 		return err
 	})
 	items := page(messages.Page{Around: target.Seq, Limit: 3})
@@ -257,7 +257,7 @@ func TestSCN_CHAT_016_FreezeTruncateDelete(t *testing.T) {
 	send(t, f, ana, messages.SendInput{CID: cid, Text: "x"})
 	f.Must(t, func(ctx context.Context) error {
 		frozen := true
-		_, err := channels.Update(ctx, f.Acme.ID(), cid, channels.Patch{Frozen: &frozen}, "")
+		_, err := channels.Update(ctx, f.Keys, f.Acme.ID(), cid, channels.Patch{Frozen: &frozen}, "")
 		return err
 	})
 	err := f.Do(func(ctx context.Context) error {
@@ -278,7 +278,7 @@ func TestSCN_CHAT_016_FreezeTruncateDelete(t *testing.T) {
 		}
 		return err
 	})
-	f.Must(t, func(ctx context.Context) error { return channels.SoftDelete(ctx, f.Acme.ID(), cid, "") })
+	f.Must(t, func(ctx context.Context) error { return channels.SoftDelete(ctx, f.Keys, f.Acme.ID(), cid, "") })
 	err = f.Do(func(ctx context.Context) error {
 		_, err := channels.Get(ctx, f.Acme.ID(), cid)
 		return err
@@ -293,18 +293,18 @@ func TestSCN_APP_006_DefaultGrants(t *testing.T) {
 	cid := group(t, f, "g", "ana", "ben", "rae")
 	m := send(t, f, ana, messages.SendInput{CID: cid, Text: "ana's"})
 	err := f.Do(func(ctx context.Context) error {
-		_, err := messages.Delete(ctx, f.Acme.ID(), ben, m.Message.ID(), false)
+		_, err := messages.Delete(ctx, f.Keys, f.Acme.ID(), ben, m.Message.ID(), false)
 		return err
 	})
 	if !errors.Is(err, messages.ErrForbidden) {
 		t.Fatalf("member deletes another user's message: %v", err)
 	}
 	f.Must(t, func(ctx context.Context) error {
-		_, err := channels.SetRole(ctx, f.Acme.ID(), cid, testkit.ID("ben"), channels.RoleModerator, "")
+		_, err := channels.SetRole(ctx, f.Keys, f.Acme.ID(), cid, testkit.ID("ben"), channels.RoleModerator, "")
 		return err
 	})
 	f.Must(t, func(ctx context.Context) error {
-		_, err := messages.Delete(ctx, f.Acme.ID(), ben, m.Message.ID(), false)
+		_, err := messages.Delete(ctx, f.Keys, f.Acme.ID(), ben, m.Message.ID(), false)
 		return err
 	})
 	// set_party and change_stage are server-only for every default role.
@@ -423,17 +423,17 @@ func TestSCN_CHAT_008_Reactions(t *testing.T) {
 		return r.Counts(mid), r.Own(mid, viewer), nil
 	}
 	f.Must(t, func(ctx context.Context) error {
-		if _, err := messages.AddReaction(ctx, f.Acme.ID(), ana, mid, messages.ReactionInput{Type: "like"}); err != nil {
+		if _, err := messages.AddReaction(ctx, f.Keys, f.Acme.ID(), ana, mid, messages.ReactionInput{Type: "like"}); err != nil {
 			return err
 		}
-		if _, err := messages.AddReaction(ctx, f.Acme.ID(), ana, mid, messages.ReactionInput{Type: "love"}); err != nil {
+		if _, err := messages.AddReaction(ctx, f.Keys, f.Acme.ID(), ana, mid, messages.ReactionInput{Type: "love"}); err != nil {
 			return err
 		}
 		// A repeat of the same type changes nothing.
-		if _, err := messages.AddReaction(ctx, f.Acme.ID(), ana, mid, messages.ReactionInput{Type: "like"}); err != nil {
+		if _, err := messages.AddReaction(ctx, f.Keys, f.Acme.ID(), ana, mid, messages.ReactionInput{Type: "like"}); err != nil {
 			return err
 		}
-		if _, err := messages.AddReaction(ctx, f.Acme.ID(), ben, mid, messages.ReactionInput{Type: "like"}); err != nil {
+		if _, err := messages.AddReaction(ctx, f.Keys, f.Acme.ID(), ben, mid, messages.ReactionInput{Type: "like"}); err != nil {
 			return err
 		}
 		c, own, err := counts(ctx, testkit.ID("ana"))
@@ -444,7 +444,7 @@ func TestSCN_CHAT_008_Reactions(t *testing.T) {
 			return fmt.Errorf("counts %v own %v", c, own)
 		}
 		// enforce_unique replaces the user's earlier reactions.
-		if _, err := messages.AddReaction(ctx, f.Acme.ID(), ana, mid, messages.ReactionInput{Type: "wow", EnforceUnique: true}); err != nil {
+		if _, err := messages.AddReaction(ctx, f.Keys, f.Acme.ID(), ana, mid, messages.ReactionInput{Type: "wow", EnforceUnique: true}); err != nil {
 			return err
 		}
 		c, own, err = counts(ctx, testkit.ID("ana"))
@@ -454,7 +454,7 @@ func TestSCN_CHAT_008_Reactions(t *testing.T) {
 		if fmt.Sprint(c) != "map[like:1 wow:1]" || fmt.Sprint(own) != "[wow]" {
 			return fmt.Errorf("after enforce_unique: counts %v own %v", c, own)
 		}
-		if err := messages.RemoveReaction(ctx, f.Acme.ID(), ana, mid, "wow", ""); err != nil {
+		if err := messages.RemoveReaction(ctx, f.Keys, f.Acme.ID(), ana, mid, "wow", ""); err != nil {
 			return err
 		}
 		c, own, err = counts(ctx, testkit.ID("ana"))
@@ -464,7 +464,7 @@ func TestSCN_CHAT_008_Reactions(t *testing.T) {
 		if fmt.Sprint(c) != "map[like:1]" || len(own) != 0 {
 			return fmt.Errorf("after remove: counts %v own %v", c, own)
 		}
-		if _, err := messages.AddReaction(ctx, f.Acme.ID(), ana, mid, messages.ReactionInput{Type: strings.Repeat("x", 31)}); !errors.Is(err, messages.ErrInvalid) {
+		if _, err := messages.AddReaction(ctx, f.Keys, f.Acme.ID(), ana, mid, messages.ReactionInput{Type: strings.Repeat("x", 31)}); !errors.Is(err, messages.ErrInvalid) {
 			return fmt.Errorf("long type: %v", err)
 		}
 		return nil

@@ -33,12 +33,16 @@ type node struct {
 func testLogger() *slog.Logger { return testkit.Logger() }
 
 // startNode starts a node with every background worker, like `parley serve`.
+// testAnchorKey is the anchor seed of every test node (the base64 of 32 bytes).
+const testAnchorKey = "cGFybGV5LXRlc3QtYW5jaG9yLWtleS0zMi1ieXRlcyE="
+
 func startNode(t *testing.T, env *testkit.Env, role string, tune func(*app.Server)) *node {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	srv := httptest.NewUnstartedServer(nil)
 	cfg := app.Config{DatabaseURL: env.DBT.AppDSN, MasterKey: base64.StdEncoding.EncodeToString(env.Master),
-		PublicURL: "http://" + srv.Listener.Addr().String(), Role: role, DispatchPartitions: 4, Storage: "disk:" + t.TempDir()}
+		PublicURL: "http://" + srv.Listener.Addr().String(), Role: role, DispatchPartitions: 4, Storage: "disk:" + t.TempDir(),
+		AnchorKey: testAnchorKey}
 	s, err := app.New(ctx, cfg, testLogger())
 	if err != nil {
 		cancel()

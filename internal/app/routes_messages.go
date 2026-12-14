@@ -324,7 +324,7 @@ func (s *Server) messageRoutes(api huma.API) {
 			}
 			var out render.Message
 			err = s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
-				m, err := messages.Delete(ctx, c.App.ID(), c.Messages(), id, in.Hard)
+				m, err := messages.Delete(ctx, s.Keys, c.App.ID(), c.Messages(), id, in.Hard)
 				if err != nil {
 					return err
 				}
@@ -353,7 +353,7 @@ func (s *Server) messageRoutes(api huma.API) {
 				if err := s.requireVisible(ctx, c, id); err != nil {
 					return err
 				}
-				r, err := messages.AddReaction(ctx, c.App.ID(), c.Messages(), id, messages.ReactionInput{Type: in.Body.Type,
+				r, err := messages.AddReaction(ctx, s.Keys, c.App.ID(), c.Messages(), id, messages.ReactionInput{Type: in.Body.Type,
 					Score: in.Body.Score, EnforceUnique: in.Body.EnforceUnique, UserID: ids.UserID(in.Body.UserID)})
 				if err != nil {
 					return err
@@ -395,7 +395,7 @@ func (s *Server) messageRoutes(api huma.API) {
 				if err := s.requireVisible(ctx, c, id); err != nil {
 					return err
 				}
-				if err := messages.RemoveReaction(ctx, c.App.ID(), c.Messages(), id, in.Type, ids.UserID(in.UserID)); err != nil {
+				if err := messages.RemoveReaction(ctx, s.Keys, c.App.ID(), c.Messages(), id, in.Type, ids.UserID(in.UserID)); err != nil {
 					return err
 				}
 				m, err := messages.Get(ctx, c.App.ID(), id)

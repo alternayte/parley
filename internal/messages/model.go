@@ -36,6 +36,8 @@ type Message struct {
 	Erased                bool       `db:"erased"`
 	ReplyCount            int        `db:"reply_count"`
 	ThreadParticipants    []string   `db:"thread_participants,type=text[]"`
+
+	decrypted bool // a record message whose content Decrypt filled
 }
 
 // Reaction is one reaction of one user on one message (§5 reactions).

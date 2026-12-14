@@ -123,7 +123,8 @@ func (e *Enricher) Enrich(ctx context.Context, appID, messageID uuid.UUID) error
 		if err != nil {
 			return err
 		}
-		if !ct.Config.Features.URLEnrichment {
+		// A record channel gets no previews: a preview is plain data about encrypted content (§10.1).
+		if !ct.Config.Features.URLEnrichment || ch.Record {
 			return nil
 		}
 		target = messages.FirstURL(m.Text)

@@ -1,0 +1,1 @@
+DROP INDEX messages_subject_client_msg_id;

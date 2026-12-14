@@ -147,7 +147,10 @@ func visible(v *disclosure.ChannelView, blocks users.Blocks, q Query, m *message
 }
 
 func candidates(ctx context.Context, appID uuid.UUID, q Query, after *cursor, n int) ([]*messages.Message, error) {
-	where := []string{"msg.app_id = $1", "msg.search @@ plainto_tsquery('simple'::regconfig, parley.search_text($2))",
+	// A record channel keeps no text in messages: it matches its record_search vectors (§10.1).
+	where := []string{"msg.app_id = $1", `(CASE WHEN c.record THEN EXISTS (SELECT 1 FROM record_search rs
+			WHERE rs.app_id = msg.app_id AND rs.message_id = msg.id AND rs.tsv @@ plainto_tsquery('simple'::regconfig, parley.search_text($2)))
+		ELSE msg.search @@ plainto_tsquery('simple'::regconfig, parley.search_text($2)) END)`,
 		"msg.type <> 'deleted'", "NOT msg.erased", "msg.deleted_at IS NULL"}
 	args := []any{appID, q.Text, string(q.Viewer)}
 	arg := func(v any) string {
@@ -159,7 +162,7 @@ func candidates(ctx context.Context, appID uuid.UUID, q Query, after *cursor, n 
 	}
 	if q.UserID != "" {
 		// Channels without a policy match the user ID here; policy channels map the input per channel.
-		where = append(where, "(c.policy_version_id IS NOT NULL OR msg.user_id = "+arg(q.UserID)+")")
+		where = append(where, "(c.policy_version_id IS NOT NULL OR c.record OR msg.user_id = "+arg(q.UserID)+")")
 	}
 	if q.From != nil {
 		where = append(where, "msg.created_at >= "+arg(*q.From))
@@ -174,7 +177,7 @@ func candidates(ctx context.Context, appID uuid.UUID, q Query, after *cursor, n 
 		JOIN channel_members m ON m.app_id = msg.app_id AND m.cid = msg.cid AND m.user_id = $3 AND m.left_at IS NULL
 		JOIN channels c ON c.app_id = msg.app_id AND c.cid = msg.cid AND c.deleted_at IS NULL
 		JOIN channel_types t ON t.app_id = c.app_id AND t.name = c.type AND (t.config->'features'->>'search')::boolean
-		WHERE ` + strings.Join(where, " AND ") + ` AND NOT c.record
+		WHERE ` + strings.Join(where, " AND ") + `
 		ORDER BY msg.created_at DESC, msg.id DESC LIMIT ` + arg(n)
 	rows, err := drel.MustFromContext(ctx).Query(ctx, sql, args...)
 	if err != nil {

@@ -42,7 +42,7 @@ func (s *Server) stageRoutes(api huma.API) {
 				if _, err := loadChannel(ctx, c, in.cid(), channeltypes.ChangeStage); err != nil {
 					return err
 				}
-				if _, err := channels.MoveStage(ctx, c.App.ID(), in.cid(), in.Body.Stage, c.Actor()); err != nil {
+				if _, err := channels.MoveStage(ctx, s.Keys, c.App.ID(), in.cid(), in.Body.Stage, c.Actor()); err != nil {
 					return err
 				}
 				var err error
@@ -68,7 +68,7 @@ func (s *Server) stageRoutes(api huma.API) {
 				if ct.PolicyTemplateID == nil {
 					return channels.ErrNoPolicy
 				}
-				if _, err := channels.UpgradePolicy(ctx, c.App.ID(), in.cid(), *ct.PolicyTemplateID, in.Body.Version, c.Actor()); err != nil {
+				if _, err := channels.UpgradePolicy(ctx, s.Keys, c.App.ID(), in.cid(), *ct.PolicyTemplateID, in.Body.Version, c.Actor()); err != nil {
 					return err
 				}
 				out, err = s.channelItem(ctx, c, in.cid())
@@ -84,7 +84,7 @@ func (s *Server) stageRoutes(api huma.API) {
 				if _, err := loadChannel(ctx, c, in.cid(), channeltypes.Sign); err != nil {
 					return err
 				}
-				if _, err := channels.Sign(ctx, c.App.ID(), in.cid(), c.UserID, c.Actor()); err != nil {
+				if _, err := channels.Sign(ctx, s.Keys, c.App.ID(), in.cid(), c.UserID, c.Actor()); err != nil {
 					return err
 				}
 				var err error
@@ -102,7 +102,7 @@ func (s *Server) stageRoutes(api huma.API) {
 				if _, err := loadChannel(ctx, c, in.cid(), channeltypes.SetParty); err != nil {
 					return err
 				}
-				if _, err := channels.SetParty(ctx, c.App.ID(), in.cid(), ids.UserID(in.UserID), in.Body.Party, c.Actor()); err != nil {
+				if _, err := channels.SetParty(ctx, s.Keys, c.App.ID(), in.cid(), ids.UserID(in.UserID), in.Body.Party, c.Actor()); err != nil {
 					return err
 				}
 				ch, err := channels.Get(ctx, c.App.ID(), in.cid())

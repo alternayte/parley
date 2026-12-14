@@ -72,6 +72,9 @@ var Codes = map[string]struct {
 	"internal":                  {500, "The server failed", "Send the request again. If it fails again, give the request ID to the operator."},
 	"unavailable":               {503, "The service is not ready", "Wait and send the request again. Run parley doctor to see which check fails."},
 	"channel_frozen":            {403, "The channel is frozen", "Unfreeze the channel with a server token or a user who has the freeze_channel grant."},
+	"record_channel":            {409, "A record channel keeps every event", "Delete the message without hard; to remove content, erase the user. Use a standard channel type for content that may be removed."},
+	"not_record_channel":        {400, "The channel is not a record channel", "Use a channel of a channel type with record set to true."},
+	"legal_hold":                {409, "A legal hold applies", "Release the legal hold first, with a server token or an app admin."},
 	"too_many_members":          {400, "The channel has the most members its type allows", "Remove a member, or raise max_members on the channel type."},
 	"distinct_refused":          {400, "The channel type does not allow distinct channels", "Create the channel with an ID, or use a type that allows distinct channels."},
 	"message_too_long":          {400, "The message text is too long", "Shorten the text, or raise max_message_length on the channel type."},
@@ -213,6 +216,10 @@ func toProblem(err error) error {
 		return NewProblem("user_deactivated", err.Error(), "")
 	case errors.Is(err, auth.ErrForbidden), errors.Is(err, messages.ErrForbidden):
 		return NewProblem("forbidden", err.Error(), "")
+	case errors.Is(err, messages.ErrRecordChannel):
+		return NewProblem("record_channel", err.Error(), "")
+	case errors.Is(err, channels.ErrHeld):
+		return NewProblem("legal_hold", err.Error(), "")
 	case errors.Is(err, messages.ErrFrozen), errors.Is(err, channels.ErrFrozen):
 		return NewProblem("channel_frozen", err.Error(), "")
 	case errors.Is(err, messages.ErrTooLong):

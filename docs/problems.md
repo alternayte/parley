@@ -111,6 +111,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Title: The app needs one active secret
 - Next action: Add a new secret first, then revoke this one.
 
+## legal-hold
+
+- Code: `legal_hold`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#legal-hold`
+- Status: 409
+- Title: A legal hold applies
+- Next action: Release the legal hold first, with a server token or an app admin.
+
 ## message-too-long
 
 - Code: `message_too_long`
@@ -175,6 +183,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Title: The channel does not exist or the user is not a member
 - Next action: Add the user to the channel with a server token.
 
+## not-record-channel
+
+- Code: `not_record_channel`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#not-record-channel`
+- Status: 400
+- Title: The channel is not a record channel
+- Next action: Use a channel of a channel type with record set to true.
+
 ## party-required
 
 - Code: `party_required`
@@ -214,6 +230,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Status: 429
 - Title: Too many requests
 - Next action: Wait for the time in Retry-After, then send the request again.
+
+## record-channel
+
+- Code: `record_channel`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#record-channel`
+- Status: 409
+- Title: A record channel keeps every event
+- Next action: Delete the message without hard; to remove content, erase the user. Use a standard channel type for content that may be removed.
 
 ## resync-required
 

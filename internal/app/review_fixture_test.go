@@ -47,8 +47,8 @@ func observerPolicy() *disclosure.Definition {
 	return d
 }
 
-// newReviewFixture builds the review, review-sb, review-obs and market types and the channels review:m1,
-// review:m2, review-sb:s1 and review-obs:o1 through the API.
+// newReviewFixture builds the review, review-rec, review-sb, review-obs and market types and the channels review:m1,
+// review:m2, review-rec:r1, review-sb:s1 and review-obs:o1 through the API.
 func newReviewFixture(t *testing.T) *reviewFixture {
 	t.Helper()
 	f := testkit.NewFixture(t)
@@ -75,11 +75,13 @@ func newReviewFixture(t *testing.T) *reviewFixture {
 	for typ, tpl := range map[string]string{"review": "double", "review-sb": "single", "review-obs": "obs", "market": "market"} {
 		rf.Server.must(http.StatusCreated, "POST", "/v1/channel-types", map[string]any{"name": typ, "policy_template_id": rf.Templates[tpl]})
 	}
+	rf.Server.must(http.StatusCreated, "POST", "/v1/channel-types", map[string]any{"name": "review-rec", "policy_template_id": rf.Templates["double"],
+		"record": true})
 	members := []map[string]any{
 		{"user_id": ana, "party": "author"}, {"user_id": rae, "party": "reviewer"},
 		{"user_id": rex, "party": "reviewer"}, {"user_id": eve, "party": "editor"},
 	}
-	for _, cid := range []string{"review:m1", "review:m2", "review-sb:s1"} {
+	for _, cid := range []string{"review:m1", "review:m2", "review-sb:s1", "review-rec:r1"} {
 		typ, id, _ := cut(cid)
 		rf.Server.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": typ, "id": id, "members": members})
 	}

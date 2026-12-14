@@ -19,6 +19,7 @@ import (
 	"github.com/alternayte/parley/internal/db"
 	"github.com/alternayte/parley/internal/events"
 	"github.com/alternayte/parley/internal/ids"
+	"github.com/alternayte/parley/internal/records"
 	"github.com/alternayte/parley/internal/users"
 )
 
@@ -44,6 +45,8 @@ var (
 	ErrTooLong      = errors.New("the message text is too long")
 	ErrFrozen       = errors.New("the channel is frozen")
 	ErrDuplicateKey = errors.New("a message with this client_msg_id is being written")
+	// ErrRecordChannel refuses a change of stored events in a record channel (REQ-REC-008).
+	ErrRecordChannel = errors.New("a record channel keeps every event: it refuses this change")
 )
 
 func invalid(format string, a ...any) error {
@@ -128,8 +131,12 @@ func Send(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, c Caller, in
 	if !in.System && sender == "" {
 		return nil, invalid("user_id is required unless the message is a system message")
 	}
-	if in.ClientMsgID != "" && sender != "" {
-		if prev, err := byClientMsgID(ctx, appID, in.CID, sender, in.ClientMsgID); err != nil {
+	who, err := person(ctx, keys, appID, ch, sender)
+	if err != nil {
+		return nil, err
+	}
+	if in.ClientMsgID != "" && who != "" {
+		if prev, err := byClientMsgID(ctx, appID, ch, who, in.ClientMsgID); err != nil {
 			return nil, err
 		} else if prev != nil {
 			return &Sent{Message: prev}, nil
@@ -169,6 +176,17 @@ func Send(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, c Caller, in
 		return nil, err
 	}
 	mentions := resolveMentions(view, sender, c.Server, in.Mentions)
+	if ch.Record {
+		refs := make([]string, 0, len(mentions))
+		for _, u := range mentions {
+			r, err := person(ctx, keys, appID, ch, ids.UserID(u))
+			if err != nil {
+				return nil, err
+			}
+			refs = append(refs, r)
+		}
+		mentions = refs
+	}
 	msgType := TypeRegular
 	var parent, quoted *Message
 	if in.System {
@@ -215,19 +233,24 @@ func Send(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, c Caller, in
 		v := in.ClientMsgID
 		clientMsgID = &v
 	}
-	var userID *string
-	if sender != "" {
+	// A record message keeps its person as a subject and its content in the record log (§10.1).
+	var userID, subjectID *string
+	text, custom := in.Text, db.JSON{Raw: in.Custom}.Object().Raw
+	if ch.Record {
+		subjectID = &who
+		text, custom = "", []byte("{}")
+	} else if sender != "" {
 		v := string(sender)
 		userID = &v
 	}
 	tx := drel.MustFromContext(ctx)
 	_, err = tx.Exec(ctx, `
-		INSERT INTO messages (id, app_id, cid, record, seq, user_id, current_revision, type, parent_id, quoted_id,
+		INSERT INTO messages (id, app_id, cid, record, seq, user_id, subject_id, current_revision, type, parent_id, quoted_id,
 			show_in_channel, text, attachments, mentions, audience, custom, silent, client_msg_id, revision, erased,
 			reply_count, thread_participants)
-		VALUES ($1, $2, $3, $4, $5, $6, 1, $7, $8, $9, $10, $11, $16, $12, $17, $13, $14, $15, 1, false, 0, '{}')`,
+		VALUES ($1, $2, $3, $4, $5, $6, $18, 1, $7, $8, $9, $10, $11, $16, $12, $17, $13, $14, $15, 1, false, 0, '{}')`,
 		id, appID, string(in.CID), ch.Record, seq, userID, msgType, in.ParentID, in.QuotedID, in.ShowInChannel,
-		in.Text, mentions, db.JSON{Raw: in.Custom}.Object().Raw, in.Silent, clientMsgID, attachments, audience)
+		text, mentions, custom, in.Silent, clientMsgID, attachments, audience, subjectID)
 	if errors.Is(err, drel.ErrUniqueViolation) {
 		return nil, ErrDuplicateKey
 	}
@@ -240,13 +263,32 @@ func Send(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, c Caller, in
 				thread_participants = CASE WHEN $3::text IS NULL OR $3 = ANY(thread_participants) THEN thread_participants
 				                           ELSE array_append(thread_participants, $3) END,
 				updated_at = now()
-			WHERE app_id = $1 AND id = $2`, appID, *in.ParentID, userID); err != nil {
+			WHERE app_id = $1 AND id = $2`, appID, *in.ParentID, nilIfEmpty(who)); err != nil {
 			return nil, fmt.Errorf("update thread: %w", err)
 		}
 	}
+	if ch.Record {
+		names, err := displayNames(ctx, keys, appID, attachments)
+		if err != nil {
+			return nil, err
+		}
+		data := map[string]any{"message_id": id.String(), "seq": seq, "parent_id": uuidOrNil(in.ParentID),
+			"quoted_id": uuidOrNil(in.QuotedID), "audience": anyList(audience), "attachment_ids": attachmentIDs(attachments),
+			"mention_subject_ids": anyList(mentions)}
+		if _, err := records.Append(ctx, keys, appID, string(in.CID), records.Row{Kind: records.MessagePosted, Subject: who,
+			MessageID: &id, Revision: 1, Audience: audience, Data: data,
+			Content: records.Content{Text: in.Text, Names: names, Custom: db.JSON{Raw: in.Custom}.Object().Raw}}); err != nil {
+			return nil, err
+		}
+		if ct.Config.Features.Search {
+			if err := records.Index(ctx, appID, string(in.CID), id, who, in.Text); err != nil {
+				return nil, err
+			}
+		}
+	}
 	refs := map[string]string{"message_id": id.String()}
-	if sender != "" {
-		refs["user"] = string(sender)
+	if who != "" {
+		refs["user"] = who
 	}
 	if in.ParentID != nil {
 		refs["parent_id"] = in.ParentID.String()
@@ -305,14 +347,20 @@ func checkContent(cfg channeltypes.Config, text string, custom json.RawMessage) 
 	return nil
 }
 
-func byClientMsgID(ctx context.Context, appID uuid.UUID, cid ids.CID, sender ids.UserID, key string) (*Message, error) {
+func byClientMsgID(ctx context.Context, appID uuid.UUID, ch *channels.Channel, who string, key string) (*Message, error) {
+	by := Messages.UserID.Eq(ptr(who))
+	if ch.Record {
+		by = Messages.SubjectID.Eq(ptr(who))
+	}
 	m, err := drel.NewTxRepository(drel.MustFromContext(ctx), MessageMeta).AsNoTracking().
-		Where(drel.And(Messages.AppID.Eq(appID), Messages.CID.Eq(string(cid)), Messages.UserID.Eq(ptr(string(sender))),
-			Messages.ClientMsgID.Eq(&key))).FirstOrNil(ctx)
+		Where(drel.And(Messages.AppID.Eq(appID), Messages.CID.Eq(ch.ID().CID), by, Messages.ClientMsgID.Eq(&key))).FirstOrNil(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("load message: %w", err)
 	}
-	return m, nil
+	if m == nil {
+		return nil, nil
+	}
+	return m, hydrate(ctx, appID, m)
 }
 
 func ptr[T any](v T) *T { return &v }
@@ -327,7 +375,7 @@ func Get(ctx context.Context, appID uuid.UUID, id uuid.UUID) (*Message, error) {
 	if m == nil {
 		return nil, ErrNotFound
 	}
-	return m, nil
+	return m, hydrate(ctx, appID, m)
 }
 
 // EditInput changes a message. Nil fields stay as they are.
@@ -373,6 +421,14 @@ func Edit(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, c Caller, id
 	if ch.Frozen {
 		return nil, ErrFrozen
 	}
+	if ch.Record {
+		if err := Decrypt(ctx, keys, appID, m); err != nil {
+			return nil, err
+		}
+		if m.Erased {
+			return nil, ErrNotFound
+		}
+	}
 	text := m.Text
 	if in.Text != nil {
 		text = *in.Text
@@ -406,13 +462,42 @@ func Edit(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, c Caller, id
 		return nil, err
 	}
 	var seq int64
+	var revision int
+	storedText, storedCustom := text, custom.Raw
+	if ch.Record {
+		storedText, storedCustom = "", []byte("{}")
+	}
 	err = drel.MustFromContext(ctx).QueryRow(ctx, `
 		UPDATE messages SET text = $3, custom = $4, attachments = $5, revision = revision + 1, current_revision = current_revision + 1,
 			updated_at = now(),
 			preview = CASE WHEN preview->>'url' IS DISTINCT FROM $6 THEN NULL ELSE preview END
-		WHERE app_id = $1 AND id = $2 RETURNING seq`, appID, id, text, custom.Raw, attachments, FirstURL(text)).Scan(&seq)
+		WHERE app_id = $1 AND id = $2 RETURNING seq, current_revision`, appID, id, storedText, storedCustom, attachments, FirstURL(text)).
+		Scan(&seq, &revision)
 	if err != nil {
 		return nil, fmt.Errorf("edit message: %w", err)
+	}
+	if ch.Record {
+		// The revision is encrypted with the key of the original author (Appendix E).
+		actor, err := person(ctx, keys, appID, ch, actingUser(c))
+		if err != nil {
+			return nil, err
+		}
+		names, err := displayNames(ctx, keys, appID, attachments)
+		if err != nil {
+			return nil, err
+		}
+		mid := m.ID()
+		if _, err := records.Append(ctx, keys, appID, m.CID, records.Row{Kind: records.MessageRevised, Subject: actor, KeyOwner: *m.SubjectID,
+			MessageID: &mid, Revision: revision, Data: map[string]any{"message_id": mid.String(), "revision": revision,
+				"attachment_ids": attachmentIDs(attachments)},
+			Content: records.Content{Text: text, Names: names, Custom: custom.Raw}}); err != nil {
+			return nil, err
+		}
+		if ct.Config.Features.Search {
+			if err := records.Index(ctx, appID, m.CID, mid, *m.SubjectID, text); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if _, err := events.Append(ctx, events.Event{AppID: appID, CID: m.CID, Seq: seq, Kind: events.MessageUpdated,
 		Refs: map[string]string{"message_id": id.String()}, MembersVersion: ch.MembersVersion}); err != nil {
@@ -422,7 +507,7 @@ func Edit(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, c Caller, id
 }
 
 // Delete deletes a message: soft for clients; hard (row removed) only for a server token on a standard channel.
-func Delete(ctx context.Context, appID uuid.UUID, c Caller, id uuid.UUID, hard bool) (*Message, error) {
+func Delete(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, c Caller, id uuid.UUID, hard bool) (*Message, error) {
 	m, err := Get(ctx, appID, id)
 	if err != nil {
 		return nil, err
@@ -431,8 +516,11 @@ func Delete(ctx context.Context, appID uuid.UUID, c Caller, id uuid.UUID, hard b
 	if err != nil {
 		return nil, err
 	}
-	if hard && (!c.Server || ch.Record) {
-		return nil, fmt.Errorf("%w: hard delete needs a server token and a standard channel", ErrForbidden)
+	if hard && ch.Record {
+		return nil, fmt.Errorf("%w: use a delete without hard; the record keeps the message for auditors", ErrRecordChannel)
+	}
+	if hard && !c.Server {
+		return nil, fmt.Errorf("%w: hard delete needs a server token", ErrForbidden)
 	}
 	if !c.Server {
 		action := channeltypes.DeleteAnyMessage
@@ -457,6 +545,20 @@ func Delete(ctx context.Context, appID uuid.UUID, c Caller, id uuid.UUID, hard b
 		if _, err := tx.Exec(ctx, `UPDATE messages SET type = 'deleted', deleted_at = now(), updated_at = now() WHERE app_id = $1 AND id = $2`,
 			appID, id); err != nil {
 			return nil, fmt.Errorf("delete message: %w", err)
+		}
+		if ch.Record {
+			// The content stays in the record log for auditors until erasure (§10.2).
+			actor, err := person(ctx, keys, appID, ch, actingUser(c))
+			if err != nil {
+				return nil, err
+			}
+			if _, err := records.Append(ctx, keys, appID, m.CID, records.Row{Kind: records.MessageRetracted, Subject: actor, MessageID: &id,
+				Data: map[string]any{"message_id": id.String(), "reason": "deleted"}}); err != nil {
+				return nil, err
+			}
+			if err := records.Unindex(ctx, appID, id); err != nil {
+				return nil, err
+			}
 		}
 	} else {
 		return m, nil
@@ -483,7 +585,7 @@ func Truncate(ctx context.Context, appID uuid.UUID, cid ids.CID) error {
 		return err
 	}
 	if ch.Record {
-		return fmt.Errorf("%w: record channels refuse truncate", ErrForbidden)
+		return fmt.Errorf("%w: truncate", ErrRecordChannel)
 	}
 	tx := drel.MustFromContext(ctx)
 	if _, err := tx.Exec(ctx, `SELECT 1 FROM channels WHERE app_id = $1 AND cid = $2 FOR UPDATE`, appID, string(cid)); err != nil {
@@ -556,6 +658,9 @@ func History(ctx context.Context, appID uuid.UUID, ch *channels.Channel, p Page,
 	if err != nil {
 		return nil, fmt.Errorf("history: %w", err)
 	}
+	if err := hydrate(ctx, appID, rows...); err != nil {
+		return nil, err
+	}
 	bySeq := make(map[int64]*Message, len(rows))
 	for _, r := range rows {
 		bySeq[r.Seq] = r
@@ -586,7 +691,7 @@ func Replies(ctx context.Context, appID uuid.UUID, parent *Message, after int64,
 	if err != nil {
 		return nil, fmt.Errorf("replies: %w", err)
 	}
-	return list, nil
+	return list, hydrate(ctx, appID, list...)
 }
 
 // LastVisible returns the newest message of a channel that the filter allows, or nil.
@@ -620,7 +725,7 @@ func LastVisible(ctx context.Context, appID uuid.UUID, cid string, visible func(
 
 // MarkRead sets a member's read position (§7.3). seq 0 means the latest. visible is the viewer's filter (nil: all).
 // It returns the new read seq.
-func MarkRead(ctx context.Context, appID uuid.UUID, cid ids.CID, userID ids.UserID, seq int64, visible func(*Message) bool) (int64, error) {
+func MarkRead(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, cid ids.CID, userID ids.UserID, seq int64, visible func(*Message) bool) (int64, error) {
 	ch, err := channels.Get(ctx, appID, cid)
 	if err != nil {
 		return 0, err
@@ -645,6 +750,9 @@ func MarkRead(ctx context.Context, appID uuid.UUID, cid ids.CID, userID ids.User
 		if err != nil {
 			return 0, fmt.Errorf("recount unread: %w", err)
 		}
+		if err := hydrate(ctx, appID, list...); err != nil {
+			return 0, err
+		}
 		var unread, mentions int
 		for _, m := range list {
 			if (m.UserID != nil && *m.UserID == string(userID)) || (m.ParentID != nil && !m.ShowInChannel) {
@@ -664,8 +772,12 @@ func MarkRead(ctx context.Context, appID uuid.UUID, cid ids.CID, userID ids.User
 			return 0, fmt.Errorf("mark read: %w", err)
 		}
 	}
+	who, err := person(ctx, keys, appID, ch, userID)
+	if err != nil {
+		return 0, err
+	}
 	if _, err := events.Append(ctx, events.Event{AppID: appID, CID: string(cid), Kind: events.MessageRead, MembersVersion: ch.MembersVersion,
-		Refs: map[string]string{"user": string(userID), "last_read_seq": channels.FormatSeq(seq)}}); err != nil {
+		Refs: map[string]string{"user": who, "last_read_seq": channels.FormatSeq(seq)}}); err != nil {
 		return 0, err
 	}
 	return seq, nil

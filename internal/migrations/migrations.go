@@ -17,6 +17,7 @@ import (
 	files "github.com/alternayte/parley/internal/files/migrations"
 	jobs "github.com/alternayte/parley/internal/jobs/migrations"
 	messages "github.com/alternayte/parley/internal/messages/migrations"
+	records "github.com/alternayte/parley/internal/records/migrations"
 	users "github.com/alternayte/parley/internal/users/migrations"
 )
 
@@ -24,6 +25,7 @@ import (
 func Sets() []fs.FS {
 	return []fs.FS{
 		events.FS,
+		records.FS,
 		audit.FS,
 		apps.FS,
 		users.FS,

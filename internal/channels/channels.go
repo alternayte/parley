@@ -25,6 +25,7 @@ import (
 	"github.com/alternayte/parley/internal/disclosure"
 	"github.com/alternayte/parley/internal/events"
 	"github.com/alternayte/parley/internal/ids"
+	"github.com/alternayte/parley/internal/records"
 	"github.com/alternayte/parley/internal/users"
 )
 
@@ -47,6 +48,7 @@ var (
 	ErrPartyRequired   = errors.New("a member of a policy channel needs a party, and the policy has no default party")
 	ErrUnknownParty    = errors.New("the policy of the channel does not define this party")
 	ErrNoPolicy        = errors.New("the channel has no disclosure policy")
+	ErrHeld            = errors.New("the channel is under legal hold")
 )
 
 // DecreaseError lists why a change would show a member, or the channel, at a lower level to someone (§9.3, §9.4).
@@ -162,14 +164,14 @@ func Create(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, in CreateI
 	}
 	// A policy channel copies the latest version of its template (the snapshot, D-04) and starts at the first stage.
 	var versionID *uuid.UUID
-	snapshot, stage := []byte("null"), ""
+	snapshot, stage, versionNo := []byte("null"), "", 0
 	if ct.PolicyTemplateID != nil {
 		tv, err := disclosure.GetVersion(ctx, appID, *ct.PolicyTemplateID, 0)
 		if err != nil {
 			return nil, fmt.Errorf("load the policy of channel type %s: %w", ct.ID().Name, err)
 		}
 		id := tv.Version.VersionID
-		versionID, snapshot, stage = &id, tv.Version.Definition.Raw, tv.Definition.Stages[0]
+		versionID, snapshot, stage, versionNo = &id, tv.Version.Definition.Raw, tv.Definition.Stages[0], tv.Version.ID().Version
 	}
 	tx := drel.MustFromContext(ctx)
 	var inserted bool
@@ -198,8 +200,17 @@ func Create(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, in CreateI
 	if err != nil {
 		return nil, err
 	}
+	rec := newRecorder(ctx, keys, appID, ch)
+	creator, err := rec.ref(in.CreatedBy)
+	if err != nil {
+		return nil, err
+	}
+	if err := rec.append(records.Row{Kind: records.ChannelOpened, Subject: creator,
+		Data: map[string]any{"type": in.Type, "policy_version": versionNo, "stage": stage}}); err != nil {
+		return nil, err
+	}
 	if _, err := events.Append(ctx, events.Event{AppID: appID, CID: string(cid), Kind: events.ChannelCreated,
-		Refs: map[string]string{"actor": string(in.CreatedBy)}}); err != nil {
+		Refs: map[string]string{"actor": creator}}); err != nil {
 		return nil, err
 	}
 	for i := range members {
@@ -210,7 +221,7 @@ func Create(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, in CreateI
 			}
 		}
 	}
-	if err := addMembers(ctx, appID, ch, members, in.CreatedBy); err != nil {
+	if err := addMembers(ctx, keys, appID, ch, members, in.CreatedBy); err != nil {
 		return nil, err
 	}
 	ch, err = Get(ctx, appID, cid)
@@ -358,7 +369,7 @@ func ListMembers(ctx context.Context, appID uuid.UUID, cid ids.CID, limit int) (
 }
 
 // AddMembers adds users to a channel, or brings back members who left.
-func AddMembers(ctx context.Context, appID uuid.UUID, cid ids.CID, in []MemberInput, actor ids.UserID) (*Channel, error) {
+func AddMembers(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, cid ids.CID, in []MemberInput, actor ids.UserID) (*Channel, error) {
 	ch, err := lock(ctx, appID, cid)
 	if err != nil {
 		return nil, err
@@ -372,13 +383,13 @@ func AddMembers(ctx context.Context, appID uuid.UUID, cid ids.CID, in []MemberIn
 			in[i].ChannelRole = RoleMember
 		}
 	}
-	if err := addMembers(ctx, appID, ch, in, actor); err != nil {
+	if err := addMembers(ctx, keys, appID, ch, in, actor); err != nil {
 		return nil, err
 	}
 	return Get(ctx, appID, cid)
 }
 
-func addMembers(ctx context.Context, appID uuid.UUID, ch *Channel, in []MemberInput, actor ids.UserID) error {
+func addMembers(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, ch *Channel, in []MemberInput, actor ids.UserID) error {
 	ct, err := channeltypes.Get(ctx, appID, ch.Type)
 	if err != nil {
 		return err
@@ -388,11 +399,25 @@ func addMembers(ctx context.Context, appID uuid.UUID, ch *Channel, in []MemberIn
 	if err != nil {
 		return err
 	}
-	var added []MemberInput
+	rec := newRecorder(ctx, keys, appID, ch)
+	actorRef, err := rec.ref(actor)
+	if err != nil {
+		return err
+	}
+	type addedMember struct {
+		MemberInput
+		ref   string
+		alias int
+	}
+	var added []addedMember
 	for _, m := range in {
 		alias := 0
+		who, err := rec.ref(m.UserID)
+		if err != nil {
+			return err
+		}
 		if def != nil {
-			if m.Party, alias, err = joinParty(ctx, appID, ch, def, m); err != nil {
+			if m.Party, alias, err = joinParty(ctx, appID, ch, def, m, who); err != nil {
 				return err
 			}
 			if m.Party == "" {
@@ -402,7 +427,7 @@ func addMembers(ctx context.Context, appID uuid.UUID, ch *Channel, in []MemberIn
 			m.Party = ""
 		}
 		var inserted bool
-		err := tx.QueryRow(ctx, `
+		err = tx.QueryRow(ctx, `
 			INSERT INTO channel_members (app_id, cid, user_id, channel_role, party, alias_no, joined_at, last_read_seq, last_visible_seq)
 			VALUES ($1, $2, $3, $4, $5, $7, now(), $6, 0)
 			ON CONFLICT (app_id, cid, user_id) DO UPDATE SET
@@ -420,11 +445,11 @@ func addMembers(ctx context.Context, appID uuid.UUID, ch *Channel, in []MemberIn
 		}
 		if def != nil {
 			if _, err := tx.Exec(ctx, `INSERT INTO party_history (app_id, cid, user_id, party, alias_no) VALUES ($1, $2, $3, $4, $5)`,
-				appID, ch.ID().CID, string(m.UserID), m.Party, alias); err != nil {
+				appID, ch.ID().CID, who, m.Party, alias); err != nil {
 				return fmt.Errorf("write party history: %w", err)
 			}
 		}
-		added = append(added, m)
+		added = append(added, addedMember{MemberInput: m, ref: who, alias: alias})
 	}
 	if len(added) == 0 {
 		return nil
@@ -442,8 +467,18 @@ func addMembers(ctx context.Context, appID uuid.UUID, ch *Channel, in []MemberIn
 		return ErrTooManyMembers
 	}
 	for _, m := range added {
+		if err := rec.append(records.Row{Kind: records.MemberJoined, Subject: actorRef, Target: m.ref,
+			Data: map[string]any{"channel_role": m.ChannelRole}}); err != nil {
+			return err
+		}
+		if m.Party != "" {
+			if err := rec.append(records.Row{Kind: records.PartyAssigned, Subject: actorRef, Target: m.ref,
+				Data: map[string]any{"party": m.Party, "alias_no": m.alias}}); err != nil {
+				return err
+			}
+		}
 		if _, err := events.Append(ctx, events.Event{AppID: appID, CID: ch.ID().CID, Kind: events.MemberAdded, MembersVersion: version,
-			Refs: map[string]string{"member": string(m.UserID), "actor": string(actor)}}); err != nil {
+			Refs: map[string]string{"member": m.ref, "actor": actorRef}}); err != nil {
 			return err
 		}
 	}
@@ -451,13 +486,18 @@ func addMembers(ctx context.Context, appID uuid.UUID, ch *Channel, in []MemberIn
 }
 
 // RemoveMembers removes users from a channel.
-func RemoveMembers(ctx context.Context, appID uuid.UUID, cid ids.CID, list []ids.UserID, actor ids.UserID) (*Channel, error) {
+func RemoveMembers(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, cid ids.CID, list []ids.UserID, actor ids.UserID) (*Channel, error) {
 	ch, err := lock(ctx, appID, cid)
 	if err != nil {
 		return nil, err
 	}
+	rec := newRecorder(ctx, keys, appID, ch)
+	actorRef, err := rec.ref(actor)
+	if err != nil {
+		return nil, err
+	}
 	tx := drel.MustFromContext(ctx)
-	var removed []ids.UserID
+	var removed []string
 	for _, u := range dedupe(list) {
 		n, err := tx.Exec(ctx, `UPDATE channel_members SET left_at = now(), updated_at = now()
 			WHERE app_id = $1 AND cid = $2 AND user_id = $3 AND left_at IS NULL`, appID, ch.ID().CID, string(u))
@@ -465,9 +505,13 @@ func RemoveMembers(ctx context.Context, appID uuid.UUID, cid ids.CID, list []ids
 			return nil, fmt.Errorf("remove member: %w", err)
 		}
 		if n > 0 {
-			removed = append(removed, u)
+			who, err := rec.ref(u)
+			if err != nil {
+				return nil, err
+			}
+			removed = append(removed, who)
 			if _, err := tx.Exec(ctx, `UPDATE party_history SET "to" = now() WHERE app_id = $1 AND cid = $2 AND user_id = $3 AND "to" IS NULL`,
-				appID, ch.ID().CID, string(u)); err != nil {
+				appID, ch.ID().CID, who); err != nil {
 				return nil, fmt.Errorf("close party history: %w", err)
 			}
 		}
@@ -479,9 +523,12 @@ func RemoveMembers(ctx context.Context, appID uuid.UUID, cid ids.CID, list []ids
 	if err != nil {
 		return nil, err
 	}
-	for _, u := range removed {
+	for _, who := range removed {
+		if err := rec.append(records.Row{Kind: records.MemberLeft, Subject: actorRef, Target: who}); err != nil {
+			return nil, err
+		}
 		if _, err := events.Append(ctx, events.Event{AppID: appID, CID: string(cid), Kind: events.MemberRemoved, MembersVersion: version,
-			Refs: map[string]string{"member": string(u), "actor": string(actor)}}); err != nil {
+			Refs: map[string]string{"member": who, "actor": actorRef}}); err != nil {
 			return nil, err
 		}
 	}
@@ -501,13 +548,15 @@ func bumpMembers(ctx context.Context, appID uuid.UUID, cid ids.CID) (int64, erro
 }
 
 // SetRole changes the channel role of a member.
-func SetRole(ctx context.Context, appID uuid.UUID, cid ids.CID, userID ids.UserID, role string, actor ids.UserID) (*Member, error) {
+func SetRole(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, cid ids.CID, userID ids.UserID, role string, actor ids.UserID) (*Member, error) {
 	if !slices.Contains([]string{RoleMember, RoleModerator, RoleOwner}, role) {
 		return nil, invalid("channel_role must be member, moderator or owner")
 	}
-	if _, err := lock(ctx, appID, cid); err != nil {
+	ch, err := lock(ctx, appID, cid)
+	if err != nil {
 		return nil, err
 	}
+	rec := newRecorder(ctx, keys, appID, ch)
 	n, err := drel.MustFromContext(ctx).Exec(ctx, `UPDATE channel_members SET channel_role = $4, updated_at = now()
 		WHERE app_id = $1 AND cid = $2 AND user_id = $3 AND left_at IS NULL`, appID, string(cid), string(userID), role)
 	if err != nil {
@@ -520,8 +569,16 @@ func SetRole(ctx context.Context, appID uuid.UUID, cid ids.CID, userID ids.UserI
 	if err != nil {
 		return nil, err
 	}
+	who, err := rec.ref(userID)
+	if err != nil {
+		return nil, err
+	}
+	actorRef, err := rec.ref(actor)
+	if err != nil {
+		return nil, err
+	}
 	if _, err := events.Append(ctx, events.Event{AppID: appID, CID: string(cid), Kind: events.MemberUpdated, MembersVersion: version,
-		Refs: map[string]string{"member": string(userID), "actor": string(actor)}}); err != nil {
+		Refs: map[string]string{"member": who, "actor": actorRef}}); err != nil {
 		return nil, err
 	}
 	return GetMember(ctx, appID, cid, userID)
@@ -536,8 +593,13 @@ type Patch struct {
 }
 
 // Update changes channel fields and sends channel.updated.
-func Update(ctx context.Context, appID uuid.UUID, cid ids.CID, p Patch, actor ids.UserID) (*Channel, error) {
-	if _, err := lock(ctx, appID, cid); err != nil {
+func Update(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, cid ids.CID, p Patch, actor ids.UserID) (*Channel, error) {
+	locked, err := lock(ctx, appID, cid)
+	if err != nil {
+		return nil, err
+	}
+	actorRef, err := newRecorder(ctx, keys, appID, locked).ref(actor)
+	if err != nil {
 		return nil, err
 	}
 	ch, err := drel.NewTxRepository(drel.MustFromContext(ctx), ChannelMeta).
@@ -564,27 +626,31 @@ func Update(ctx context.Context, appID uuid.UUID, cid ids.CID, p Patch, actor id
 		ch.Frozen = *p.Frozen
 	}
 	if _, err := events.Append(ctx, events.Event{AppID: appID, CID: string(cid), Kind: events.ChannelUpdated,
-		Refs: map[string]string{"actor": string(actor)}}); err != nil {
+		Refs: map[string]string{"actor": actorRef}}); err != nil {
 		return nil, err
 	}
 	return ch, nil
 }
 
 // SoftDelete hides a channel from every list and route.
-func SoftDelete(ctx context.Context, appID uuid.UUID, cid ids.CID, actor ids.UserID) error {
+func SoftDelete(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, cid ids.CID, actor ids.UserID) error {
 	ch, err := lock(ctx, appID, cid)
 	if err != nil {
 		return err
 	}
 	if ch.LegalHold {
-		return fmt.Errorf("%w: the channel is under legal hold", ErrInvalid)
+		return ErrHeld
+	}
+	actorRef, err := newRecorder(ctx, keys, appID, ch).ref(actor)
+	if err != nil {
+		return err
 	}
 	if _, err := drel.MustFromContext(ctx).Exec(ctx, `UPDATE channels SET deleted_at = now(), updated_at = now() WHERE app_id = $1 AND cid = $2`,
 		appID, string(cid)); err != nil {
 		return fmt.Errorf("delete channel: %w", err)
 	}
 	_, err = events.Append(ctx, events.Event{AppID: appID, CID: string(cid), Kind: events.ChannelDeleted, MembersVersion: ch.MembersVersion,
-		Refs: map[string]string{"actor": string(actor)}})
+		Refs: map[string]string{"actor": actorRef}})
 	return err
 }
 

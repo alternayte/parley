@@ -277,7 +277,15 @@ func (h *Hub) recipients(ctx context.Context, r events.Row) ([]ids.UserID, error
 			return nil, err
 		}
 		if r.Kind == events.MemberRemoved {
-			if m := ids.UserID(r.Refs["member"]); m != "" && !slices.Contains(list, m) {
+			ch, err := channels.Get(ctx, r.AppID, ids.CID(r.CID))
+			if err != nil {
+				return nil, err
+			}
+			m, err := render.RefUser(ctx, r.AppID, ch, r.Refs["member"])
+			if err != nil {
+				return nil, err
+			}
+			if m != "" && !slices.Contains(list, m) {
 				list = append(slices.Clone(list), m)
 			}
 		}

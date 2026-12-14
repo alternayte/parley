@@ -3,6 +3,7 @@ package app
 
 import (
 	"context"
+	"crypto/ed25519"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -31,6 +32,7 @@ import (
 	files "github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/outbound"
 	"github.com/alternayte/parley/internal/realtime"
+	"github.com/alternayte/parley/internal/records"
 	"github.com/alternayte/parley/internal/render"
 )
 
@@ -57,6 +59,7 @@ type Server struct {
 	Waker      *realtime.Waker
 	Dispatcher *delivery.Dispatcher
 	Metrics    *Metrics
+	Anchor     ed25519.PrivateKey // signs record chain heads (§10.4); nil signs nothing
 
 	API    huma.API
 	router chi.Router
@@ -76,6 +79,10 @@ func New(ctx context.Context, cfg Config, log *slog.Logger) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
+	anchor, err := records.LoadAnchorKey(cfg.AnchorKey, cfg.AnchorKeyFile)
+	if err != nil {
+		return nil, err
+	}
 	d, err := db.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return nil, err
@@ -92,7 +99,7 @@ func New(ctx context.Context, cfg Config, log *slog.Logger) (*Server, error) {
 		d.Close()
 		return nil, err
 	}
-	s := &Server{Config: cfg, Log: log, DB: d, Keys: keys, Accounts: accounts, Metrics: NewMetrics(), Limits: auth.NewLimiter(), Store: store, Tools: files.DefaultTools()}
+	s := &Server{Config: cfg, Log: log, DB: d, Keys: keys, Accounts: accounts, Metrics: NewMetrics(), Limits: auth.NewLimiter(), Store: store, Tools: files.DefaultTools(), Anchor: anchor}
 	s.Apps = &apps.Service{DB: d, Keys: keys}
 	s.Auth = &auth.Authenticator{DB: d, Apps: s.Apps}
 	s.Listener = &realtime.Listener{DSN: dsn, Log: log}
@@ -107,6 +114,14 @@ func New(ctx context.Context, cfg Config, log *slog.Logger) (*Server, error) {
 	s.Dispatcher = &delivery.Dispatcher{DB: d, Keys: s.Keys, Log: log, Wake: s.Listener.Subscribe()}
 	s.build()
 	return s, nil
+}
+
+// anchorPublic is the public key that checks anchors, or nil without an anchor key.
+func (s *Server) anchorPublic() ed25519.PublicKey {
+	if s.Anchor == nil {
+		return nil
+	}
+	return s.Anchor.Public().(ed25519.PublicKey)
 }
 
 // NewForOpenAPI builds the routes with no database, for `parley openapi`.

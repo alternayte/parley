@@ -21,4 +21,6 @@ type Upload struct {
 	Scrub                 string    `db:"scrub"`
 	ScrubReport           string    `db:"scrub_report"`
 	Encrypted             bool      `db:"encrypted"`
+
+	opened bool // a record upload whose fields Open decrypted
 }

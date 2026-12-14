@@ -159,6 +159,9 @@ func UploadVisible(ctx context.Context, appID uuid.UUID, v *disclosure.ChannelVi
 	if err != nil {
 		return false, fmt.Errorf("load messages of an upload: %w", err)
 	}
+	if err := hydrate(ctx, appID, list...); err != nil {
+		return false, err
+	}
 	for _, m := range list {
 		if !InAudience(v, viewer, m) {
 			return false, nil

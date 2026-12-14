@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -17,7 +18,24 @@ import (
 	"github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
+	"github.com/alternayte/parley/internal/records"
 )
+
+// putObject stores the body of an upload. A record upload is stored chunk-encrypted with the uploader's key.
+func (s *Server) putObject(ctx context.Context, fin files.SaveInput, id uuid.UUID, body *files.Received) error {
+	if fin.Record == nil {
+		return s.Store.Put(ctx, files.ObjectKey(fin.AppID, id), body.File, body.Size, body.MIME)
+	}
+	sealed, size, err := files.EncryptObject(fin.Record.Key, fin.AppID, id, body.File, body.Size)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		sealed.Close()
+		os.Remove(sealed.Name())
+	}()
+	return s.Store.Put(ctx, files.ObjectKey(fin.AppID, id), sealed, size, "application/octet-stream")
+}
 
 type uploadIn struct {
 	ChannelPath
@@ -87,6 +105,7 @@ func (s *Server) uploadRoutes(api huma.API) {
 				return nil, NewProblem("forbidden", "user_id must be the caller", "user_id")
 			}
 			var cfg channeltypes.Config
+			var record *files.RecordKey
 			policy := false
 			err := s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
 				ch, err := loadChannel(ctx, c, in.cid(), channeltypes.UploadFile)
@@ -94,6 +113,18 @@ func (s *Server) uploadRoutes(api huma.API) {
 					return err
 				}
 				policy = ch.PolicyVersionID != nil
+				if ch.Record {
+					// A record upload is encrypted with the uploader's content key (§10.1).
+					subject, err := records.SubjectOf(ctx, s.Keys, c.App.ID(), string(in.cid()), uploader)
+					if err != nil {
+						return err
+					}
+					key, err := records.ContentKey(ctx, s.Keys, c.App.ID(), string(in.cid()), subject)
+					if err != nil {
+						return err
+					}
+					record = &files.RecordKey{Subject: subject, Key: key}
+				}
 				ct, err := channeltypes.Get(ctx, c.App.ID(), ch.Type)
 				if err != nil {
 					return err
@@ -108,7 +139,7 @@ func (s *Server) uploadRoutes(api huma.API) {
 				return nil, err
 			}
 			fin := files.SaveInput{AppID: c.App.ID(), CID: in.cid(), UserID: uploader, Name: in.Name, Body: in.body,
-				MaxSize: cfg.MaxFileSize, Allowed: cfg.AllowedMIMETypes}
+				MaxSize: cfg.MaxFileSize, Allowed: cfg.AllowedMIMETypes, Record: record}
 			rec, err := files.Receive(fin)
 			if err != nil {
 				return nil, err
@@ -125,14 +156,16 @@ func (s *Server) uploadRoutes(api huma.API) {
 			case scrubber != nil && (policy || image && cfg.ScrubImages):
 				return s.scrubUpload(ctx, c, fin, id, rec, scrubber)
 			}
-			if err := s.Store.Put(ctx, files.ObjectKey(c.App.ID(), id), rec.File, rec.Size, rec.MIME); err != nil {
+			if err := s.putObject(ctx, fin, id, rec); err != nil {
 				return nil, err
 			}
 			var out *files.Upload
 			err = s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
 				var err error
-				out, err = files.Insert(ctx, fin, id, rec, files.ScrubNotNeeded)
-				return err
+				if out, err = files.Insert(ctx, fin, id, rec, files.ScrubNotNeeded); err != nil {
+					return err
+				}
+				return files.OpenOne(ctx, s.Keys, c.App.ID(), out)
 			})
 			if err != nil {
 				_ = s.Store.Delete(context.WithoutCancel(ctx), files.ObjectKey(c.App.ID(), id))
@@ -163,10 +196,17 @@ func (s *Server) uploadRoutes(api huma.API) {
 				return nil, files.ErrNotFound
 			}
 			var u *files.Upload
+			var objectKey []byte
 			name := ""
 			err = s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
 				var err error
 				if u, err = files.Get(ctx, c.App.ID(), id); err != nil {
+					return err
+				}
+				if err := files.OpenOne(ctx, s.Keys, c.App.ID(), u); err != nil {
+					return err
+				}
+				if objectKey, err = files.ObjectKeyFor(ctx, s.Keys, u); err != nil {
 					return err
 				}
 				name = u.DisplayName
@@ -204,7 +244,9 @@ func (s *Server) uploadRoutes(api huma.API) {
 			}
 			out := &downloadOut{ContentType: u.MIME, ContentDisposition: files.Disposition(name),
 				CacheControl: "private, no-store", XContentTypeOpts: "nosniff"}
-			if link, err := s.Store.Presign(ctx, u.ObjectKey, name); err != nil {
+			if objectKey != nil {
+				// A record upload is decrypted while it streams: no presigned URL.
+			} else if link, err := s.Store.Presign(ctx, u.ObjectKey, name); err != nil {
 				return nil, err
 			} else if link != "" {
 				return &downloadOut{Location: link, CacheControl: "private, no-store",
@@ -217,10 +259,17 @@ func (s *Server) uploadRoutes(api huma.API) {
 			if err != nil {
 				return nil, err
 			}
+			var body io.Reader = obj
+			if objectKey != nil {
+				if body, err = files.DecryptReader(objectKey, c.App.ID(), u.ID(), obj); err != nil {
+					obj.Close()
+					return nil, err
+				}
+			}
 			out.Body = func(hc huma.Context) {
 				defer obj.Close()
 				hc.SetStatus(http.StatusOK)
-				_, _ = io.Copy(hc.BodyWriter(), obj)
+				_, _ = io.Copy(hc.BodyWriter(), body)
 			}
 			return out, nil
 		})
@@ -253,6 +302,9 @@ func (s *Server) uploadReportRoute(api huma.API) {
 			err = s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
 				u, err := files.Get(ctx, c.App.ID(), id)
 				if err != nil {
+					return err
+				}
+				if err := files.OpenOne(ctx, s.Keys, c.App.ID(), u); err != nil {
 					return err
 				}
 				if !c.auditor() && (u.UserID == nil || ids.UserID(*u.UserID) != c.UserID) {

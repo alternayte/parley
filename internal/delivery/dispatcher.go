@@ -3,6 +3,7 @@ package delivery
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"hash/fnv"
 	"log/slog"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/alternayte/drel"
+	"github.com/google/uuid"
 
 	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/channels"
@@ -17,6 +19,7 @@ import (
 	"github.com/alternayte/parley/internal/disclosure"
 	"github.com/alternayte/parley/internal/events"
 	"github.com/alternayte/parley/internal/ids"
+	"github.com/alternayte/parley/internal/messages"
 	"github.com/alternayte/parley/internal/render"
 	"github.com/alternayte/parley/internal/users"
 )
@@ -150,7 +153,27 @@ func (d *Dispatcher) applyMessageNew(ctx context.Context, r events.Row) (int, er
 		return 0, nil
 	}
 	silent := r.Refs["silent"] == "true"
-	skip, err := d.effectiveBlockers(ctx, r)
+	id, err := uuid.Parse(r.Refs["message_id"])
+	if err != nil {
+		return 0, fmt.Errorf("event %d: message_id: %w", r.ID, err)
+	}
+	// The message names its sender and mentions by user ID once loaded (record rows hold subject IDs, D-22).
+	msg, err := messages.Get(ctx, r.AppID, id)
+	if errors.Is(err, messages.ErrNotFound) {
+		return 0, nil // removed since
+	}
+	if err != nil {
+		return 0, err
+	}
+	sender := ids.UserID("")
+	if msg.UserID != nil {
+		sender = ids.UserID(*msg.UserID)
+	}
+	mentions := msg.Mentions
+	if mentions == nil {
+		mentions = []string{}
+	}
+	skip, err := d.effectiveBlockers(ctx, r, sender)
 	if err != nil {
 		return 0, err
 	}
@@ -160,17 +183,17 @@ func (d *Dispatcher) applyMessageNew(ctx context.Context, r events.Row) (int, er
 			                                    OR (m.muted_until IS NOT NULL AND m.muted_until > now()) THEN 0 ELSE 1 END,
 			unread_mentions = m.unread_mentions + CASE WHEN $5 OR m.user_id = $4 OR m.last_read_seq >= $3
 			                                    OR (m.muted_until IS NOT NULL AND m.muted_until > now())
-			                                    OR NOT (m.user_id = ANY(msg.mentions)) THEN 0 ELSE 1 END,
+			                                    OR NOT (m.user_id = ANY($8)) THEN 0 ELSE 1 END,
 			last_visible_seq = GREATEST(m.last_visible_seq, $3),
 			last_visible_at = GREATEST(coalesce(m.last_visible_at, msg.created_at), msg.created_at),
 			hidden = false
 		FROM messages msg
 		WHERE m.app_id = $1 AND m.cid = $2 AND m.left_at IS NULL
-		  AND msg.app_id = $1 AND msg.id = $6::uuid
+		  AND msg.app_id = $1 AND msg.id = $6
 		  AND (m.banned_until IS NULL OR m.banned_until < now())
 		  AND NOT (m.user_id = ANY($7))
-		  AND (msg.audience IS NULL OR m.party = ANY(msg.audience) OR m.user_id = msg.user_id)`,
-		r.AppID, r.CID, r.Seq, r.Refs["user"], silent, r.Refs["message_id"], skip)
+		  AND (msg.audience IS NULL OR m.party = ANY(msg.audience) OR m.user_id = $4)`,
+		r.AppID, r.CID, r.Seq, string(sender), silent, id, skip, mentions)
 	if err != nil {
 		return 0, fmt.Errorf("update counters: %w", err)
 	}
@@ -179,8 +202,7 @@ func (d *Dispatcher) applyMessageNew(ctx context.Context, r events.Row) (int, er
 
 // effectiveBlockers returns the members who blocked the sender of a message and for whom the block applies:
 // they cannot see the message, so it counts nothing for them (§7.3, §7.5).
-func (d *Dispatcher) effectiveBlockers(ctx context.Context, r events.Row) ([]string, error) {
-	sender := ids.UserID(r.Refs["user"])
+func (d *Dispatcher) effectiveBlockers(ctx context.Context, r events.Row, sender ids.UserID) ([]string, error) {
 	if sender == "" {
 		return []string{}, nil
 	}

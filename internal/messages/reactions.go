@@ -9,10 +9,12 @@ import (
 	"github.com/alternayte/drel"
 	"github.com/google/uuid"
 
+	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/channels"
 	"github.com/alternayte/parley/internal/channeltypes"
 	"github.com/alternayte/parley/internal/events"
 	"github.com/alternayte/parley/internal/ids"
+	"github.com/alternayte/parley/internal/records"
 )
 
 // MaxReactionType is the longest reaction type (§7.3).
@@ -28,7 +30,7 @@ type ReactionInput struct {
 
 // AddReaction adds one reaction type of a user to a message (§7.3). A repeat of the same type changes nothing.
 // With EnforceUnique the user's other reactions on the message are removed first.
-func AddReaction(ctx context.Context, appID uuid.UUID, c Caller, messageID uuid.UUID, in ReactionInput) (*Reaction, error) {
+func AddReaction(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, c Caller, messageID uuid.UUID, in ReactionInput) (*Reaction, error) {
 	if n := utf8.RuneCountInString(in.Type); n < 1 || n > MaxReactionType {
 		return nil, invalid("type must be 1 to %d characters", MaxReactionType)
 	}
@@ -45,10 +47,14 @@ func AddReaction(ctx context.Context, appID uuid.UUID, c Caller, messageID uuid.
 	if ch.Frozen {
 		return nil, ErrFrozen
 	}
+	who, err := person(ctx, keys, appID, ch, user)
+	if err != nil {
+		return nil, err
+	}
 	tx := drel.MustFromContext(ctx)
 	if in.EnforceUnique {
-		rows, err := tx.Query(ctx, `DELETE FROM reactions WHERE app_id = $1 AND message_id = $2 AND user_id = $3 AND type <> $4
-			RETURNING type`, appID, messageID, string(user), in.Type)
+		rows, err := tx.Query(ctx, `DELETE FROM reactions WHERE app_id = $1 AND message_id = $2 AND coalesce(user_id, subject_id) = $3 AND type <> $4
+			RETURNING type`, appID, messageID, who, in.Type)
 		if err != nil {
 			return nil, fmt.Errorf("replace reactions: %w", err)
 		}
@@ -66,46 +72,65 @@ func AddReaction(ctx context.Context, appID uuid.UUID, c Caller, messageID uuid.
 			return nil, fmt.Errorf("replace reactions: %w", err)
 		}
 		for _, t := range removed {
-			if err := reactionEvent(ctx, appID, ch, m, user, t, events.ReactionDeleted); err != nil {
+			if err := reactionEvent(ctx, keys, appID, ch, m, who, t, events.ReactionDeleted); err != nil {
 				return nil, err
 			}
 		}
 	}
-	tag, err := tx.Exec(ctx, `INSERT INTO reactions (id, app_id, message_id, cid, user_id, type, score)
-		VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (app_id, message_id, user_id, type) WHERE user_id IS NOT NULL DO NOTHING`,
-		uuid.New(), appID, messageID, m.CID, string(user), in.Type, in.Score)
+	var tag int64
+	if ch.Record {
+		tag, err = tx.Exec(ctx, `INSERT INTO reactions (id, app_id, message_id, cid, subject_id, type, score)
+			VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (app_id, message_id, subject_id, type) WHERE subject_id IS NOT NULL DO NOTHING`,
+			uuid.New(), appID, messageID, m.CID, who, in.Type, in.Score)
+	} else {
+		tag, err = tx.Exec(ctx, `INSERT INTO reactions (id, app_id, message_id, cid, user_id, type, score)
+			VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (app_id, message_id, user_id, type) WHERE user_id IS NOT NULL DO NOTHING`,
+			uuid.New(), appID, messageID, m.CID, who, in.Type, in.Score)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("add reaction: %w", err)
 	}
 	if tag == 1 {
-		if err := reactionEvent(ctx, appID, ch, m, user, in.Type, events.ReactionNew); err != nil {
+		if err := reactionEvent(ctx, keys, appID, ch, m, who, in.Type, events.ReactionNew); err != nil {
 			return nil, err
 		}
 	}
+	by := Reactions.UserID.Eq(ptr(who))
+	if ch.Record {
+		by = Reactions.SubjectID.Eq(ptr(who))
+	}
 	r, err := drel.NewTxRepository(tx, ReactionMeta).AsNoTracking().Where(drel.And(Reactions.AppID.Eq(appID),
-		Reactions.MessageID.Eq(messageID), Reactions.UserID.Eq(ptr(string(user))), Reactions.Type.Eq(in.Type))).FirstOrNil(ctx)
+		Reactions.MessageID.Eq(messageID), by, Reactions.Type.Eq(in.Type))).FirstOrNil(ctx)
 	if err != nil || r == nil {
 		return nil, fmt.Errorf("load reaction: %w", err)
+	}
+	if ch.Record {
+		v := string(user)
+		r.UserID, r.SubjectID = &v, nil
 	}
 	return r, nil
 }
 
 // RemoveReaction removes one reaction type of a user from a message. Removing a reaction that does not exist changes nothing.
 // With a server token, as names the user.
-func RemoveReaction(ctx context.Context, appID uuid.UUID, c Caller, messageID uuid.UUID, typ string, as ids.UserID) error {
+func RemoveReaction(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, c Caller, messageID uuid.UUID, typ string, as ids.UserID) error {
 	m, ch, user, err := reactionTarget(ctx, appID, c, messageID, as, channeltypes.AddReaction)
 	if err != nil {
 		return err
 	}
-	tag, err := drel.MustFromContext(ctx).Exec(ctx, `DELETE FROM reactions WHERE app_id = $1 AND message_id = $2 AND user_id = $3 AND type = $4`,
-		appID, messageID, string(user), typ)
+	who, err := person(ctx, keys, appID, ch, user)
+	if err != nil {
+		return err
+	}
+	tag, err := drel.MustFromContext(ctx).Exec(ctx, `DELETE FROM reactions WHERE app_id = $1 AND message_id = $2
+		AND coalesce(user_id, subject_id) = $3 AND type = $4`, appID, messageID, who, typ)
 	if err != nil {
 		return fmt.Errorf("remove reaction: %w", err)
 	}
 	if tag == 0 {
 		return nil
 	}
-	return reactionEvent(ctx, appID, ch, m, user, typ, events.ReactionDeleted)
+	return reactionEvent(ctx, keys, appID, ch, m, who, typ, events.ReactionDeleted)
 }
 
 func reactionTarget(ctx context.Context, appID uuid.UUID, c Caller, messageID uuid.UUID, as ids.UserID, action channeltypes.Action) (*Message, *channels.Channel, ids.UserID, error) {
@@ -142,9 +167,22 @@ func reactionTarget(ctx context.Context, appID uuid.UUID, c Caller, messageID uu
 	return m, ch, user, nil
 }
 
-func reactionEvent(ctx context.Context, appID uuid.UUID, ch *channels.Channel, m *Message, user ids.UserID, typ string, kind events.Kind) error {
+// reactionEvent appends the event of a reaction change, and in a record channel its record row. who is the user ID,
+// or the subject ID in a record channel.
+func reactionEvent(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, ch *channels.Channel, m *Message, who, typ string, kind events.Kind) error {
+	if ch.Record {
+		rk := records.ReactionAdded
+		if kind == events.ReactionDeleted {
+			rk = records.ReactionRemoved
+		}
+		mid := m.ID()
+		if _, err := records.Append(ctx, keys, appID, m.CID, records.Row{Kind: rk, Subject: who, MessageID: &mid,
+			Data: map[string]any{"message_id": mid.String(), "type": typ}}); err != nil {
+			return err
+		}
+	}
 	_, err := events.Append(ctx, events.Event{AppID: appID, CID: m.CID, Kind: kind, MembersVersion: ch.MembersVersion,
-		Refs: map[string]string{"message_id": m.ID().String(), "user": string(user), "type": typ}})
+		Refs: map[string]string{"message_id": m.ID().String(), "user": who, "type": typ}})
 	return err
 }
 
@@ -208,12 +246,32 @@ func LoadReactions(ctx context.Context, appID uuid.UUID, list []*Message, viewer
 	if len(viewers) == 0 {
 		return out, nil
 	}
-	names := make([]string, len(viewers))
-	for i, v := range viewers {
-		names[i] = string(v)
+	// A record channel names viewers by their subjects (D-22).
+	back := map[string]ids.UserID{}
+	for _, v := range viewers {
+		back[string(v)] = v
 	}
-	rows, err = tx.Query(ctx, `SELECT message_id, user_id, type FROM reactions WHERE app_id = $1 AND message_id = ANY($2)
-		AND user_id = ANY($3) ORDER BY type`, appID, msgIDs, names)
+	recordCIDs := map[string]bool{}
+	for _, m := range list {
+		if m != nil && m.Record {
+			recordCIDs[m.CID] = true
+		}
+	}
+	for cid := range recordCIDs {
+		subjects, err := records.Subjects(ctx, appID, cid, viewers)
+		if err != nil {
+			return nil, err
+		}
+		for u, s := range subjects {
+			back[s] = u
+		}
+	}
+	names := make([]string, 0, len(back))
+	for n := range back {
+		names = append(names, n)
+	}
+	rows, err = tx.Query(ctx, `SELECT message_id, coalesce(user_id, subject_id), type FROM reactions WHERE app_id = $1 AND message_id = ANY($2)
+		AND coalesce(user_id, subject_id) = ANY($3) ORDER BY type`, appID, msgIDs, names)
 	if err != nil {
 		return nil, fmt.Errorf("own reactions: %w", err)
 	}
@@ -227,7 +285,8 @@ func LoadReactions(ctx context.Context, appID uuid.UUID, list []*Message, viewer
 		if out.own[id] == nil {
 			out.own[id] = map[ids.UserID][]string{}
 		}
-		out.own[id][ids.UserID(u)] = append(out.own[id][ids.UserID(u)], t)
+		viewer := back[u]
+		out.own[id][viewer] = append(out.own[id][viewer], t)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("own reactions: %w", err)

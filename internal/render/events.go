@@ -14,6 +14,7 @@ import (
 	"github.com/alternayte/parley/internal/events"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
+	"github.com/alternayte/parley/internal/records"
 	"github.com/alternayte/parley/internal/users"
 )
 
@@ -49,7 +50,8 @@ func Events(ctx context.Context, keys *apps.Keyring, r events.Row, viewers []ids
 				}
 				for _, v := range viewers {
 					e := base
-					e.Message = &Message{ID: id.String(), CID: r.CID, Seq: r.Seq, Type: messages.TypeDeleted,
+					empty := ""
+					e.Message = &Message{ID: id.String(), CID: r.CID, Seq: r.Seq, Type: messages.TypeDeleted, Text: &empty,
 						Attachments: []Attachment{}, Custom: json.RawMessage("{}")}
 					if err := put(v, e); err != nil {
 						return err
@@ -107,7 +109,10 @@ func Events(ctx context.Context, keys *apps.Keyring, r events.Row, viewers []ids
 			if err != nil {
 				return err
 			}
-			who := ids.UserID(r.Refs["user"])
+			who, err := RefUser(ctx, r.AppID, ch, r.Refs["user"])
+			if err != nil {
+				return err
+			}
 			set, err := Load(ctx, keys, r.AppID, ch, append(People(m), who))
 			if err != nil {
 				return err
@@ -136,7 +141,10 @@ func Events(ctx context.Context, keys *apps.Keyring, r events.Row, viewers []ids
 			if err != nil {
 				return err
 			}
-			reader := ids.UserID(r.Refs["user"])
+			reader, err := RefUser(ctx, r.AppID, ch, r.Refs["user"])
+			if err != nil || reader == "" {
+				return err // an erased reader names no one
+			}
 			set, err := Load(ctx, keys, r.AppID, ch, []ids.UserID{reader})
 			if err != nil {
 				return err
@@ -205,7 +213,10 @@ func Events(ctx context.Context, keys *apps.Keyring, r events.Row, viewers []ids
 			if err != nil {
 				return err
 			}
-			who := ids.UserID(r.Refs["member"])
+			who, err := RefUser(ctx, r.AppID, ch, r.Refs["member"])
+			if err != nil || who == "" {
+				return err // an erased member names no one
+			}
 			set, err := Load(ctx, keys, r.AppID, ch, []ids.UserID{who})
 			if err != nil {
 				return err
@@ -254,6 +265,19 @@ func Events(ctx context.Context, keys *apps.Keyring, r events.Row, viewers []ids
 		return nil
 	}()
 	return out, err
+}
+
+// RefUser maps a person in the refs of a channel event to a user ID: in a record channel the refs hold subject IDs
+// (D-22). An erased subject maps to "".
+func RefUser(ctx context.Context, appID uuid.UUID, ch *channels.Channel, ref string) (ids.UserID, error) {
+	if !ch.Record || ref == "" {
+		return ids.UserID(ref), nil
+	}
+	m, err := records.Users(ctx, appID, ch.ID().CID, []string{ref})
+	if err != nil {
+		return "", err
+	}
+	return m[ref], nil
 }
 
 // blocksOf loads the blocks of the viewers against the sender of m.

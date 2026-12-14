@@ -32,7 +32,8 @@ type Message struct {
 	CID                string                      `json:"cid"`
 	Seq                int64                       `json:"seq"`
 	Type               string                      `json:"type"`
-	Text               string                      `json:"text"`
+	Text               *string                     `json:"text" nullable:"true" doc:"Null when the record content of the message is erased"`
+	Erased             bool                        `json:"erased,omitempty" doc:"Record channels: the author is erased and the content cannot be read"`
 	User               *disclosure.ParticipantRef  `json:"user,omitempty"`
 	Mentions           []disclosure.ParticipantRef `json:"mentioned_users"`
 	ParentID           string                      `json:"parent_id,omitempty"`
@@ -58,6 +59,7 @@ func (Message) parleyPayload() {}
 
 // Set holds what rendering one channel needs: its view and the profiles of the people involved.
 type Set struct {
+	keys     *apps.Keyring
 	AppID    uuid.UUID
 	View     *disclosure.ChannelView
 	Profiles map[ids.UserID]disclosure.Profile
@@ -68,6 +70,9 @@ type Set struct {
 // LoadMessages loads what rendering the messages needs beyond the set's profiles: the reaction counts, the own
 // reactions of the viewers and the uploads of their attachments.
 func (s *Set) LoadMessages(ctx context.Context, list []*messages.Message, viewers ...ids.UserID) error {
+	if err := messages.Decrypt(ctx, s.keys, s.AppID, list...); err != nil {
+		return err
+	}
 	r, err := messages.LoadReactions(ctx, s.AppID, list, viewers)
 	if err != nil {
 		return err
@@ -84,8 +89,10 @@ func (s *Set) LoadMessages(ctx context.Context, list []*messages.Message, viewer
 			}
 		}
 	}
-	s.Uploads, err = files.GetMany(ctx, s.AppID, uploadIDs)
-	return err
+	if s.Uploads, err = files.GetMany(ctx, s.AppID, uploadIDs); err != nil {
+		return err
+	}
+	return files.OpenNames(ctx, s.keys, s.AppID, s.Uploads)
 }
 
 // Attachment is one attachment as a viewer sees it.
@@ -138,7 +145,7 @@ func Load(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, ch *channels
 	if err != nil {
 		return nil, err
 	}
-	return &Set{AppID: appID, View: view, Profiles: profiles}, nil
+	return &Set{keys: keys, AppID: appID, View: view, Profiles: profiles}, nil
 }
 
 // People returns the user IDs that messages refer to.
@@ -188,7 +195,7 @@ func (s *Set) refs(v Viewer, list []string) []disclosure.ParticipantRef {
 // Message renders one message for a viewer.
 func (s *Set) Message(v Viewer, m *messages.Message) Message {
 	out := Message{
-		ID: m.ID().String(), CID: m.CID, Seq: m.Seq, Type: m.Type, Text: m.Text,
+		ID: m.ID().String(), CID: m.CID, Seq: m.Seq, Type: m.Type, Text: &m.Text, Erased: m.Erased,
 		ShowInChannel: m.ShowInChannel, Silent: m.Silent, Revision: m.Revision, ReplyCount: m.ReplyCount,
 		Attachments: s.attachments(v, m), Preview: m.StoredPreview(), Custom: m.Custom.Object().Raw,
 		CreatedAt: m.CreatedAt(), UpdatedAt: m.UpdatedAt(), DeletedAt: m.DeletedAt,
@@ -218,8 +225,16 @@ func (s *Set) Message(v Viewer, m *messages.Message) Message {
 	if m.QuotedID != nil {
 		out.QuotedMessageID = m.QuotedID.String()
 	}
+	if m.Erased {
+		out.Text = nil
+		out.Attachments = []Attachment{}
+		out.Preview = nil
+		out.Custom = json.RawMessage("{}")
+	}
 	if m.Type == messages.TypeDeleted {
-		out.Text = ""
+		empty := ""
+		out.Text = &empty
+		out.Erased = false
 		out.Attachments = []Attachment{}
 		out.Preview = nil
 		out.Custom = json.RawMessage("{}")

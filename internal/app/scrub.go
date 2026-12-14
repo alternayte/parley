@@ -45,15 +45,18 @@ func (s *Server) scrubUpload(ctx context.Context, c *Caller, fin files.SaveInput
 		return nil, err
 	}
 	defer clean.Close()
-	if err := s.Store.Put(ctx, files.ObjectKey(app, id), clean.File, clean.Size, rec.MIME); err != nil {
+	clean.MIME = rec.MIME
+	if err := s.putObject(ctx, fin, id, clean); err != nil {
 		drop()
 		return nil, err
 	}
 	var u *files.Upload
 	err = s.DB.InApp(ctx, app, func(ctx context.Context) error {
 		var err error
-		u, err = files.MarkScrubbed(ctx, app, id, clean.Size, clean.SHA256, report)
-		return err
+		if u, err = files.MarkScrubbed(ctx, app, id, clean.Size, clean.SHA256, report, fin.Record); err != nil {
+			return err
+		}
+		return files.OpenOne(ctx, s.Keys, app, u)
 	})
 	if err != nil {
 		drop()

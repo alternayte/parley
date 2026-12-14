@@ -2,6 +2,7 @@ package db_test
 
 import (
 	"context"
+	"crypto/ed25519"
 	"encoding/json"
 	"testing"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
+	"github.com/alternayte/parley/internal/records"
 	"github.com/alternayte/parley/internal/testkit"
 	"github.com/alternayte/parley/internal/users"
 )
@@ -81,7 +83,7 @@ func TestSCN_CORE_011_RowLevelSecurityIsolatesApps(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if _, err := messages.AddReaction(ctx, a.ID(), messages.Caller{Server: true}, sent.Message.ID(),
+			if _, err := messages.AddReaction(ctx, f.Keys, a.ID(), messages.Caller{Server: true}, sent.Message.ID(),
 				messages.ReactionInput{Type: "like", UserID: user}); err != nil {
 				return err
 			}
@@ -114,6 +116,24 @@ func TestSCN_CORE_011_RowLevelSecurityIsolatesApps(t *testing.T) {
 			}
 			if _, err := channels.Create(ctx, f.Keys, a.ID(), channels.CreateInput{Type: "rls-review", ID: "p",
 				Members: []channels.MemberInput{{UserID: user, Party: "author"}}}); err != nil {
+				return err
+			}
+			recCfg := channeltypes.DefaultPolicyConfig()
+			recCfg.Features.Search = true
+			if _, err := channeltypes.Create(ctx, a.ID(), channeltypes.Input{Name: "rls-record", Config: recCfg, Record: true,
+				PolicyTemplateID: &id}); err != nil {
+				return err
+			}
+			rc, err := channels.Create(ctx, f.Keys, a.ID(), channels.CreateInput{Type: "rls-record", ID: "r",
+				Members: []channels.MemberInput{{UserID: user, Party: "author"}}})
+			if err != nil {
+				return err
+			}
+			if _, err := messages.Send(ctx, f.Keys, a.ID(), messages.Caller{Server: true}, messages.SendInput{CID: rc.Channel.CID(),
+				UserID: user, Text: "record"}); err != nil {
+				return err
+			}
+			if _, err := records.AnchorHead(ctx, a.ID(), string(rc.Channel.CID()), ed25519.NewKeyFromSeed(make([]byte, ed25519.SeedSize))); err != nil {
 				return err
 			}
 			if err := audit.App(ctx, a.ID(), "server", "test.row", "rls", nil); err != nil {

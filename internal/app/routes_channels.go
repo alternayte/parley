@@ -309,7 +309,7 @@ func (s *Server) channelRoutes(api huma.API) {
 						return err
 					}
 				}
-				if _, err := channels.Update(ctx, c.App.ID(), in.cid(), channels.Patch{Name: in.Body.Name, Image: in.Body.Image,
+				if _, err := channels.Update(ctx, s.Keys, c.App.ID(), in.cid(), channels.Patch{Name: in.Body.Name, Image: in.Body.Image,
 					Custom: in.Body.Custom, Frozen: in.Body.Frozen}, c.UserID); err != nil {
 					return err
 				}
@@ -326,7 +326,7 @@ func (s *Server) channelRoutes(api huma.API) {
 				if _, err := loadChannel(ctx, c, in.cid(), channeltypes.DeleteChannel); err != nil {
 					return err
 				}
-				return channels.SoftDelete(ctx, c.App.ID(), in.cid(), c.UserID)
+				return channels.SoftDelete(ctx, s.Keys, c.App.ID(), in.cid(), c.UserID)
 			})
 		})
 	handle(s, api, needAppCaller, huma.Operation{OperationID: "truncateChannel", Method: http.MethodPost, Path: "/v1/channels/{type}/{id}/truncate",
@@ -380,7 +380,7 @@ func (s *Server) channelRoutes(api huma.API) {
 						return err
 					}
 				}
-				ch, err := channels.AddMembers(ctx, c.App.ID(), in.cid(), list, c.UserID)
+				ch, err := channels.AddMembers(ctx, s.Keys, c.App.ID(), in.cid(), list, c.UserID)
 				if err != nil {
 					return err
 				}
@@ -400,7 +400,7 @@ func (s *Server) channelRoutes(api huma.API) {
 				if _, err := loadChannel(ctx, c, in.cid(), action); err != nil {
 					return err
 				}
-				_, err := channels.RemoveMembers(ctx, c.App.ID(), in.cid(), []ids.UserID{ids.UserID(in.UserID)}, c.UserID)
+				_, err := channels.RemoveMembers(ctx, s.Keys, c.App.ID(), in.cid(), []ids.UserID{ids.UserID(in.UserID)}, c.UserID)
 				return err
 			})
 		})
@@ -425,7 +425,7 @@ func (s *Server) channelRoutes(api huma.API) {
 						return NewProblem("forbidden", "in a policy channel, channel roles change with a server token", "")
 					}
 				}
-				if _, err := channels.SetRole(ctx, c.App.ID(), in.cid(), ids.UserID(in.UserID), in.Body.ChannelRole, c.UserID); err != nil {
+				if _, err := channels.SetRole(ctx, s.Keys, c.App.ID(), in.cid(), ids.UserID(in.UserID), in.Body.ChannelRole, c.UserID); err != nil {
 					return err
 				}
 				out.Body.Members, err = s.renderMembers(ctx, c, ch)
@@ -462,7 +462,7 @@ func (s *Server) channelRoutes(api huma.API) {
 				if err != nil {
 					return err
 				}
-				if out.Body.LastReadSeq, err = messages.MarkRead(ctx, c.App.ID(), in.cid(), c.UserID, in.Body.Seq, visible); err != nil {
+				if out.Body.LastReadSeq, err = messages.MarkRead(ctx, s.Keys, c.App.ID(), in.cid(), c.UserID, in.Body.Seq, visible); err != nil {
 					return err
 				}
 				out.Body.TotalUnreadCount, _, err = unreadTotal(ctx, c)

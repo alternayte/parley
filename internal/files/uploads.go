@@ -44,6 +44,9 @@ type SaveInput struct {
 	Body    io.Reader
 	MaxSize int64
 	Allowed []string // MIME types or "type/*"; empty allows every type
+	// Record is the uploader's subject and content key in a record channel: the row names the subject and the
+	// names, the report and the object are encrypted (§10.1).
+	Record *RecordKey
 }
 
 // Received is an upload body in a temporary file, with its size, SHA-256 and sniffed type. Close removes the file.
@@ -134,14 +137,25 @@ func ObjectKey(appID, id uuid.UUID) string { return "uploads/" + appID.String() 
 // Insert stores the row of an upload whose object is in the store. It runs in the app transaction of ctx.
 func Insert(ctx context.Context, in SaveInput, id uuid.UUID, r *Received, scrub string) (*Upload, error) {
 	name := CleanName(in.Name)
-	var user *string
-	if in.UserID != "" {
+	original, display := name, name
+	var user, subject *string
+	if in.Record != nil {
+		var err error
+		if original, err = sealField(in.Record.Key, in.AppID, id, "original_name", name); err != nil {
+			return nil, err
+		}
+		if display, err = sealField(in.Record.Key, in.AppID, id, "display_name", name); err != nil {
+			return nil, err
+		}
+		subject = &in.Record.Subject
+	} else if in.UserID != "" {
 		v := string(in.UserID)
 		user = &v
 	}
-	if _, err := drel.MustFromContext(ctx).Exec(ctx, `INSERT INTO uploads (id, app_id, cid, user_id, object_key, mime, size, sha256,
-		original_name, display_name, scrub, scrub_report, encrypted) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9, $10, '', false)`,
-		id, in.AppID, string(in.CID), user, ObjectKey(in.AppID, id), r.MIME, r.Size, r.SHA256, name, scrub); err != nil {
+	if _, err := drel.MustFromContext(ctx).Exec(ctx, `INSERT INTO uploads (id, app_id, cid, user_id, subject_id, object_key, mime, size, sha256,
+		original_name, display_name, scrub, scrub_report, encrypted) VALUES ($1, $2, $3, $4, $12, $5, $6, $7, $8, $9, $10, $11, '', $13)`,
+		id, in.AppID, string(in.CID), user, ObjectKey(in.AppID, id), r.MIME, r.Size, r.SHA256, original, display, scrub,
+		subject, in.Record != nil); err != nil {
 		return nil, fmt.Errorf("insert upload: %w", err)
 	}
 	return Get(ctx, in.AppID, id)
@@ -157,7 +171,7 @@ func Get(ctx context.Context, appID, id uuid.UUID) (*Upload, error) {
 	if u == nil {
 		return nil, ErrNotFound
 	}
-	return u, nil
+	return u, hydrate(ctx, appID, u)
 }
 
 // GetMany returns the uploads among the IDs, keyed by ID.
@@ -174,7 +188,7 @@ func GetMany(ctx context.Context, appID uuid.UUID, list []uuid.UUID) (map[uuid.U
 	for _, u := range rows {
 		out[u.ID()] = u
 	}
-	return out, nil
+	return out, hydrate(ctx, appID, rows...)
 }
 
 // Attachable reports whether an upload may be attached: its scrub is done or not needed (SI-06).
@@ -199,9 +213,17 @@ func ReceiveFile(name string) (*Received, error) {
 }
 
 // MarkScrubbed stores the result of a scrub: the clean size and hash, the report, and the state done.
-func MarkScrubbed(ctx context.Context, appID, id uuid.UUID, size int64, sha string, r Report) (*Upload, error) {
+// In a record channel the report is encrypted with the uploader's content key.
+func MarkScrubbed(ctx context.Context, appID, id uuid.UUID, size int64, sha string, r Report, rec *RecordKey) (*Upload, error) {
+	report := r.JSON()
+	if rec != nil {
+		var err error
+		if report, err = sealField(rec.Key, appID, id, "scrub_report", report); err != nil {
+			return nil, err
+		}
+	}
 	if _, err := drel.MustFromContext(ctx).Exec(ctx, `UPDATE uploads SET scrub = $3, scrub_report = $4, size = $5, sha256 = $6, updated_at = now()
-		WHERE app_id = $1 AND id = $2`, appID, id, ScrubDone, r.JSON(), size, sha); err != nil {
+		WHERE app_id = $1 AND id = $2`, appID, id, ScrubDone, report, size, sha); err != nil {
 		return nil, fmt.Errorf("mark upload scrubbed: %w", err)
 	}
 	return Get(ctx, appID, id)
