@@ -348,3 +348,52 @@ func TestSCN_CHAT_001_Users(t *testing.T) {
 		return err
 	})
 }
+
+func TestSCN_CHAT_007_Threads(t *testing.T) {
+	f := testkit.NewFixture(t)
+	cid := group(t, f, "th1", "ana", "ben")
+	parent := send(t, f, ana, messages.SendInput{CID: cid, Text: "parent"}).Message
+	pid := parent.ID()
+	send(t, f, ana, messages.SendInput{CID: cid, Text: "r1", ParentID: &pid})
+	send(t, f, ben, messages.SendInput{CID: cid, Text: "r2", ParentID: &pid})
+	shown := send(t, f, ben, messages.SendInput{CID: cid, Text: "r3", ParentID: &pid, ShowInChannel: true}).Message
+	f.Must(t, func(ctx context.Context) error {
+		p, err := messages.Get(ctx, f.Acme.ID(), pid)
+		if err != nil {
+			return err
+		}
+		if p.ReplyCount != 3 || len(p.ThreadParticipants) != 2 {
+			return fmt.Errorf("reply_count %d, participants %v", p.ReplyCount, p.ThreadParticipants)
+		}
+		replies, err := messages.Replies(ctx, f.Acme.ID(), p, 0, 50)
+		if err != nil {
+			return err
+		}
+		if len(replies) != 3 || replies[0].Text != "r1" || replies[2].Text != "r3" {
+			return fmt.Errorf("replies: %d", len(replies))
+		}
+		ch, err := channels.Get(ctx, f.Acme.ID(), cid)
+		if err != nil {
+			return err
+		}
+		items, err := messages.History(ctx, f.Acme.ID(), ch, messages.Page{}, nil)
+		if err != nil {
+			return err
+		}
+		var texts []string
+		for _, it := range items {
+			if it.Message != nil {
+				texts = append(texts, it.Message.Text)
+			}
+		}
+		if fmt.Sprint(texts) != "[r3 parent]" || items[0].Message.ID() != shown.ID() {
+			return fmt.Errorf("channel history: %v", texts)
+		}
+		// A reply to a reply is refused: threads have one level.
+		rid := shown.ID()
+		if _, err := messages.Send(ctx, f.Acme.ID(), ana, messages.SendInput{CID: cid, Text: "x", ParentID: &rid}); !errors.Is(err, messages.ErrInvalid) {
+			return fmt.Errorf("reply to reply: %v", err)
+		}
+		return nil
+	})
+}
