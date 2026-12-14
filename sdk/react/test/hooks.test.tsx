@@ -33,7 +33,19 @@ function message(seq: number, text: string, extra: Partial<Message> = {}): Messa
 function item(cid: string, lastSeq: number): ChannelItem {
   const [type, id] = cid.split(":") as [string, string];
   return {
-    channel: { cid, type, id, name: id, created_at: "", updated_at: "", custom: {}, frozen: false, last_seq: lastSeq, member_count: 2 },
+    channel: {
+      cid,
+      type,
+      id,
+      name: id,
+      created_at: "",
+      updated_at: "",
+      custom: {},
+      frozen: false,
+      last_seq: lastSeq,
+      member_count: 2,
+      record: false,
+    },
     members: [
       { user: ana, channel_role: "member", joined_at: "" },
       { user: ben, channel_role: "member", joined_at: "" },
