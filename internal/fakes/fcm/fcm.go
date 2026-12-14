@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -38,15 +39,29 @@ type Server struct {
 	granted map[string]bool
 }
 
-// New starts a fake FCM for one project.
+// New starts a fake FCM for one project on a loopback port.
 func New() *Server {
+	s := newServer()
+	s.Server = httptest.NewServer(http.HandlerFunc(s.serve))
+	return s
+}
+
+// Serve starts a fake FCM on a listener (parley fake serve).
+func Serve(l net.Listener) *Server {
+	s := newServer()
+	s.Server = httptest.NewUnstartedServer(http.HandlerFunc(s.serve))
+	_ = s.Listener.Close()
+	s.Listener = l
+	s.Start()
+	return s
+}
+
+func newServer() *Server {
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		panic(err)
 	}
-	s := &Server{ProjectID: "parley-test", key: key, errors: map[string]string{}, granted: map[string]bool{}}
-	s.Server = httptest.NewServer(http.HandlerFunc(s.serve))
-	return s
+	return &Server{ProjectID: "parley-test", key: key, errors: map[string]string{}, granted: map[string]bool{}}
 }
 
 // ServiceAccount returns the JSON key file of the service account that the fake accepts. A wrong one has a key

@@ -46,7 +46,9 @@ func TestSCN_NTF_008_ExactlyOnce(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		defer func() { _, _ = admin.Exec(ctx, `DROP TRIGGER fail_after_event ON parley.event_log; DROP FUNCTION parley.fail_after_event()`) }()
+		defer func() {
+			_, _ = admin.Exec(ctx, `DROP TRIGGER fail_after_event ON parley.event_log; DROP FUNCTION parley.fail_after_event()`)
+		}()
 		if r := ana.do("POST", "/v1/channels/messaging/fail/messages", map[string]any{"text": "lost"}); r.Status != http.StatusInternalServerError {
 			t.Fatalf("the failing send answers %d %s", r.Status, r.Body)
 		}

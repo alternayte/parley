@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -35,16 +36,29 @@ type sub struct {
 // Server is a running push service.
 type Server struct {
 	*httptest.Server
+	// Base is the address in subscription endpoints; default the server URL.
+	Base    string
 	mu      sync.Mutex
 	subs    map[string]sub
 	answers map[string]int
 	log     []Delivery
 }
 
-// New starts the mock.
+// New starts the mock on a loopback port.
 func New() *Server {
 	s := &Server{subs: map[string]sub{}, answers: map[string]int{}}
 	s.Server = httptest.NewServer(http.HandlerFunc(s.serve))
+	s.Base = s.URL
+	return s
+}
+
+// Serve starts the mock on a listener; base is the address that browsers' subscriptions name (parley fake serve).
+func Serve(l net.Listener, base string) *Server {
+	s := &Server{subs: map[string]sub{}, answers: map[string]int{}, Base: base}
+	s.Server = httptest.NewUnstartedServer(http.HandlerFunc(s.serve))
+	_ = s.Listener.Close()
+	s.Listener = l
+	s.Start()
 	return s
 }
 
@@ -60,7 +74,7 @@ func (s *Server) Subscribe() (string, map[string]any) {
 	s.mu.Lock()
 	s.subs[id] = sub{key: key, auth: auth}
 	s.mu.Unlock()
-	return id, map[string]any{"endpoint": s.URL + "/push/" + id, "keys": map[string]string{
+	return id, map[string]any{"endpoint": s.Base + "/push/" + id, "keys": map[string]string{
 		"p256dh": base64.RawURLEncoding.EncodeToString(key.PublicKey().Bytes()),
 		"auth":   base64.RawURLEncoding.EncodeToString(auth)}}
 }

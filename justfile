@@ -56,6 +56,10 @@ build: web
 image tag="ghcr.io/alternayte/parley:latest":
     docker build --build-arg VERSION="$(git describe --tags --always --dirty)" -t {{tag}} .
 
+# The test fakes image (parley fake serve) for deploy/compose.fakes.yaml.
+image-fakes tag="ghcr.io/alternayte/parley:fakes":
+    docker build --target fakes --build-arg VERSION="$(git describe --tags --always --dirty)" -t {{tag}} .
+
 # Starts the Compose stack with a fresh image.
 up: image
     docker compose -f deploy/compose.yaml up -d --no-build
@@ -91,7 +95,7 @@ nightly:
     PARLEY_NIGHTLY=1 go test -race -count=1 -timeout 20m -run 'TestSCN_INT_001_Webhooks' ./internal/app/
 
 # Layer E: the Compose stack, the TypeScript client flows and Playwright.
-e2e: image
+e2e: image image-fakes
     bun run --cwd sdk/client build
     bun run --cwd sdk/widget build
     bun run --cwd sdk/react build

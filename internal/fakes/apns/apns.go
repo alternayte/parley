@@ -6,10 +6,12 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -45,8 +47,28 @@ type Server struct {
 	log     []Delivery
 }
 
-// New starts a fake APNs with a new provider key.
+// New starts a fake APNs with a new provider key on a loopback port, with the test certificate of httptest.
 func New() *Server {
+	s := newServer()
+	s.Server = httptest.NewUnstartedServer(http.HandlerFunc(s.serve))
+	s.EnableHTTP2 = true
+	s.StartTLS()
+	return s
+}
+
+// Serve starts a fake APNs on a listener with a server certificate (parley fake serve).
+func Serve(l net.Listener, cert tls.Certificate) *Server {
+	s := newServer()
+	s.Server = httptest.NewUnstartedServer(http.HandlerFunc(s.serve))
+	_ = s.Listener.Close()
+	s.Listener = l
+	s.TLS = &tls.Config{Certificates: []tls.Certificate{cert}}
+	s.EnableHTTP2 = true
+	s.StartTLS()
+	return s
+}
+
+func newServer() *Server {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		panic(err)
@@ -55,13 +77,12 @@ func New() *Server {
 	if err != nil {
 		panic(err)
 	}
-	s := &Server{KeyID: "KEY1234567", TeamID: "TEAM123456", pub: &key.PublicKey, answers: map[string]Answer{},
+	return &Server{KeyID: "KEY1234567", TeamID: "TEAM123456", pub: &key.PublicKey, answers: map[string]Answer{},
 		KeyP8: string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}))}
-	s.Server = httptest.NewUnstartedServer(http.HandlerFunc(s.serve))
-	s.EnableHTTP2 = true
-	s.StartTLS()
-	return s
 }
+
+// WrongKey returns a .p8 key that the fake refuses, for a wrong-credentials test.
+func WrongKey() string { return newServer().KeyP8 }
 
 // Answer scripts the answer for a device token.
 func (s *Server) Answer(token string, a Answer) {

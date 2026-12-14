@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
 import {
   call,
+  deleteInstanceEmailSettings,
   getDeadDeliveries,
+  getInstanceEmailSettings,
   getInstanceSettings,
   getInstanceStatus,
   listApps,
   replayDeliveries,
+  setInstanceEmailSettings,
+  testInstanceEmailSettings,
   updateInstanceSettings,
   type AppView,
   type Diagnosis,
@@ -13,6 +17,7 @@ import {
 } from "../api";
 import { t, tf } from "../copy";
 import { ErrorText, useAction } from "../ui";
+import { EmailSettingsForm } from "./Notify";
 
 /** Instance admin: diagnostics of every dependency (§17), instance settings, and dead deliveries with replay. */
 export function InstancePage() {
@@ -161,6 +166,15 @@ export function InstancePage() {
           <ErrorText error={save.error} />
         </form>
       )}
+
+      <h2>{t("email.instanceTitle")}</h2>
+      <p className="sub">{t("email.instanceIntro")}</p>
+      <EmailSettingsForm
+        load={() => call(getInstanceEmailSettings())}
+        save={(body) => call(setInstanceEmailSettings({ body }))}
+        test={(to) => call(testInstanceEmailSettings({ body: { to } }))}
+        remove={() => call(deleteInstanceEmailSettings())}
+      />
 
       <h2>{t("instance.dead")}</h2>
       <p className="sub">{t("instance.deadIntro")}</p>

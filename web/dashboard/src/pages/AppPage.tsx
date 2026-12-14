@@ -8,11 +8,13 @@ import {
   listAppSettingsHistory,
   revokeAppSecret,
   revokeAppTokens,
+  testAppJwks,
   updateApp,
   updateAppSettings,
   type AccountOutBody,
   type AddSecretOutBody,
   type AppView,
+  type JwksTestResult,
   type SecretView,
   type SettingChangeView,
   type TokenOutBody,
@@ -21,6 +23,7 @@ import { t } from "../copy";
 import { CopyValue, ErrorText, Link, useAction } from "../ui";
 import { ChannelsPage } from "./Channels";
 import { HooksPage } from "./Hooks";
+import { NotifyPage } from "./Notify";
 import { PoliciesPage } from "./Policies";
 import { PolicyEditorPage } from "./PolicyEditor";
 import { WebhooksPage } from "./Webhooks";
@@ -65,12 +68,38 @@ export function AppPage({ id, account, section, sub }: { id: string; account: Ac
           require_token_expiry: form.get("require_expiry") === "on",
           max_user_token_ttl_s: Number(form.get("max_ttl")),
           client_channel_creation: String(form.get("client_creation")),
+          push_mode: String(form.get("push_mode")),
+          email_mode: String(form.get("email_mode")),
         },
       }),
     );
     setApp(a);
     setHistory((await call(listAppSettingsHistory({ path }))).changes ?? []);
     setNotice(t("app.saved"));
+  });
+  const [jwksResult, setJwksResult] = useState<JwksTestResult>();
+  const saveJwks = useAction(async (form: FormData) => {
+    const v = (name: string) => String(form.get(name) ?? "").trim();
+    const a = await call(
+      updateAppSettings({
+        path,
+        body: {
+          jwks: {
+            enabled: form.get("jwks_enabled") === "on",
+            url: v("jwks_url"),
+            issuer: v("jwks_issuer"),
+            audience: v("jwks_audience"),
+            user_id_claim: v("jwks_claim"),
+          },
+        },
+      }),
+    );
+    setApp(a);
+    setHistory((await call(listAppSettingsHistory({ path }))).changes ?? []);
+    setNotice(t("app.saved"));
+  });
+  const testJwks = useAction(async (url: string) => {
+    setJwksResult(await call(testAppJwks({ path, body: { url } })));
   });
   const makeToken = useAction(async (form: FormData) => {
     setToken(await call(createDevUserToken({ path, body: { user_id: String(form.get("user_id")).trim() } })));
@@ -165,11 +194,83 @@ export function AppPage({ id, account, section, sub }: { id: string; account: Ac
                 <option value="off">{t("app.clientCreation.off")}</option>
               </select>
             </label>
+            <label>
+              {t("app.pushMode")}
+              <select name="push_mode" defaultValue={s.push_mode}>
+                <option value="builtin">{t("app.mode.builtin")}</option>
+                <option value="delegate">{t("app.mode.delegate")}</option>
+                <option value="off">{t("app.mode.off")}</option>
+              </select>
+            </label>
+            <label>
+              {t("app.emailMode")}
+              <select name="email_mode" defaultValue={s.email_mode}>
+                <option value="builtin">{t("app.mode.builtin")}</option>
+                <option value="delegate">{t("app.mode.delegate")}</option>
+                <option value="off">{t("app.mode.off")}</option>
+              </select>
+            </label>
             <button type="submit" disabled={saveSettings.busy}>
               {t("app.save")}
             </button>
             <ErrorText error={saveSettings.error} />
           </form>
+
+          <h2>{t("app.jwks")}</h2>
+          <p className="note">{t("app.jwksNote")}</p>
+          <form onSubmit={(e) => (e.preventDefault(), saveJwks.run(new FormData(e.currentTarget)))}>
+            <label className="check">
+              <input type="checkbox" name="jwks_enabled" defaultChecked={s.jwks?.enabled} /> {t("app.jwksEnabled")}
+            </label>
+            <label>
+              {t("app.jwksURL")}
+              <input
+                name="jwks_url"
+                type="url"
+                defaultValue={s.jwks?.url ?? ""}
+                placeholder="https://id.example.com/.well-known/jwks.json"
+              />
+            </label>
+            <label>
+              {t("app.jwksIssuer")}
+              <input name="jwks_issuer" defaultValue={s.jwks?.issuer ?? ""} />
+            </label>
+            <label>
+              {t("app.jwksAudience")}
+              <input name="jwks_audience" defaultValue={s.jwks?.audience ?? ""} />
+            </label>
+            <label>
+              {t("app.jwksClaim")}
+              <input name="jwks_claim" defaultValue={s.jwks?.user_id_claim ?? ""} placeholder="sub" />
+            </label>
+            <div className="actions">
+              <button type="submit" disabled={saveJwks.busy}>
+                {t("app.jwksSave")}
+              </button>
+              <button
+                type="button"
+                disabled={testJwks.busy}
+                onClick={(e) => {
+                  const url = (e.currentTarget.form?.elements.namedItem("jwks_url") as HTMLInputElement | null)?.value ?? "";
+                  void testJwks.run(url.trim());
+                }}
+              >
+                {t("app.jwksTest")}
+              </button>
+            </div>
+            <ErrorText error={saveJwks.error ?? testJwks.error} />
+          </form>
+          {jwksResult &&
+            (jwksResult.ok ? (
+              <p className="ok" role="status">
+                {jwksResult.detail}
+              </p>
+            ) : (
+              <div className="problems" role="alert">
+                <b>{jwksResult.detail}</b>
+                {jwksResult.next_action && <p>{jwksResult.next_action}</p>}
+              </div>
+            ))}
 
           <h2>{t("app.devToken")}</h2>
           <p className="note">{t("app.devTokenNote")}</p>
@@ -245,6 +346,7 @@ export function AppPage({ id, account, section, sub }: { id: string; account: Ac
       ? [
           { to: `${base}/webhooks`, label: t("nav.webhooks"), on: section === "webhooks" },
           { to: `${base}/hooks`, label: t("nav.hooks"), on: section === "hooks" },
+          { to: `${base}/notify`, label: t("nav.notify"), on: section === "notify" },
         ]
       : []),
   ];
@@ -261,6 +363,8 @@ export function AppPage({ id, account, section, sub }: { id: string; account: Ac
       <WebhooksPage app={app} />
     ) : section === "hooks" && admin ? (
       <HooksPage app={app} />
+    ) : section === "notify" && admin ? (
+      <NotifyPage app={app} />
     ) : null;
   return (
     <div className="app">

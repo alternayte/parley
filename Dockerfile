@@ -30,7 +30,11 @@ COPY --from=web /src/internal/app/ui/dist internal/app/ui/dist
 ARG VERSION=dev
 RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X github.com/alternayte/parley/internal/app.Version=${VERSION}" -o /out/parley ./cmd/parley
 
-FROM debian:bookworm-slim
+# The test fakes of §24.4 (parley fake serve) for the e2e stack and local trials; never in the release image.
+FROM server AS server-fakes
+RUN CGO_ENABLED=0 go build -tags fakes -trimpath -ldflags "-s -w -X github.com/alternayte/parley/internal/app.Version=${VERSION}" -o /out/parley ./cmd/parley
+
+FROM debian:bookworm-slim AS runtime
 # postgresql-client-17 (PGDG) gives parley backup and restore the pg_dump of the server's major version.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates libimage-exiftool-perl qpdf wget postgresql-common \
@@ -39,6 +43,16 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --system --uid 10001 --home-dir /data --shell /usr/sbin/nologin parley \
  && mkdir -p /data && chown parley /data
+
+FROM runtime AS fakes
+RUN mkdir -p /fakes && chown parley /fakes
+COPY --from=server-fakes /out/parley /usr/local/bin/parley
+USER parley
+EXPOSE 9100 9101 9102 9103
+HEALTHCHECK --interval=5s --timeout=3s --retries=10 CMD wget -q --spider http://localhost:9100/healthz || exit 1
+ENTRYPOINT ["parley", "fake", "serve"]
+
+FROM runtime
 COPY --from=server /out/parley /usr/local/bin/parley
 USER parley
 WORKDIR /data

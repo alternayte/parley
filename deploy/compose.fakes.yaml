@@ -1,0 +1,46 @@
+# Test services for the e2e stack and for trials without real push services or a mail server: the fake APNs, FCM
+# and Web Push of `parley fake serve` (image target fakes, never a release image) and Mailpit.
+#   docker compose -f deploy/compose.yaml -f deploy/compose.fakes.yaml up -d
+# The control API of the fakes is on PARLEY_FAKES_PORT (default 9100): GET /apns/credentials,
+# GET /fcm/service-account, POST /webpush/subscribe, GET /deliveries. Mailpit shows mail on PARLEY_MAILPIT_PORT
+# (default 8025); set the instance SMTP settings to host mailpit, port 1025, tls none.
+services:
+  fakes:
+    image: ${PARLEY_FAKES_IMAGE:-ghcr.io/alternayte/parley:fakes}
+    command: ["--hosts", "fakes,localhost", "--ca-out", "/fakes/ca.pem", "--base", "http://fakes"]
+    volumes:
+      - fakes:/fakes
+    ports:
+      - "${PARLEY_FAKES_PORT:-9100}:9100"
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "${PARLEY_MAILPIT_PORT:-8025}:8025"
+
+  parley:
+    depends_on:
+      fakes:
+        condition: service_healthy
+    environment:
+      PARLEY_APNS_URL: https://fakes:9101
+      PARLEY_FCM_URL: http://fakes:9102
+      PARLEY_FCM_TOKEN_URL: http://fakes:9102/token
+      PARLEY_EXTRA_CA_FILE: /fakes/ca.pem
+    volumes:
+      - fakes:/fakes:ro
+
+  parley-2:
+    depends_on:
+      fakes:
+        condition: service_healthy
+    environment:
+      PARLEY_APNS_URL: https://fakes:9101
+      PARLEY_FCM_URL: http://fakes:9102
+      PARLEY_FCM_TOKEN_URL: http://fakes:9102/token
+      PARLEY_EXTRA_CA_FILE: /fakes/ca.pem
+    volumes:
+      - fakes:/fakes:ro
+
+volumes:
+  fakes:

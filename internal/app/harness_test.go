@@ -27,7 +27,7 @@ import (
 type node struct {
 	S     *app.Server
 	URL   string
-	Stop  func() // stops the node like a shutdown; the test cleanup calls it too
+	Stop  func()      // stops the node like a shutdown; the test cleanup calls it too
 	block atomic.Bool // drops NOTIFY wake-ups on this node (SCN-RT-003)
 }
 

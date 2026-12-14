@@ -10,6 +10,9 @@ export const project = process.env.PARLEY_E2E_PROJECT ?? "parley-e2e";
 export const node1 = process.env.PARLEY_E2E_URL ?? "http://localhost:18080";
 export const node2 = process.env.PARLEY_E2E_URL_2 ?? "http://localhost:18090";
 export const exampleOrigin = "http://localhost:5173";
+/** The control API of the fake APNs, FCM and Web Push, and the Mailpit API (deploy/compose.fakes.yaml). */
+export const fakes = process.env.PARLEY_E2E_FAKES ?? "http://localhost:19100";
+export const mailpit = process.env.PARLEY_E2E_MAILPIT ?? "http://localhost:18025";
 /** The example apps and the ports their servers use in the specs. */
 export const examples = {
   plain: { dir: "examples/plain-html", origin: "http://localhost:5173" },
@@ -20,11 +23,15 @@ export const statePath = join(root, "tests/e2e/.state/state.json");
 
 /** Runs `docker compose` for the e2e project. */
 export function compose(args: string[], input?: string): string {
-  return execFileSync("docker", ["compose", "-p", project, "-f", join(root, "deploy/compose.yaml"), ...args], {
-    encoding: "utf8",
-    input,
-    stdio: ["pipe", "pipe", "pipe"],
-  });
+  return execFileSync(
+    "docker",
+    ["compose", "-p", project, "-f", join(root, "deploy/compose.yaml"), "-f", join(root, "deploy/compose.fakes.yaml"), ...args],
+    {
+      encoding: "utf8",
+      input,
+      stdio: ["pipe", "pipe", "pipe"],
+    },
+  );
 }
 
 /** Runs the parley CLI inside node 1 with the stack's connection settings. */
@@ -111,6 +118,8 @@ export function psql(sql: string): Promise<string> {
         project,
         "-f",
         join(root, "deploy/compose.yaml"),
+        "-f",
+        join(root, "deploy/compose.fakes.yaml"),
         "exec",
         "-T",
         "postgres",
