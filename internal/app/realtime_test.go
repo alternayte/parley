@@ -291,7 +291,14 @@ func TestSCN_RT_006_SlowConsumer(t *testing.T) {
 	f := testkit.NewFixture(t)
 	n := startNode(t, f.Env, "all", nil)
 	srv := n.server(t, f.Acme)
-	srv.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": "messaging", "id": "slow", "members": members("ana", "ben")})
+	// Messages of 20,000 characters: 2,000 events are 40 MB, far more than the kernel's socket buffers hold, so the
+	// node's send queue must overflow.
+	var cfg map[string]any
+	srv.must(http.StatusOK, "GET", "/v1/channel-types-defaults", nil).Decode(t, &cfg)
+	delete(cfg, "$schema")
+	cfg["max_message_length"] = 20000
+	srv.must(http.StatusCreated, "POST", "/v1/channel-types", map[string]any{"name": "big", "config": cfg})
+	srv.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": "big", "id": "slow", "members": members("ana", "ben")})
 
 	// A raw WebSocket client: it upgrades, authenticates and then reads nothing.
 	u, _ := url.Parse(n.URL)
@@ -322,13 +329,13 @@ func TestSCN_RT_006_SlowConsumer(t *testing.T) {
 	}
 
 	ana := n.user(t, f.Acme, testkit.ID("ana"))
-	text := strings.Repeat("y", 5000)
+	text := strings.Repeat("y", 20000)
 	var wg sync.WaitGroup
 	work := make(chan struct{})
 	for range 25 {
 		wg.Go(func() {
 			for range work {
-				if r := ana.do("POST", "/v1/channels/messaging/slow/messages", map[string]any{"text": text}); r.Status != http.StatusOK {
+				if r := ana.do("POST", "/v1/channels/big/slow/messages", map[string]any{"text": text}); r.Status != http.StatusOK {
 					t.Errorf("send: %d %s", r.Status, r.Body)
 				}
 			}
