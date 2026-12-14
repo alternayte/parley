@@ -100,7 +100,7 @@ test("SCN-DSC-001 a template made through the API appears in the dashboard edito
 
 test("SCN-DSC-014 view-as shows the JSON that the member's client gets and writes an audit row", async ({ page }) => {
   await signInDashboard(page);
-  const before = Number(await psql(`SELECT count(*) FROM audit_log WHERE action = 'channel.view_as' AND target = '${cid}'`));
+  const before = Number(await psql(`SELECT count(*) FROM parley.audit_log WHERE action = 'channel.view_as' AND target = '${cid}'`));
   await page.goto(`${node1}/apps/${state().acme.id}/channels`);
   await page
     .getByRole("row", { name: new RegExp(cid) })
@@ -118,6 +118,6 @@ test("SCN-DSC-014 view-as shows the JSON that the member's client gets and write
     headers: { Authorization: `Bearer ${userToken(state().acme, people.ana.id)}`, "Parley-Api-Key": state().acme.api_key },
   });
   expect(shown).toEqual((await own.json()) as Record<string, unknown>);
-  const after = Number(await psql(`SELECT count(*) FROM audit_log WHERE action = 'channel.view_as' AND target = '${cid}'`));
+  const after = Number(await psql(`SELECT count(*) FROM parley.audit_log WHERE action = 'channel.view_as' AND target = '${cid}'`));
   expect(after).toBeGreaterThan(before);
 });

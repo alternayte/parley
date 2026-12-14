@@ -181,16 +181,19 @@ test("SCN-CHAT-014 sync returns the missed events in order with a new cursor; an
   type SyncBody = { events: { type: string; seq?: number; message?: { id: string; text: string } }[]; cursor: string };
   const res = await userCall<SyncBody>(acme, b, "POST", "/v1/sync", { channel_cids: [cid], cursor });
   expect(res.status).toBe(200);
-  expect(res.body.events.map((e) => e.type)).toEqual([
+  // The cursor of connection.ok comes from node 2's tailer, which can be behind a commit of a moment ago. Sync then
+  // repeats events from before the disconnect (at-least-once; the client drops what it has). Leave those out.
+  const events = res.body.events.filter((e) => !((e.type === "reaction.new" || e.type === "message.new") && e.message?.id === first.id));
+  expect(events.map((e) => e.type)).toEqual([
     ...Array(10).fill("message.new"),
     "message.updated",
     "message.updated",
     "reaction.deleted",
     "member.added",
   ]);
-  expect(res.body.events.slice(0, 10).map((e) => e.message!.id)).toEqual(sent);
-  expect(res.body.events.slice(0, 10).map((e) => e.seq)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-  expect(res.body.events[10].message!.text).toBe("edit 1");
+  expect(events.slice(0, 10).map((e) => e.message!.id)).toEqual(sent);
+  expect(events.slice(0, 10).map((e) => e.seq)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  expect(events[10].message!.text).toBe("edit 1");
   expect(res.body.cursor).not.toBe(cursor);
 
   const [prev, cur, after] = Buffer.from(cursor, "base64url").toString().split("|");
