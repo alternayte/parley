@@ -1,0 +1,22 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "config": {
+      "description": "Keys of the channel type config; others take the defaults"
+    },
+    "name": {
+      "type": "string"
+    },
+    "policy_template": {
+      "description": "The name of a policy template",
+      "type": "string"
+    },
+    "record": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "type": "object"
+}

@@ -185,6 +185,16 @@ export type ChainReport = {
     valid: boolean;
 };
 
+export type Change = {
+    action: 'create' | 'update' | 'upgrade';
+    /**
+     * The fields that change
+     */
+    fields?: Array<string> | null;
+    kind: 'settings' | 'policy_template' | 'channel_type' | 'webhook' | 'hook' | 'channel';
+    name: string;
+};
+
 export type Channel = {
     cid: string;
     created_at: string;
@@ -262,6 +272,19 @@ export type ChannelPolicy = {
     stages: Array<string> | null;
 };
 
+export type ChannelType = {
+    /**
+     * Keys of the channel type config; others take the defaults
+     */
+    config?: unknown;
+    name: string;
+    /**
+     * The name of a policy template
+     */
+    policy_template?: string;
+    record?: boolean;
+};
+
 export type ChannelTypeView = {
     /**
      * A URL to the JSON Schema for this object.
@@ -300,6 +323,25 @@ export type Config = {
     scrub_images: boolean;
     slow_mode_default_s: number;
     unscrubbed_types: Array<string> | null;
+};
+
+export type ConfigExport = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    config: File;
+};
+
+export type ConfigInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * The parsed parley.yaml file
+     */
+    config: File;
 };
 
 export type ConnectionOk = {
@@ -725,6 +767,19 @@ export type Features = {
     url_enrichment: boolean;
 };
 
+export type File = {
+    channel_types?: Array<ChannelType> | null;
+    hooks?: Array<Hook> | null;
+    policy_templates?: Array<PolicyTemplate> | null;
+    /**
+     * App settings by key; keys left out keep their value
+     */
+    settings?: {
+        [key: string]: unknown;
+    };
+    webhooks?: Array<Webhook> | null;
+};
+
 export type HealthCheck = {
     type: 'health.check';
 };
@@ -780,6 +835,23 @@ export type HoldState = {
      */
     changed: boolean;
     held: boolean;
+};
+
+export type Hook = {
+    channel_type: string;
+    /**
+     * Default true
+     */
+    enabled?: boolean;
+    /**
+     * Default reject for record and policy types, else allow
+     */
+    failure_mode?: 'allow' | 'reject';
+    /**
+     * Default 1500
+     */
+    timeout_ms?: number;
+    url: string;
 };
 
 export type HookAnswer = {
@@ -1182,6 +1254,15 @@ export type PolicyProblem = {
     message: string;
 };
 
+export type PolicyTemplate = {
+    definition?: Definition;
+    name: string;
+    /**
+     * A preset of Appendix D.2; or give definition
+     */
+    preset?: string;
+};
+
 export type PolicyTemplateSummary = {
     id: string;
     latest_version: number;
@@ -1340,6 +1421,20 @@ export type RepliesOutBody = {
 
 export type Report = {
     removed: Array<string> | null;
+};
+
+export type Result = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    changes: Array<Change> | null;
+    /**
+     * Secrets of new webhooks and hooks by URL or channel type; shown once
+     */
+    secrets?: {
+        [key: string]: string;
+    };
 };
 
 export type ResyncRequired = {
@@ -1807,6 +1902,22 @@ export type VersionsOutBody = {
     versions: Array<PolicyVersionSummary> | null;
 };
 
+export type Webhook = {
+    /**
+     * Default full
+     */
+    disclosure?: 'full' | 'handles';
+    /**
+     * Empty: every event
+     */
+    events?: Array<string> | null;
+    /**
+     * Default active
+     */
+    status?: 'active' | 'paused' | 'disabled';
+    url: string;
+};
+
 export type WebhookList = {
     /**
      * A URL to the JSON Schema for this object.
@@ -2057,6 +2168,17 @@ export type ConfigWritable = {
     scrub_images: boolean;
     slow_mode_default_s: number;
     unscrubbed_types: Array<string> | null;
+};
+
+export type ConfigExportWritable = {
+    config: File;
+};
+
+export type ConfigInBodyWritable = {
+    /**
+     * The parsed parley.yaml file
+     */
+    config: File;
 };
 
 export type ConnectionOkWritable = {
@@ -2646,6 +2768,16 @@ export type ReplayResultWritable = {
 
 export type RepliesOutBodyWritable = {
     messages: Array<MessageWritable> | null;
+};
+
+export type ResultWritable = {
+    changes: Array<Change> | null;
+    /**
+     * Secrets of new webhooks and hooks by URL or channel type; shown once
+     */
+    secrets?: {
+        [key: string]: string;
+    };
 };
 
 export type RevisionListWritable = {
@@ -5372,6 +5504,81 @@ export type UploadFileResponses = {
 };
 
 export type UploadFileResponse = UploadFileResponses[keyof UploadFileResponses];
+
+export type ApplyConfigData = {
+    body: ConfigInBodyWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/config/apply';
+};
+
+export type ApplyConfigErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ApplyConfigError = ApplyConfigErrors[keyof ApplyConfigErrors];
+
+export type ApplyConfigResponses = {
+    /**
+     * OK
+     */
+    200: Result;
+};
+
+export type ApplyConfigResponse = ApplyConfigResponses[keyof ApplyConfigResponses];
+
+export type ExportConfigData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/config/export';
+};
+
+export type ExportConfigErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ExportConfigError = ExportConfigErrors[keyof ExportConfigErrors];
+
+export type ExportConfigResponses = {
+    /**
+     * OK
+     */
+    200: ConfigExport;
+};
+
+export type ExportConfigResponse = ExportConfigResponses[keyof ExportConfigResponses];
+
+export type PlanConfigData = {
+    body: ConfigInBodyWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/config/plan';
+};
+
+export type PlanConfigErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type PlanConfigError = PlanConfigErrors[keyof PlanConfigErrors];
+
+export type PlanConfigResponses = {
+    /**
+     * OK
+     */
+    200: Result;
+};
+
+export type PlanConfigResponse = PlanConfigResponses[keyof PlanConfigResponses];
 
 export type ConnectData = {
     body?: never;

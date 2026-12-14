@@ -1,0 +1,47 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "channel_types": {
+      "items": {
+        "$ref": "#/components/schemas/ChannelType"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "hooks": {
+      "items": {
+        "$ref": "#/components/schemas/Hook"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "policy_templates": {
+      "items": {
+        "$ref": "#/components/schemas/PolicyTemplate"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "settings": {
+      "additionalProperties": {},
+      "description": "App settings by key; keys left out keep their value",
+      "type": "object"
+    },
+    "webhooks": {
+      "items": {
+        "$ref": "#/components/schemas/Webhook"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "type": "object"
+}

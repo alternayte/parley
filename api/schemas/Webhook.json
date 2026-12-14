@@ -1,0 +1,39 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "disclosure": {
+      "description": "Default full",
+      "enum": [
+        "full",
+        "handles"
+      ],
+      "type": "string"
+    },
+    "events": {
+      "description": "Empty: every event",
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "status": {
+      "description": "Default active",
+      "enum": [
+        "active",
+        "paused",
+        "disabled"
+      ],
+      "type": "string"
+    },
+    "url": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "url"
+  ],
+  "type": "object"
+}

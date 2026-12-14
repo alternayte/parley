@@ -513,6 +513,47 @@
         ],
         "type": "object"
       },
+      "Change": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "create",
+              "update",
+              "upgrade"
+            ],
+            "type": "string"
+          },
+          "fields": {
+            "description": "The fields that change",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "settings",
+              "policy_template",
+              "channel_type",
+              "webhook",
+              "hook",
+              "channel"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "action"
+        ],
+        "type": "object"
+      },
       "Channel": {
         "additionalProperties": false,
         "properties": {
@@ -732,6 +773,28 @@
         ],
         "type": "object"
       },
+      "ChannelType": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "description": "Keys of the channel type config; others take the defaults"
+          },
+          "name": {
+            "type": "string"
+          },
+          "policy_template": {
+            "description": "The name of a policy template",
+            "type": "string"
+          },
+          "record": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "ChannelTypeView": {
         "additionalProperties": false,
         "properties": {
@@ -883,6 +946,45 @@
           "push_content_mode",
           "blocklists",
           "slow_mode_default_s"
+        ],
+        "type": "object"
+      },
+      "ConfigExport": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/ConfigExport.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "config": {
+            "$ref": "#/components/schemas/File"
+          }
+        },
+        "required": [
+          "config"
+        ],
+        "type": "object"
+      },
+      "ConfigInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/ConfigInBody.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "config": {
+            "$ref": "#/components/schemas/File",
+            "description": "The parsed parley.yaml file"
+          }
+        },
+        "required": [
+          "config"
         ],
         "type": "object"
       },
@@ -1925,6 +2027,45 @@
         ],
         "type": "object"
       },
+      "File": {
+        "additionalProperties": false,
+        "properties": {
+          "channel_types": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelType"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "hooks": {
+            "items": {
+              "$ref": "#/components/schemas/Hook"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "policy_templates": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyTemplate"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "settings": {
+            "additionalProperties": {},
+            "description": "App settings by key; keys left out keep their value",
+            "type": "object"
+          },
+          "webhooks": {
+            "items": {
+              "$ref": "#/components/schemas/Webhook"
+            },
+            "nullable": true,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "HealthCheck": {
         "additionalProperties": false,
         "properties": {
@@ -2060,6 +2201,39 @@
         "required": [
           "held",
           "changed"
+        ],
+        "type": "object"
+      },
+      "Hook": {
+        "additionalProperties": false,
+        "properties": {
+          "channel_type": {
+            "type": "string"
+          },
+          "enabled": {
+            "description": "Default true",
+            "type": "boolean"
+          },
+          "failure_mode": {
+            "description": "Default reject for record and policy types, else allow",
+            "enum": [
+              "allow",
+              "reject"
+            ],
+            "type": "string"
+          },
+          "timeout_ms": {
+            "description": "Default 1500",
+            "format": "int64",
+            "type": "integer"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel_type",
+          "url"
         ],
         "type": "object"
       },
@@ -3183,6 +3357,25 @@
         ],
         "type": "object"
       },
+      "PolicyTemplate": {
+        "additionalProperties": false,
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/Definition"
+          },
+          "name": {
+            "type": "string"
+          },
+          "preset": {
+            "description": "A preset of Appendix D.2; or give definition",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "PolicyTemplateSummary": {
         "additionalProperties": false,
         "properties": {
@@ -3600,6 +3793,36 @@
         },
         "required": [
           "removed"
+        ],
+        "type": "object"
+      },
+      "Result": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/Result.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/Change"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "secrets": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Secrets of new webhooks and hooks by URL or channel type; shown once",
+            "type": "object"
+          }
+        },
+        "required": [
+          "changes"
         ],
         "type": "object"
       },
@@ -4874,6 +5097,43 @@
         },
         "required": [
           "versions"
+        ],
+        "type": "object"
+      },
+      "Webhook": {
+        "additionalProperties": false,
+        "properties": {
+          "disclosure": {
+            "description": "Default full",
+            "enum": [
+              "full",
+              "handles"
+            ],
+            "type": "string"
+          },
+          "events": {
+            "description": "Empty: every event",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "status": {
+            "description": "Default active",
+            "enum": [
+              "active",
+              "paused",
+              "disabled"
+            ],
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
         ],
         "type": "object"
       },
@@ -10016,6 +10276,152 @@
           "Files"
         ],
         "x-parley-caller": "app"
+      }
+    },
+    "/v1/config/apply": {
+      "post": {
+        "operationId": "applyConfig",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Apply a parley.yaml file in one transaction; a failure changes nothing, and a second apply changes nothing",
+        "tags": [
+          "Configuration"
+        ],
+        "x-parley-caller": "server"
+      }
+    },
+    "/v1/config/export": {
+      "get": {
+        "operationId": "exportConfig",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigExport"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Read the configuration of the app as a parley.yaml file; values at their defaults are left out",
+        "tags": [
+          "Configuration"
+        ],
+        "x-parley-caller": "server"
+      }
+    },
+    "/v1/config/plan": {
+      "post": {
+        "operationId": "planConfig",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "List what applying a parley.yaml file would change, with every check of apply; nothing changes",
+        "tags": [
+          "Configuration"
+        ],
+        "x-parley-caller": "server"
       }
     },
     "/v1/connect": {

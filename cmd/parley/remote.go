@@ -117,6 +117,9 @@ func parseOpts(args []string, valueFlags ...string) (*opts, error) {
 	}
 	for i := 0; i < len(args); i++ {
 		a := args[i]
+		if len(a) == 2 && a[0] == '-' && takes[a[1:]] {
+			a = "-" + a // a short value flag such as -f or -o
+		}
 		if a == "--" {
 			o.pos = append(o.pos, args[i+1:]...)
 			break

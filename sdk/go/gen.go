@@ -71,6 +71,23 @@ const (
 	BridgePayloadTypeWebhookTest                BridgePayloadType = "webhook.test"
 )
 
+// Defines values for ChangeAction.
+const (
+	ChangeActionCreate  ChangeAction = "create"
+	ChangeActionUpdate  ChangeAction = "update"
+	ChangeActionUpgrade ChangeAction = "upgrade"
+)
+
+// Defines values for ChangeKind.
+const (
+	ChangeKindChannel        ChangeKind = "channel"
+	ChangeKindChannelType    ChangeKind = "channel_type"
+	ChangeKindHook           ChangeKind = "hook"
+	ChangeKindPolicyTemplate ChangeKind = "policy_template"
+	ChangeKindSettings       ChangeKind = "settings"
+	ChangeKindWebhook        ChangeKind = "webhook"
+)
+
 // Defines values for ConnectionOKType.
 const (
 	ConnectionOKTypeConnectionOk ConnectionOKType = "connection.ok"
@@ -194,6 +211,12 @@ const (
 const (
 	HistoryItemTypeMessage HistoryItemType = "message"
 	HistoryItemTypeSeqSkip HistoryItemType = "seq.skip"
+)
+
+// Defines values for HookFailureMode.
+const (
+	HookFailureModeAllow  HookFailureMode = "allow"
+	HookFailureModeReject HookFailureMode = "reject"
 )
 
 // Defines values for HookBodyFailureMode.
@@ -360,6 +383,19 @@ const (
 	UserPatchRoleAdmin     UserPatchRole = "admin"
 	UserPatchRoleModerator UserPatchRole = "moderator"
 	UserPatchRoleUser      UserPatchRole = "user"
+)
+
+// Defines values for WebhookDisclosure.
+const (
+	WebhookDisclosureFull    WebhookDisclosure = "full"
+	WebhookDisclosureHandles WebhookDisclosure = "handles"
+)
+
+// Defines values for WebhookStatus.
+const (
+	WebhookStatusActive   WebhookStatus = "active"
+	WebhookStatusDisabled WebhookStatus = "disabled"
+	WebhookStatusPaused   WebhookStatus = "paused"
 )
 
 // Defines values for WebhookPayloadType.
@@ -628,6 +664,22 @@ type ChainReport struct {
 	Valid  bool    `json:"valid"`
 }
 
+// Change defines model for Change.
+type Change struct {
+	Action ChangeAction `json:"action"`
+
+	// Fields The fields that change
+	Fields *[]string  `json:"fields"`
+	Kind   ChangeKind `json:"kind"`
+	Name   string     `json:"name"`
+}
+
+// ChangeAction defines model for Change.Action.
+type ChangeAction string
+
+// ChangeKind defines model for Change.Kind.
+type ChangeKind string
+
 // Channel defines model for Channel.
 type Channel struct {
 	Cid       string       `json:"cid"`
@@ -695,6 +747,17 @@ type ChannelPolicy struct {
 	Stages *[]string    `json:"stages"`
 }
 
+// ChannelType defines model for ChannelType.
+type ChannelType struct {
+	// Config Keys of the channel type config; others take the defaults
+	Config interface{} `json:"config,omitempty"`
+	Name   string      `json:"name"`
+
+	// PolicyTemplate The name of a policy template
+	PolicyTemplate *string `json:"policy_template,omitempty"`
+	Record         *bool   `json:"record,omitempty"`
+}
+
 // ChannelTypeView defines model for ChannelTypeView.
 type ChannelTypeView struct {
 	// Schema A URL to the JSON Schema for this object.
@@ -729,6 +792,20 @@ type Config struct {
 	ScrubImages         bool                 `json:"scrub_images"`
 	SlowModeDefaultS    int64                `json:"slow_mode_default_s"`
 	UnscrubbedTypes     *[]string            `json:"unscrubbed_types"`
+}
+
+// ConfigExport defines model for ConfigExport.
+type ConfigExport struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string `json:"$schema,omitempty"`
+	Config File    `json:"config"`
+}
+
+// ConfigInBody defines model for ConfigInBody.
+type ConfigInBody struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string `json:"$schema,omitempty"`
+	Config File    `json:"config"`
 }
 
 // ConnectionOK defines model for ConnectionOK.
@@ -1126,6 +1203,17 @@ type Features struct {
 	UrlEnrichment bool `json:"url_enrichment"`
 }
 
+// File defines model for File.
+type File struct {
+	ChannelTypes    *[]ChannelType    `json:"channel_types"`
+	Hooks           *[]Hook           `json:"hooks"`
+	PolicyTemplates *[]PolicyTemplate `json:"policy_templates"`
+
+	// Settings App settings by key; keys left out keep their value
+	Settings *map[string]interface{} `json:"settings,omitempty"`
+	Webhooks *[]Webhook              `json:"webhooks"`
+}
+
 // HealthCheck defines model for HealthCheck.
 type HealthCheck struct {
 	Type HealthCheckType `json:"type"`
@@ -1182,6 +1270,24 @@ type HoldState struct {
 	Changed bool `json:"changed"`
 	Held    bool `json:"held"`
 }
+
+// Hook defines model for Hook.
+type Hook struct {
+	ChannelType string `json:"channel_type"`
+
+	// Enabled Default true
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// FailureMode Default reject for record and policy types, else allow
+	FailureMode *HookFailureMode `json:"failure_mode,omitempty"`
+
+	// TimeoutMs Default 1500
+	TimeoutMs *int64 `json:"timeout_ms,omitempty"`
+	Url       string `json:"url"`
+}
+
+// HookFailureMode Default reject for record and policy types, else allow
+type HookFailureMode string
 
 // HookAnswer defines model for HookAnswer.
 type HookAnswer struct {
@@ -1604,6 +1710,15 @@ type PolicyProblem struct {
 	Message string `json:"message"`
 }
 
+// PolicyTemplate defines model for PolicyTemplate.
+type PolicyTemplate struct {
+	Definition *Definition `json:"definition,omitempty"`
+	Name       string      `json:"name"`
+
+	// Preset A preset of Appendix D.2; or give definition
+	Preset *string `json:"preset,omitempty"`
+}
+
 // PolicyTemplateSummary defines model for PolicyTemplateSummary.
 type PolicyTemplateSummary struct {
 	Id            string    `json:"id"`
@@ -1748,6 +1863,16 @@ type RepliesOutBody struct {
 // Report defines model for Report.
 type Report struct {
 	Removed *[]string `json:"removed"`
+}
+
+// Result defines model for Result.
+type Result struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema  *string   `json:"$schema,omitempty"`
+	Changes *[]Change `json:"changes"`
+
+	// Secrets Secrets of new webhooks and hooks by URL or channel type; shown once
+	Secrets *map[string]string `json:"secrets,omitempty"`
 }
 
 // ResyncRequired defines model for ResyncRequired.
@@ -2207,6 +2332,25 @@ type VersionsOutBody struct {
 	Schema   *string                 `json:"$schema,omitempty"`
 	Versions *[]PolicyVersionSummary `json:"versions"`
 }
+
+// Webhook defines model for Webhook.
+type Webhook struct {
+	// Disclosure Default full
+	Disclosure *WebhookDisclosure `json:"disclosure,omitempty"`
+
+	// Events Empty: every event
+	Events *[]string `json:"events"`
+
+	// Status Default active
+	Status *WebhookStatus `json:"status,omitempty"`
+	Url    string         `json:"url"`
+}
+
+// WebhookDisclosure Default full
+type WebhookDisclosure string
+
+// WebhookStatus Default active
+type WebhookStatus string
 
 // WebhookList defines model for WebhookList.
 type WebhookList struct {
@@ -2687,6 +2831,12 @@ type MarkReadJSONRequestBody = ReadInBody
 // MoveChannelStageJSONRequestBody defines body for MoveChannelStage for application/json ContentType.
 type MoveChannelStageJSONRequestBody = StageInBody
 
+// ApplyConfigJSONRequestBody defines body for ApplyConfig for application/json ContentType.
+type ApplyConfigJSONRequestBody = ConfigInBody
+
+// PlanConfigJSONRequestBody defines body for PlanConfig for application/json ContentType.
+type PlanConfigJSONRequestBody = ConfigInBody
+
 // StartDeviceLoginJSONRequestBody defines body for StartDeviceLogin for application/json ContentType.
 type StartDeviceLoginJSONRequestBody = DeviceCodeInBody
 
@@ -3140,6 +3290,19 @@ type ClientInterface interface {
 
 	// UploadFileWithBody request with any body
 	UploadFileWithBody(ctx context.Context, pType string, id string, params *UploadFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApplyConfigWithBody request with any body
+	ApplyConfigWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	ApplyConfig(ctx context.Context, body ApplyConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ExportConfig request
+	ExportConfig(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PlanConfigWithBody request with any body
+	PlanConfigWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PlanConfig(ctx context.Context, body PlanConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// Connect request
 	Connect(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4805,6 +4968,66 @@ func (c *Client) TruncateChannel(ctx context.Context, pType string, id string, r
 
 func (c *Client) UploadFileWithBody(ctx context.Context, pType string, id string, params *UploadFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUploadFileRequestWithBody(c.Server, pType, id, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ApplyConfigWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApplyConfigRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ApplyConfig(ctx context.Context, body ApplyConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApplyConfigRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ExportConfig(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExportConfigRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PlanConfigWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPlanConfigRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PlanConfig(ctx context.Context, body PlanConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPlanConfigRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9294,6 +9517,113 @@ func NewUploadFileRequestWithBody(server string, pType string, id string, params
 	return req, nil
 }
 
+// NewApplyConfigRequest calls the generic ApplyConfig builder with application/json body
+func NewApplyConfigRequest(server string, body ApplyConfigJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewApplyConfigRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewApplyConfigRequestWithBody generates requests for ApplyConfig with any type of body
+func NewApplyConfigRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/config/apply")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewExportConfigRequest generates requests for ExportConfig
+func NewExportConfigRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/config/export")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPlanConfigRequest calls the generic PlanConfig builder with application/json body
+func NewPlanConfigRequest(server string, body PlanConfigJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPlanConfigRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPlanConfigRequestWithBody generates requests for PlanConfig with any type of body
+func NewPlanConfigRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/config/plan")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewConnectRequest generates requests for Connect
 func NewConnectRequest(server string) (*http.Request, error) {
 	var err error
@@ -12134,6 +12464,19 @@ type ClientWithResponsesInterface interface {
 	// UploadFileWithBodyWithResponse request with any body
 	UploadFileWithBodyWithResponse(ctx context.Context, pType string, id string, params *UploadFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadFileResponse, error)
 
+	// ApplyConfigWithBodyWithResponse request with any body
+	ApplyConfigWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyConfigResponse, error)
+
+	ApplyConfigWithResponse(ctx context.Context, body ApplyConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyConfigResponse, error)
+
+	// ExportConfigWithResponse request
+	ExportConfigWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ExportConfigResponse, error)
+
+	// PlanConfigWithBodyWithResponse request with any body
+	PlanConfigWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PlanConfigResponse, error)
+
+	PlanConfigWithResponse(ctx context.Context, body PlanConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*PlanConfigResponse, error)
+
 	// ConnectWithResponse request
 	ConnectWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ConnectResponse, error)
 
@@ -14211,6 +14554,75 @@ func (r UploadFileResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r UploadFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type ApplyConfigResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *Result
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r ApplyConfigResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ApplyConfigResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type ExportConfigResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *ConfigExport
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r ExportConfigResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ExportConfigResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type PlanConfigResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *Result
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r PlanConfigResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PlanConfigResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -16573,6 +16985,49 @@ func (c *ClientWithResponses) UploadFileWithBodyWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseUploadFileResponse(rsp)
+}
+
+// ApplyConfigWithBodyWithResponse request with arbitrary body returning *ApplyConfigResponse
+func (c *ClientWithResponses) ApplyConfigWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyConfigResponse, error) {
+	rsp, err := c.ApplyConfigWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApplyConfigResponse(rsp)
+}
+
+func (c *ClientWithResponses) ApplyConfigWithResponse(ctx context.Context, body ApplyConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyConfigResponse, error) {
+	rsp, err := c.ApplyConfig(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApplyConfigResponse(rsp)
+}
+
+// ExportConfigWithResponse request returning *ExportConfigResponse
+func (c *ClientWithResponses) ExportConfigWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ExportConfigResponse, error) {
+	rsp, err := c.ExportConfig(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseExportConfigResponse(rsp)
+}
+
+// PlanConfigWithBodyWithResponse request with arbitrary body returning *PlanConfigResponse
+func (c *ClientWithResponses) PlanConfigWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PlanConfigResponse, error) {
+	rsp, err := c.PlanConfigWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePlanConfigResponse(rsp)
+}
+
+func (c *ClientWithResponses) PlanConfigWithResponse(ctx context.Context, body PlanConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*PlanConfigResponse, error) {
+	rsp, err := c.PlanConfig(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePlanConfigResponse(rsp)
 }
 
 // ConnectWithResponse request returning *ConnectResponse
@@ -20094,6 +20549,105 @@ func ParseUploadFileResponse(rsp *http.Response) (*UploadFileResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest UploadView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseApplyConfigResponse parses an HTTP response from a ApplyConfigWithResponse call
+func ParseApplyConfigResponse(rsp *http.Response) (*ApplyConfigResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ApplyConfigResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Result
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseExportConfigResponse parses an HTTP response from a ExportConfigWithResponse call
+func ParseExportConfigResponse(rsp *http.Response) (*ExportConfigResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ExportConfigResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConfigExport
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePlanConfigResponse parses an HTTP response from a PlanConfigWithResponse call
+func ParsePlanConfigResponse(rsp *http.Response) (*PlanConfigResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PlanConfigResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Result
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

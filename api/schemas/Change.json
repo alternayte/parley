@@ -1,0 +1,43 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "action": {
+      "enum": [
+        "create",
+        "update",
+        "upgrade"
+      ],
+      "type": "string"
+    },
+    "fields": {
+      "description": "The fields that change",
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "kind": {
+      "enum": [
+        "settings",
+        "policy_template",
+        "channel_type",
+        "webhook",
+        "hook",
+        "channel"
+      ],
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind",
+    "name",
+    "action"
+  ],
+  "type": "object"
+}

@@ -1,0 +1,19 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "definition": {
+      "$ref": "#/components/schemas/Definition"
+    },
+    "name": {
+      "type": "string"
+    },
+    "preset": {
+      "description": "A preset of Appendix D.2; or give definition",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "type": "object"
+}

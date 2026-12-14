@@ -15,6 +15,7 @@ import (
 	"github.com/alternayte/parley/internal/auth"
 	"github.com/alternayte/parley/internal/channels"
 	"github.com/alternayte/parley/internal/channeltypes"
+	"github.com/alternayte/parley/internal/config"
 	"github.com/alternayte/parley/internal/disclosure"
 	files "github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/messages"
@@ -282,6 +283,8 @@ func toProblem(err error) error {
 		return NewProblem("validation_failed", err.Error(), "")
 	case errors.Is(err, messages.ErrHookRejected):
 		return NewProblem("hook_rejected", err.Error(), "")
+	case errors.Is(err, config.ErrInvalid):
+		return NewProblem("validation_failed", err.Error(), "config")
 	case errors.Is(err, tokens.ErrPending):
 		return NewProblem("authorization_pending", err.Error(), "device_code")
 	case errors.Is(err, tokens.ErrSlowDown):

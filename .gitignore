@@ -13,3 +13,4 @@ sdk/react/dist/
 sdk/server/dist/
 sdk/dotnet/**/bin/
 sdk/dotnet/**/obj/
+/parley

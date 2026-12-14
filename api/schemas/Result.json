@@ -1,0 +1,34 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/Result.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "changes": {
+      "items": {
+        "$ref": "#/components/schemas/Change"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "secrets": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Secrets of new webhooks and hooks by URL or channel type; shown once",
+      "type": "object"
+    }
+  },
+  "required": [
+    "changes"
+  ],
+  "type": "object"
+}
