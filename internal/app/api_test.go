@@ -45,9 +45,7 @@ func dashboardClient(t *testing.T, n *node, email string, instanceAdmin bool) *c
 		}
 	}
 	jar, _ := cookiejar.New(nil)
-	http.DefaultClient.Jar = jar
-	t.Cleanup(func() { http.DefaultClient.Jar = nil })
-	c := &client{t: t, base: n.URL, header: http.Header{"Origin": {n.URL}}}
+	c := &client{t: t, base: n.URL, header: http.Header{"Origin": {n.URL}}, http: &http.Client{Jar: jar}}
 	c.must(http.StatusOK, "POST", "/auth/sign-in/email", map[string]string{"email": email, "password": "correct horse battery staple"})
 	return c
 }
@@ -78,6 +76,7 @@ func checkProblem(t *testing.T, r response, status int, code string) {
 }
 
 func TestSCN_AGT_007_ProblemsOnEveryRouteGroup(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	n := startNode(t, f.Env, "all", nil)
 	srv := n.server(t, f.Acme)
@@ -135,6 +134,7 @@ func TestSCN_AGT_007_ProblemsOnEveryRouteGroup(t *testing.T) {
 }
 
 func TestSCN_APP_003_ServerTokenScope(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	n := startNode(t, f.Env, "all", nil)
 	srv := n.server(t, f.Acme)
@@ -179,6 +179,7 @@ func TestSCN_APP_003_ServerTokenScope(t *testing.T) {
 }
 
 func TestSCN_APP_009_AllowedOrigins(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	n := startNode(t, f.Env, "all", nil)
 	if _, err := f.Apps.UpdateSettings(context.Background(), f.Acme.ID(),
@@ -215,6 +216,7 @@ func TestSCN_APP_009_AllowedOrigins(t *testing.T) {
 }
 
 func TestSCN_CHAT_002_ChannelTypeConfig(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	n := startNode(t, f.Env, "api", nil)
 	srv := n.server(t, f.Acme)
@@ -267,6 +269,7 @@ type channelPage struct {
 }
 
 func TestSCN_CHAT_009_UnreadCountsAndRead(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	n := startNode(t, f.Env, "all", nil)
 	srv := n.server(t, f.Acme)
@@ -316,6 +319,7 @@ func TestSCN_CHAT_009_UnreadCountsAndRead(t *testing.T) {
 }
 
 func TestSCN_CHAT_013_ChannelList(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	n := startNode(t, f.Env, "all", nil)
 	srv := n.server(t, f.Acme)
@@ -428,6 +432,7 @@ func TestSCN_CHAT_013_ChannelList(t *testing.T) {
 }
 
 func TestSCN_CORE_003_HealthReadyMetrics(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	n := startNode(t, f.Env, "all", nil)
 	anon := &client{t: t, base: n.URL, header: http.Header{}}
@@ -449,6 +454,7 @@ func TestSCN_CORE_003_HealthReadyMetrics(t *testing.T) {
 }
 
 func TestAdminResetPasswordLink(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	n := startNode(t, f.Env, "api", nil)
 	_ = dashboardClient(t, n, "ops@example.test", true)
@@ -469,12 +475,14 @@ func TestAdminResetPasswordLink(t *testing.T) {
 	if err != nil || u.Path != "/reset-password" || u.Query().Get("token") == "" {
 		t.Fatalf("reset link %q", link)
 	}
-	c := &client{t: t, base: n.URL, header: http.Header{"Origin": {n.URL}}}
+	resetJar, _ := cookiejar.New(nil)
+	c := &client{t: t, base: n.URL, header: http.Header{"Origin": {n.URL}}, http: &http.Client{Jar: resetJar}}
 	c.must(http.StatusOK, "POST", "/auth/password/reset", map[string]string{"token": u.Query().Get("token"), "password": "a brand new long password"})
 	c.must(http.StatusOK, "POST", "/auth/sign-in/email", map[string]string{"email": "ops@example.test", "password": "a brand new long password"})
 }
 
 func TestCORSPreflight(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	n := startNode(t, f.Env, "api", nil)
 	req, _ := http.NewRequest(http.MethodOptions, n.URL+"/v1/me", nil)
@@ -492,6 +500,7 @@ func TestCORSPreflight(t *testing.T) {
 }
 
 func TestClientChannelCreationContacts(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	n := startNode(t, f.Env, "api", nil)
 	set := func(v string) {
@@ -548,6 +557,7 @@ func TestClientChannelCreationContacts(t *testing.T) {
 
 // SCN-APP-001 checks HttpOnly and SameSite on the Compose stack over HTTP. This checks Secure behind HTTPS.
 func TestDashboardCookieSecureOnHTTPS(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	ctx := context.Background()
 	srv := httptest.NewUnstartedServer(nil)
@@ -588,6 +598,7 @@ func TestDashboardCookieSecureOnHTTPS(t *testing.T) {
 }
 
 func TestSCN_APP_007_RateLimits(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	n := startNode(t, f.Env, "all", func(s *app.Server) { s.Limits = auth.NewLimiter() })
 	srv := n.server(t, f.Acme)
@@ -625,6 +636,7 @@ func TestSCN_APP_007_RateLimits(t *testing.T) {
 }
 
 func TestSCN_APP_008_IdempotencyKey(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	n := startNode(t, f.Env, "all", nil)
 	srv := n.server(t, f.Acme)
@@ -654,6 +666,7 @@ func TestSCN_APP_008_IdempotencyKey(t *testing.T) {
 
 // SCN-OPS-003 checks two nodes on the Compose stack; this pins that concurrent claims run a job once per period.
 func TestJobClaimOncePerPeriod(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	var wins atomic.Int32
 	var wg sync.WaitGroup

@@ -13,6 +13,7 @@ import (
 )
 
 func TestSCN_CHAT_012_MutesAndBlocks(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	n := startNode(t, f.Env, "all", nil)
 	srv := n.server(t, f.Acme)
@@ -140,6 +141,7 @@ func waitUntil(t *testing.T, timeout time.Duration, cond func() bool, msg string
 }
 
 func TestSCN_CHAT_014_SyncAndInbox(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	n := startNode(t, f.Env, "all", nil)
 	srv := n.server(t, f.Acme)
@@ -268,6 +270,7 @@ func connectionCursor(t *testing.T, n *node, a testkit.App, id ids.UserID) strin
 }
 
 func TestSCN_CHAT_015_SystemAndSilentMessages(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	n := startNode(t, f.Env, "all", nil)
 	srv := n.server(t, f.Acme)

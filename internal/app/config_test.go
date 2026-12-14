@@ -12,6 +12,7 @@ import (
 )
 
 func TestConfigPlanApplyExport(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	srv := rf.Server
 	file := map[string]any{

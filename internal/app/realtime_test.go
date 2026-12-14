@@ -32,6 +32,7 @@ func members(list ...string) []map[string]string {
 }
 
 func TestSCN_RT_001_SocketAuthAndIdle(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	n := startNode(t, f.Env, "api", func(s *app.Server) { s.Hub.Idle = time.Second })
 
@@ -57,6 +58,7 @@ func TestSCN_RT_001_SocketAuthAndIdle(t *testing.T) {
 }
 
 func TestSCN_RT_002_EventsInOrderOnlyToMembers(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	n := startNode(t, f.Env, "all", nil)
 	srv := n.server(t, f.Acme)
@@ -108,6 +110,7 @@ func TestSCN_RT_002_EventsInOrderOnlyToMembers(t *testing.T) {
 }
 
 func TestSCN_RT_003_TwoNodesWithAndWithoutNotify(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	n1 := startNode(t, f.Env, "all", nil)
 	n2 := startNode(t, f.Env, "api", nil)
@@ -169,6 +172,7 @@ func TestSCN_RT_003_TwoNodesWithAndWithoutNotify(t *testing.T) {
 }
 
 func TestSCN_CHAT_010_Typing(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	n1 := startNode(t, f.Env, "all", nil)
 	n2 := startNode(t, f.Env, "api", nil)
@@ -223,6 +227,7 @@ func TestSCN_CHAT_010_Typing(t *testing.T) {
 }
 
 func TestSCN_CHAT_011_PresenceAndInvisible(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	n1 := startNode(t, f.Env, "all", nil)
 	n2 := startNode(t, f.Env, "api", nil)
@@ -288,6 +293,7 @@ func TestSCN_CHAT_011_PresenceAndInvisible(t *testing.T) {
 // TestSCN_RT_006_SlowConsumer is the 4010 part of SCN-RT-006. It runs here, on a direct TCP connection to the node,
 // because the Compose port proxy reads the socket for a client that stops reading.
 func TestSCN_RT_006_SlowConsumer(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	n := startNode(t, f.Env, "all", nil)
 	srv := n.server(t, f.Acme)

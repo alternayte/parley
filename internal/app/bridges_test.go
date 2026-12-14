@@ -38,6 +38,7 @@ routes:
 }
 
 func TestSCN_INT_003_Bridges(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	rcv, port, err := receiver.NewOnAll()
 	if err != nil {

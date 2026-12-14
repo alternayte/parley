@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -125,8 +126,13 @@ func NewProblem(code, detail, field string) *Problem {
 		Detail: detail, Code: code, Field: field, NextAction: c.NextAction}
 }
 
-// installHumaErrors makes Huma's own errors (validation, 404 of a route) problems with codes.
-func installHumaErrors() {
+var humaErrorsOnce sync.Once
+
+// installHumaErrors makes Huma's own errors (validation, 404 of a route) problems with codes. huma.NewError is a
+// package variable: it is set once per process, whatever the number of servers.
+func installHumaErrors() { humaErrorsOnce.Do(setHumaErrors) }
+
+func setHumaErrors() {
 	huma.NewError = func(status int, msg string, errs ...error) huma.StatusError {
 		code := "internal"
 		switch status {

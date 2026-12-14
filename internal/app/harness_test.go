@@ -88,6 +88,7 @@ type client struct {
 	apiKey string
 	token  string
 	header http.Header
+	http   *http.Client // a dashboard session's own cookie jar; nil uses a client with none
 }
 
 func (n *node) as(t *testing.T, a testkit.App, token string) *client {
@@ -160,7 +161,11 @@ func (c *client) do(method, path string, body any) response {
 	if c.token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
-	res, err := http.DefaultClient.Do(req)
+	hc := c.http
+	if hc == nil {
+		hc = http.DefaultClient
+	}
+	res, err := hc.Do(req)
 	if err != nil {
 		c.t.Fatal(err)
 	}

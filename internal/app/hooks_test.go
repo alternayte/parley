@@ -14,6 +14,7 @@ import (
 )
 
 func TestSCN_INT_002_BeforeSendHook(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	hs := fakehooks.New()
 	t.Cleanup(hs.Close)

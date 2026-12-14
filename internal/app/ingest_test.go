@@ -14,6 +14,7 @@ import (
 )
 
 func TestSCN_INT_004_Ingest(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	testkit.Secret("deliver token", testDeliverToken)
 	_, port := testkit.ListenAll(t, rf.N.S.Deliverer)

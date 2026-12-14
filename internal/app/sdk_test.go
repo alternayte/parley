@@ -30,6 +30,7 @@ func repoRoot() string {
 }
 
 func TestSCN_INT_006_ServerSDKs(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	n := startNode(t, f.Env, "all", func(s *app.Server) { s.Deliverer.Guard.AllowPrivate = true })
 	_, port := testkit.ListenAll(t, n.S.Handler())

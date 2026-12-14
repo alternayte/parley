@@ -66,6 +66,7 @@ func recordRows(t *testing.T, rf *reviewFixture, cid string) []string {
 }
 
 func TestSCN_REC_001_RecordLogOfAChannel(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	act := func(cid string) string {
 		typ, id, _ := cut(cid)
@@ -143,9 +144,7 @@ func auditorClient(t *testing.T, rf *reviewFixture, email string) *client {
 		t.Fatal(err)
 	}
 	jar, _ := cookiejar.New(nil)
-	http.DefaultClient.Jar = jar
-	t.Cleanup(func() { http.DefaultClient.Jar = nil })
-	c := &client{t: t, base: rf.N.URL, header: http.Header{"Origin": {rf.N.URL}}}
+	c := &client{t: t, base: rf.N.URL, header: http.Header{"Origin": {rf.N.URL}}, http: &http.Client{Jar: jar}}
 	c.must(http.StatusOK, "POST", "/auth/sign-in/email", map[string]string{"email": email, "password": "correct horse battery staple"})
 	c.header.Set("Parley-Api-Key", rf.Acme.APIKey)
 	return c
@@ -158,6 +157,7 @@ func recordMessage(t *testing.T, rf *reviewFixture, text string) string {
 }
 
 func TestSCN_REC_002_RevisionsForAuditors(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	mid := recordMessage(t, rf, "draft one")
 	for _, text := range []string{"draft two", "draft three"} {
@@ -186,6 +186,7 @@ func TestSCN_REC_002_RevisionsForAuditors(t *testing.T) {
 }
 
 func TestSCN_REC_003_RetractionsStayForAuditors(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	mid := recordMessage(t, rf, "a remark to retract")
 	rf.user(t, rae).must(http.StatusOK, "DELETE", "/v1/messages/"+mid, nil)
@@ -260,6 +261,7 @@ func countRows(t *testing.T, rf *reviewFixture, q string, args ...any) int {
 }
 
 func TestSCN_REC_004_ErasureLeavesNothingLinkable(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	raeC := rf.user(t, rae)
 	mid := recordMessage(t, rf, "my review of the method")
@@ -318,6 +320,7 @@ func TestSCN_REC_004_ErasureLeavesNothingLinkable(t *testing.T) {
 }
 
 func TestSCN_REC_005_LegalHoldMakesErasureWait(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	rf.Server.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": "review-rec", "id": "r2", "members": []map[string]any{
 		{"user_id": ana, "party": "author"}, {"user_id": rae, "party": "reviewer"}, {"user_id": eve, "party": "editor"}}})
@@ -369,6 +372,7 @@ func channelType(t *testing.T, srv *client, name string, record bool, change fun
 }
 
 func TestSCN_REC_006_RetentionAndIntegrity(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	srv := rf.Server
 	channelType(t, srv, "chat30", false, func(c map[string]any) { c["retention_days"] = 30 })
@@ -437,6 +441,7 @@ func TestSCN_REC_006_RetentionAndIntegrity(t *testing.T) {
 }
 
 func TestSCN_REC_008_RecordChannelsRefuseChanges(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	mid := recordMessage(t, rf, "kept words")
 	checkProblem(t, rf.Server.do("POST", "/v1/channels/review-rec/r1/truncate", nil), http.StatusConflict, "record_channel")
@@ -460,6 +465,7 @@ func TestSCN_REC_008_RecordChannelsRefuseChanges(t *testing.T) {
 }
 
 func TestSCN_REC_007_TranscriptExport(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	mid := recordMessage(t, rf, "first <b>draft</b>")
 	rf.user(t, rae).must(http.StatusOK, "PATCH", "/v1/messages/"+mid, map[string]any{"text": "second draft"})
@@ -574,6 +580,7 @@ func tablesHolding(t *testing.T, rf *reviewFixture, app uuid.UUID, needle string
 var afterErasure = map[string]bool{"event_log": true, "audit_log": true, "idempotency_keys": true}
 
 func TestSCN_OPS_006_PrivacyOperations(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	srv := rf.Server
 	app := rf.Acme.ID()

@@ -82,9 +82,13 @@ forbid:
 test:
     mkdir -p {{reports}}
     rm -rf {{reports}}/test-logs
-    PARLEY_TEST_LOG_DIR={{justfile_directory()}}/{{reports}}/test-logs go test -race -count=1 -timeout 40m ./... 2>&1 | tee {{reports}}/test.txt
+    PARLEY_TEST_LOG_DIR={{justfile_directory()}}/{{reports}}/test-logs go test -race -count=1 -parallel 4 -timeout 40m ./... 2>&1 | tee {{reports}}/test.txt
     bun run --cwd sdk/client build
     bun run --cwd sdk/react test 2>&1 | tee -a {{reports}}/test.txt
+
+# Long checks that `just test` shortens (NFR-011: QueueBox down for 5 minutes); run nightly and before a tag.
+nightly:
+    PARLEY_NIGHTLY=1 go test -race -count=1 -timeout 20m -run 'TestSCN_INT_001_Webhooks' ./internal/app/
 
 # Layer E: the Compose stack, the TypeScript client flows and Playwright.
 e2e: image

@@ -14,6 +14,7 @@ import (
 )
 
 func TestSCN_APP_005_JWKSMode(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	provider := idp.New()
 	t.Cleanup(provider.Close)

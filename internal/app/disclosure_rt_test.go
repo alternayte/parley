@@ -28,6 +28,7 @@ func (rf *reviewFixture) handleOf(t *testing.T, viewer ids.UserID, cid, name str
 }
 
 func TestSCN_DSC_008_HandlesInBothDirections(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	h1 := rf.handleOf(t, ana, "review:m1", "Reviewer 1")
 	h2 := rf.handleOf(t, ana, "review:m2", "Reviewer 1")
@@ -64,6 +65,7 @@ func TestSCN_DSC_008_HandlesInBothDirections(t *testing.T) {
 }
 
 func TestSCN_DSC_010_MetadataControlsOnEveryPath(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	anaS := connect(t, rf.N, rf.Acme, ana)
 	eveS := connect(t, rf.N, rf.Acme, eve)
@@ -139,6 +141,7 @@ func TestSCN_DSC_010_MetadataControlsOnEveryPath(t *testing.T) {
 }
 
 func TestSCN_DSC_011_AudienceRestrictedMessages(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	anaS := connect(t, rf.N, rf.Acme, ana)
 	eveS := connect(t, rf.N, rf.Acme, eve)
@@ -226,6 +229,7 @@ func waitFor(t *testing.T, timeout time.Duration, cond func() bool) {
 }
 
 func TestSCN_DSC_012_SigningRevealsForGood(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	rexC := rf.user(t, rex)
 	rexC.must(http.StatusOK, "POST", "/v1/channels/review-sb/s1/messages", map[string]any{"text": "a review"})
@@ -255,6 +259,7 @@ func TestSCN_DSC_012_SigningRevealsForGood(t *testing.T) {
 }
 
 func TestSCN_DSC_013_NameGuard(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	raeC, rexC := rf.user(t, rae), rf.user(t, rex)
 	p := raeC.must(http.StatusConflict, "POST", "/v1/channels/review/m1/messages", map[string]any{"text": "Best regards, Rae Voss"}).JSON(t)
@@ -277,6 +282,7 @@ func TestSCN_DSC_013_NameGuard(t *testing.T) {
 }
 
 func TestSCN_DSC_014_ViewAs(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	rf.user(t, rae).must(http.StatusOK, "POST", "/v1/channels/review/m1/messages", map[string]any{"text": "hello"})
 	for _, path := range []string{"/v1/channels/review/m1/messages", "/v1/channels/review/m1", "/v1/channels/review/m1/members"} {
@@ -293,6 +299,7 @@ func TestSCN_DSC_014_ViewAs(t *testing.T) {
 }
 
 func TestSCN_DSC_018_RemoteContent(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	raeC := rf.user(t, rae)
 	anaWS := connect(t, rf.N, rf.Acme, ana)

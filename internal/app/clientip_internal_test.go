@@ -7,6 +7,7 @@ import (
 
 // A client cannot choose its rate-limit bucket with X-Forwarded-For: only entries that trusted proxies appended count.
 func TestClientIPIgnoresSpoofedForwardedFor(t *testing.T) {
+	t.Parallel()
 	proxies, err := parseProxies("10.0.0.0/8, 192.0.2.7")
 	if err != nil {
 		t.Fatal(err)

@@ -16,6 +16,7 @@ import (
 )
 
 func TestSCN_FILE_006_URLEnrichment(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	fx, err := web.Start()
 	if err != nil {
@@ -69,6 +70,7 @@ func TestSCN_FILE_006_URLEnrichment(t *testing.T) {
 
 // SCN-SEC-002 covers every caller of the guard; this pins the address rules of SI-12.
 func TestOutboundGuardAddresses(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	for _, allow := range []bool{false, true} {
 		g := &outbound.Guard{AllowPrivate: allow}

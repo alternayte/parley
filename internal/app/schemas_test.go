@@ -15,6 +15,7 @@ import (
 // TestSCN_INT_005_EveryRouteAndEventHasASchema checks the generated document; just gen-check checks that it
 // matches the code.
 func TestSCN_INT_005_EveryRouteAndEventHasASchema(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile(filepath.Join(repoRoot(), "api", "openapi.json"))
 	if err != nil {
 		t.Fatal(err)

@@ -10,6 +10,7 @@ import (
 )
 
 func TestSCN_FILE_005_Search(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	srv := rf.Server
 	srv.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": "messaging", "id": "s1",

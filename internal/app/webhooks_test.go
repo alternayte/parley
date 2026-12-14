@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -81,6 +82,7 @@ func texts(reqs []receiver.Request, prefix string) []string {
 }
 
 func TestSCN_INT_001_Webhooks(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	n, qb, deliverURL := webhookNode(t, f, []time.Duration{2 * time.Second, 2 * time.Second, 2 * time.Second})
 	rcv := receiver.New()
@@ -234,12 +236,17 @@ func TestSCN_INT_001_Webhooks(t *testing.T) {
 		}
 	})
 
-	t.Run("with QueueBox stopped for 5 minutes, sends succeed and every delivery arrives after the restart", func(t *testing.T) {
+	// NFR-011 names a 5-minute outage: `just nightly` runs it (PARLEY_NIGHTLY=1); `just test` uses 30 s (D-196).
+	outage := 30 * time.Second
+	if os.Getenv("PARLEY_NIGHTLY") == "1" {
+		outage = 5 * time.Minute
+	}
+	t.Run("with QueueBox stopped for "+outage.String()+", sends succeed and every delivery arrives after the restart", func(t *testing.T) {
 		qb.Stop(t)
 		for i := 0; i < 3; i++ {
 			ana.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": "during outage " + string(rune('A'+i))})
 		}
-		time.Sleep(5 * time.Minute)
+		time.Sleep(outage)
 		if got := texts(rcv.Requests("/a"), "during outage"); len(got) != 0 {
 			t.Fatalf("calls arrived while QueueBox was stopped: %v", got)
 		}
@@ -252,6 +259,7 @@ func TestSCN_INT_001_Webhooks(t *testing.T) {
 }
 
 func TestSCN_INT_007_HandlesWebhook(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	rcv := receiver.New()
 	t.Cleanup(rcv.Close)

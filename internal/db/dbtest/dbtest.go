@@ -64,6 +64,8 @@ func get(t testing.TB) *cluster {
 		ctx := context.Background()
 		pg, err := tcpostgres.Run(ctx, PostgresImage,
 			tcpostgres.WithUsername("postgres"), tcpostgres.WithPassword(Password), tcpostgres.WithDatabase("postgres"),
+			// Parallel tests each start nodes with several pools on one cluster.
+			testcontainers.WithCmd("postgres", "-c", "fsync=off", "-c", "max_connections=1000"),
 			testcontainers.WithWaitStrategy(wait.ForLog("database system is ready to accept connections").WithOccurrence(2).WithStartupTimeout(60*time.Second)),
 		)
 		if err != nil {

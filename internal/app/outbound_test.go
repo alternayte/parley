@@ -16,6 +16,7 @@ import (
 // TestSCN_SEC_002_OutboundGuardEveryCaller drives each caller of the outbound guard (webhook, before-send hook, URL
 // enrichment, JWKS) at refused addresses, through the routes that operators use.
 func TestSCN_SEC_002_OutboundGuardEveryCaller(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	fx, err := web.Start()
 	if err != nil {
@@ -73,8 +74,8 @@ func TestSCN_SEC_002_OutboundGuardEveryCaller(t *testing.T) {
 		"jwks": func(n *node, url string) string {
 			c := admin
 			if n != deny {
-				// The session cookie of the shared database works on the second node too.
-				c = &client{t: t, base: n.URL, header: http.Header{"Origin": {n.URL}}}
+				// The session cookie of the shared database works on the second node too (cookies ignore the port).
+				c = &client{t: t, base: n.URL, header: http.Header{"Origin": {n.URL}}, http: admin.http}
 			}
 			var r result
 			c.must(http.StatusOK, "POST", "/v1/apps/"+f.Acme.ID().String()+"/jwks/test", map[string]any{"url": url}).Decode(t, &r)

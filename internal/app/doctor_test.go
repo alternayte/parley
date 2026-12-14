@@ -18,6 +18,7 @@ import (
 )
 
 func TestSCN_CORE_004_Doctor(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	qb := testkit.StartQueueBox(t, f.DBT, "http://127.0.0.1:1", "unused-deliver-token", nil)
 	ctx := context.Background()

@@ -12,6 +12,7 @@ import (
 )
 
 func TestSCN_AGT_002_AccessTokens(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	n := startNode(t, f.Env, "all", nil)
 	admin := dashboardClient(t, n, "ops@example.com", true)
@@ -119,6 +120,7 @@ func TestSCN_AGT_002_AccessTokens(t *testing.T) {
 }
 
 func TestDeviceLoginIssuesATokenOnceAfterApproval(t *testing.T) {
+	t.Parallel()
 	f := testkit.NewFixture(t)
 	n := startNode(t, f.Env, "all", nil)
 	admin := dashboardClient(t, n, "ops@example.com", true)

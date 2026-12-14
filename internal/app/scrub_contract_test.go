@@ -39,6 +39,7 @@ func exifOf(t *testing.T, b []byte, ext string) string {
 }
 
 func TestSCN_FILE_003_ScrubbingInPolicyChannels(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	raeC := rf.user(t, rae)
 	download := func(id string) []byte {
@@ -166,6 +167,7 @@ func qpdfExpand(t *testing.T, pdf []byte) []byte {
 }
 
 func TestSCN_FILE_004_FileNamesReplace(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	raeC := rf.user(t, rae)
 	up := raeC.upload("review:m1", "Review_Canary_Rae_Voss.pdf", testkit.ReviewPDF(t)).JSON(t)

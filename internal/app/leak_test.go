@@ -226,6 +226,7 @@ func chPath(method, suffix string, body any) func(*leakChannel, *leakViewer) []l
 }
 
 func TestLeakSuiteCoversEveryRouteAndEvent(t *testing.T) {
+	t.Parallel()
 	b, err := os.ReadFile("../../api/openapi.json")
 	if err != nil {
 		t.Fatal(err)
@@ -639,6 +640,7 @@ func (ls *leakSuite) captureExport(t *testing.T, lc *leakChannel, v *leakViewer)
 
 // The suite also captures exports as each member (SCN-SEC-005) and every payload of a handles webhook (§24.5 step 3).
 func TestSCN_SEC_001_SCN_SEC_005_LeakSuite(t *testing.T) {
+	t.Parallel()
 	ls := newLeakSuite(t)
 	ls.captureHandlesWebhook(t)
 	for _, lc := range ls.channels {
@@ -724,6 +726,7 @@ func (ls *leakSuite) bind(t *testing.T, lc *leakChannel) {
 
 // The fault pass (§24.5 step 5): a resolver error for one pair renders that subject hidden to that viewer.
 func TestSCN_SEC_001_FaultPass(t *testing.T) {
+	t.Parallel()
 	ls := newLeakSuite(t)
 	for _, lc := range ls.channels {
 		viewer, subject := lc.fullPair()
@@ -771,6 +774,7 @@ func normalize(body []byte, id string) string {
 // SCN-DSC-017: an input that takes a user reference answers the same for a member that the caller sees below
 // full and for a user who is not a member.
 func TestSCN_DSC_017_OraclePass(t *testing.T) {
+	t.Parallel()
 	ls := newLeakSuite(t)
 	for _, lc := range ls.channels {
 		viewer, subject := lc.belowFullPair()

@@ -15,6 +15,7 @@ import (
 )
 
 func TestSCN_DSC_001_TemplateReadsBackEqual(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	def := disclosure.Preset("recruiting_blind")
 	r := rf.Server.must(http.StatusCreated, "POST", "/v1/policy-templates", map[string]any{"name": "hiring", "definition": def})
@@ -41,6 +42,7 @@ func TestSCN_DSC_001_TemplateReadsBackEqual(t *testing.T) {
 }
 
 func TestSCN_DSC_003_ChannelKeepsItsSnapshot(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	v2 := disclosure.Preset("peer_review_double_blind")
 	for _, st := range v2.Stages {
@@ -60,6 +62,7 @@ func TestSCN_DSC_003_ChannelKeepsItsSnapshot(t *testing.T) {
 }
 
 func TestSCN_DSC_004_StageMovesForwardOnly(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	s := connect(t, rf.N, rf.Acme, ana)
 	rf.Server.must(http.StatusOK, "POST", "/v1/channels/review/m1/stage", map[string]any{"stage": "decided"})
@@ -114,6 +117,7 @@ func auditRows(t *testing.T, f *testkit.Fixture, action string) []audit.Row {
 }
 
 func TestSCN_DSC_005_UpgradeOnlyWhenMonotonic(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	path := "/v1/policy-templates/" + rf.Templates["double"] + "/versions"
 	addVersion := func(d *disclosure.Definition) int {
@@ -160,6 +164,7 @@ func TestSCN_DSC_005_UpgradeOnlyWhenMonotonic(t *testing.T) {
 }
 
 func TestSCN_DSC_006_PartyRequiredOrDefault(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	p := rf.Server.must(http.StatusBadRequest, "POST", "/v1/channels/review/m1/members",
 		map[string]any{"members": []map[string]any{{"user_id": ben}}}).JSON(t)
@@ -174,6 +179,7 @@ func TestSCN_DSC_006_PartyRequiredOrDefault(t *testing.T) {
 }
 
 func TestSCN_DSC_007_AliasNumbersInJoinOrder(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	seen := rf.members(t, ana, "review:m1")
 	if byName(seen, "Reviewer 1") == nil || byName(seen, "Reviewer 2") == nil {
@@ -194,6 +200,7 @@ func TestSCN_DSC_007_AliasNumbersInJoinOrder(t *testing.T) {
 }
 
 func TestSCN_DSC_016_PartyChangesAreMonotonic(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	rf.Server.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": "review", "id": "m9",
 		"members": []map[string]any{{"user_id": ana, "party": "author"}, {"user_id": rae, "party": "editor"}}})
@@ -225,6 +232,7 @@ func TestSCN_DSC_016_PartyChangesAreMonotonic(t *testing.T) {
 }
 
 func TestSCN_APP_006_GrantsInAPolicyChannel(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	r := rf.user(t, rae).must(http.StatusOK, "POST", "/v1/channels/review/m1/messages", map[string]any{"text": "first note"})
 	id := r.JSON(t)["id"].(string)
@@ -253,6 +261,7 @@ func TestSCN_APP_006_GrantsInAPolicyChannel(t *testing.T) {
 // SCN-SEC-004: the routes that change who sees whom act for the customer's backend only. Legal holds (S4) and
 // notification create (S6) join this list with their routes.
 func TestSCN_SEC_004_ServerOnlyRoutes(t *testing.T) {
+	t.Parallel()
 	rf := newReviewFixture(t)
 	eveC := rf.user(t, eve) // the editor: the most trusted member
 	for _, c := range []struct {

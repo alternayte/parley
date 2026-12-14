@@ -11,6 +11,7 @@ import (
 
 // TestProblemTypesAreDocumented keeps docs/problems.md and the problem codes in step (REQ-AGT-007).
 func TestProblemTypesAreDocumented(t *testing.T) {
+	t.Parallel()
 	doc, err := os.ReadFile("../../docs/problems.md")
 	if err != nil {
 		t.Fatal(err)

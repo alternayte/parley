@@ -32,6 +32,7 @@ pid_filename none
 `
 
 func TestSCN_CORE_005_ProxyAndExtraCA(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	trusted, trustedPort, caPEM, err := receiver.NewTLSOnAll("receiver.test")
 	if err != nil {
