@@ -50,7 +50,7 @@ destinations:
   # Remove the comment marks of the destination you use and of its route below. One row reaches one destination.
   # bridge-rabbitmq:
   #   type: rabbitmq
-  #   url: ${BRIDGE_AMQP_URL}
+  #   url: ${BRIDGE_AMQP_URL}           # amqp://user:pass@host:5672/%2F for the default vhost; a bare trailing / names vhost ""
   #   exchange: parley.events
   #   exchangeType: topic
   #   routingKeyTemplate: "{{ topic }}"
