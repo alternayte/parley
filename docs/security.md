@@ -34,6 +34,14 @@ A test fails when a table in schema `parley` has no forced policy and is not in 
 
 App secrets and data keys are encrypted with AES-256-GCM. A master key wraps one data key for each app. API responses show only the last four characters of a secret. `parley secrets rotate-master` wraps all data keys again under a new master key.
 
+## Backups
+
+`parley backup` and `parley restore` connect as the database admin with `PARLEY_ADMIN_DATABASE_URL`. Every app table has forced row-level security, and no Parley role bypasses it, so only the database admin reads every row. In Compose, `deploy/parley-env.sh` sets this URL only for these two commands.
+
+A backup folder holds `keys/` with the master key and the anchor key. The key files open every data key in the dump. Keep `keys/` apart from the rest of the backup.
+
+Restore loads into an empty database after `deploy/sql/roles.sql`, before QueueBox and `parley migrate`. Put the key files of the backup in place first. `parley restore --verify` compares the row count and a content hash of every table, and the SHA-256 of every object, with the manifest of the backup. Restore resets the dispatcher cursors: events that were not dispatched when the backup was made get no deliveries.
+
 ## Record channels
 
 A record channel keeps every event in `record_log`, an append-only hash chain. The server role can only read and insert rows in `record_log`. Rows name people by random subject IDs. Message content is encrypted with a content key for each subject. An instance Ed25519 key (`PARLEY_ANCHOR_KEY` or `PARLEY_ANCHOR_KEY_FILE`, the base64 of a 32-byte seed) signs the chain head every day, at each legal hold change and for each full export with the record log. Without the key the node signs nothing, and `verify` reports zero anchors.

@@ -25,6 +25,7 @@ import (
 	"github.com/alternayte/parley/internal/app"
 	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/auth"
+	"github.com/alternayte/parley/internal/backup"
 	"github.com/alternayte/parley/internal/channeltypes"
 	"github.com/alternayte/parley/internal/dashboard"
 	"github.com/alternayte/parley/internal/db"
@@ -50,6 +51,8 @@ var commands = []command{
 	{"admin", "admin create-user <email> | reset-password <email> | grant <email> <role> [--app <id>] | setup-link <email>: dashboard accounts", admin},
 	{"app", "app create <name> | list | rotate-secret <id>: apps", appCmd},
 	{"record", "record verify <cid> --app <id> | verify --export <dir> [--public-key <base64>] | public-key: check record chains", recordCmd},
+	{"backup", "backup --out <dir>: dump the database, the object store and the key files into a new folder (PARLEY_ADMIN_DATABASE_URL)", backupCmd},
+	{"restore", "restore --from <dir> [--verify]: load a backup into an empty database and store, then compare the content (PARLEY_ADMIN_DATABASE_URL)", restoreCmd},
 	{"dispatch", "dispatch reset: set every dispatcher cursor to now after a restore or a moved cluster (owner connection)", dispatchCmd},
 	{"secrets", "secrets rotate-master --new-key <base64> | --new-key-file <path>: re-wrap all data keys", secrets},
 	{"token", "token user <app_id> <user_id> [--ttl 1h] | token server <app_id>: print a token for tests", token},
@@ -685,4 +688,82 @@ func dispatchCmd(ctx context.Context, args []string) error {
 		fmt.Printf("%d events were not dispatched before the reset: their webhook, bridge and push deliveries are lost\n", r.Skipped)
 	}
 	return nil
+}
+
+func backupOptions(ctx context.Context, dir string) (backup.Options, error) {
+	cfg, err := app.LoadConfig()
+	if err != nil {
+		return backup.Options{}, err
+	}
+	store, err := files.Open(ctx, cfg.Storage, cfg.S3Endpoint)
+	if err != nil {
+		return backup.Options{}, err
+	}
+	return backup.Options{AdminURL: os.Getenv("PARLEY_ADMIN_DATABASE_URL"), Dir: dir, Store: store, Version: app.Version, Log: os.Stderr,
+		Keys: backup.Keys{MasterFile: cfg.MasterKeyFile, Master: cfg.MasterKey, AnchorFile: cfg.AnchorKeyFile, Anchor: cfg.AnchorKey}}, nil
+}
+
+// backupCmd runs parley backup (§17).
+func backupCmd(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("backup", flag.ContinueOnError)
+	out := fs.String("out", "", "a new folder for the backup")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *out == "" {
+		return errors.New("usage: parley backup --out <dir>")
+	}
+	o, err := backupOptions(ctx, *out)
+	if err != nil {
+		return err
+	}
+	m, err := backup.Backup(ctx, o)
+	if err != nil {
+		return err
+	}
+	var rows int64
+	for _, t := range m.Tables {
+		rows += t.Rows
+	}
+	fmt.Printf("backup in %s: %d tables, %d rows, %d objects\n", *out, len(m.Tables), rows, len(m.Objects))
+	fmt.Printf("%s holds the key files: keep it apart from the rest of the backup\n", filepath.Join(*out, "keys"))
+	return nil
+}
+
+// restoreCmd runs parley restore (§17).
+func restoreCmd(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("restore", flag.ContinueOnError)
+	from := fs.String("from", "", "the backup folder")
+	verify := fs.Bool("verify", false, "compare every table and object with the backup")
+	asJSON := fs.Bool("json", false, "print JSON")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *from == "" {
+		return errors.New("usage: parley restore --from <dir> [--verify]")
+	}
+	o, err := backupOptions(ctx, *from)
+	if err != nil {
+		return err
+	}
+	r, err := backup.Restore(ctx, o, *verify)
+	if r == nil {
+		return err
+	}
+	if *asJSON {
+		_ = json.NewEncoder(os.Stdout).Encode(r)
+	} else {
+		fmt.Printf("restored %d tables and %d objects\n", r.Tables, r.Objects)
+		if r.Verified && len(r.Diff) == 0 {
+			fmt.Println("verify: every table and object is equal to the backup")
+		}
+		for _, d := range r.Diff {
+			fmt.Println("verify: " + d)
+		}
+		if r.Skipped > 0 {
+			fmt.Printf("%d events were not dispatched when the backup was made: their deliveries are lost\n", r.Skipped)
+		}
+		fmt.Println("next: start QueueBox, run parley migrate, then start the nodes")
+	}
+	return err
 }

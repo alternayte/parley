@@ -31,8 +31,11 @@ ARG VERSION=dev
 RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X github.com/alternayte/parley/internal/app.Version=${VERSION}" -o /out/parley ./cmd/parley
 
 FROM debian:bookworm-slim
+# postgresql-client-17 (PGDG) gives parley backup and restore the pg_dump of the server's major version.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates libimage-exiftool-perl qpdf wget \
+ && apt-get install -y --no-install-recommends ca-certificates libimage-exiftool-perl qpdf wget postgresql-common \
+ && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
+ && apt-get install -y --no-install-recommends postgresql-client-17 \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --system --uid 10001 --home-dir /data --shell /usr/sbin/nologin parley \
  && mkdir -p /data && chown parley /data

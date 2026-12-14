@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -30,6 +31,8 @@ type Store interface {
 	Delete(ctx context.Context, key string) error
 	// Presign returns a URL that downloads the object for PresignTTL, or "" when the store serves no URLs.
 	Presign(ctx context.Context, key, fileName string) (string, error)
+	// List calls fn with the key of every object, for backups.
+	List(ctx context.Context, fn func(key string) error) error
 }
 
 // Open returns the store of PARLEY_STORAGE: disk:/path or s3://bucket/prefix. S3 credentials come from the standard
@@ -140,6 +143,27 @@ func (d *Disk) Delete(_ context.Context, key string) error {
 // Presign returns "": the disk store serves objects through Parley only.
 func (d *Disk) Presign(context.Context, string, string) (string, error) { return "", nil }
 
+// List walks the root folder; files of unfinished writes are left out.
+func (d *Disk) List(ctx context.Context, fn func(key string) error) error {
+	root := filepath.Clean(d.Root)
+	return filepath.WalkDir(root, func(p string, e fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if e.IsDir() || strings.HasPrefix(e.Name(), ".upload-") {
+			return nil
+		}
+		rel, err := filepath.Rel(root, p)
+		if err != nil {
+			return err
+		}
+		return fn(filepath.ToSlash(rel))
+	})
+}
+
 // S3 stores objects in an S3-compatible bucket.
 type S3 struct {
 	Client *s3.Client
@@ -184,6 +208,31 @@ func (s *S3) Get(ctx context.Context, key string) (io.ReadCloser, error) {
 func (s *S3) Delete(ctx context.Context, key string) error {
 	if _, err := s.Client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: &s.Bucket, Key: aws.String(s.key(key))}); err != nil {
 		return fmt.Errorf("delete object: %w", err)
+	}
+	return nil
+}
+
+// List pages through the objects under the prefix.
+func (s *S3) List(ctx context.Context, fn func(key string) error) error {
+	in := &s3.ListObjectsV2Input{Bucket: &s.Bucket}
+	if s.Prefix != "" {
+		in.Prefix = aws.String(s.Prefix + "/")
+	}
+	pages := s3.NewListObjectsV2Paginator(s.Client, in)
+	for pages.HasMorePages() {
+		page, err := pages.NextPage(ctx)
+		if err != nil {
+			return fmt.Errorf("list objects: %w", err)
+		}
+		for _, o := range page.Contents {
+			key := aws.ToString(o.Key)
+			if s.Prefix != "" {
+				key = strings.TrimPrefix(key, s.Prefix+"/")
+			}
+			if err := fn(key); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }

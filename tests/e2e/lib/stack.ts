@@ -226,3 +226,29 @@ export class ExtraNode {
     execFileSync("docker", ["rm", "-f", this.name], { stdio: "ignore" });
   }
 }
+
+/** Signs in as the stack operator and returns the session cookie. */
+export async function sessionCookie(): Promise<string> {
+  const { operator } = state();
+  const res = await fetch(node1 + "/auth/sign-in/email", {
+    method: "POST",
+    headers: { Origin: node1, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: operator.email, password: operator.password }),
+  });
+  if (!res.ok) throw new Error(`sign-in failed: ${res.status}`);
+  return res.headers
+    .getSetCookie()
+    .map((c) => c.split(";")[0])
+    .join("; ");
+}
+
+/** Creates an access token with a dashboard session and returns its secret. */
+export async function createToken(cookie: string, body: Record<string, unknown>): Promise<string> {
+  const res = await fetch(node1 + "/v1/tokens", {
+    method: "POST",
+    headers: { Origin: node1, Cookie: cookie, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (res.status !== 201) throw new Error(`create token: ${res.status} ${await res.text()}`);
+  return ((await res.json()) as { secret: string }).secret;
+}

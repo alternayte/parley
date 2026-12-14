@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
-import { node1, project, psql, root, state } from "../lib/stack";
+import { createToken, node1, project, psql, root, sessionCookie, state } from "../lib/stack";
 
 interface Run {
   code: number | null;
@@ -30,30 +30,6 @@ function remote(config: string, args: string[], input = ""): Run {
     { input, encoding: "utf8", timeout: 30_000 },
   );
   return { code: r.status, out: r.stdout, err: r.stderr };
-}
-
-async function sessionCookie(): Promise<string> {
-  const { operator } = state();
-  const res = await fetch(node1 + "/auth/sign-in/email", {
-    method: "POST",
-    headers: { Origin: node1, "Content-Type": "application/json" },
-    body: JSON.stringify({ email: operator.email, password: operator.password }),
-  });
-  expect(res.ok).toBe(true);
-  return res.headers
-    .getSetCookie()
-    .map((c) => c.split(";")[0])
-    .join("; ");
-}
-
-async function createToken(cookie: string, body: Record<string, unknown>): Promise<string> {
-  const res = await fetch(node1 + "/v1/tokens", {
-    method: "POST",
-    headers: { Origin: node1, Cookie: cookie, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  expect(res.status).toBe(201);
-  return ((await res.json()) as { secret: string }).secret;
 }
 
 test("SCN-AGT-003 the remote CLI logs in with a token and has JSON output, dry runs, exit codes and no prompts", async () => {
