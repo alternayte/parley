@@ -62,7 +62,7 @@ up: image
 
 # Checks formatting.
 fmt-check:
-    test -z "$(gofmt -l cmd internal sdk/go)"
+    test -z "$(gofmt -l cmd internal sdk/go tools)"
     bunx prettier --check "sdk/*/src/**/*.{ts,tsx}" "sdk/*/test/**/*.{ts,tsx}" "sdk/widget/locales/*.json" "web/dashboard/src/**/*.{ts,tsx,css}" "examples/*/{src,public}/**/*.{ts,tsx,js,html,css}" "examples/*/*.ts" "tests/e2e/**/*.ts"
 
 # Static checks and forbidden words.
@@ -72,6 +72,7 @@ lint: forbid typecheck
     go vet -vettool="$PWD/bin/parley-lint" ./...
     golangci-lint run ./...
     cd sdk/go && go vet ./...
+    go run ./tools/licensecheck
 
 # Fails on placeholder markers and private words.
 forbid:
