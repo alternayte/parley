@@ -144,6 +144,11 @@ func Send(ctx context.Context, appID uuid.UUID, c Caller, in SendInput) (*Sent, 
 	if ch.Frozen {
 		return nil, ErrFrozen
 	}
+	if !c.Server {
+		if err := checkDistinctBlock(ctx, appID, ch, sender); err != nil {
+			return nil, err
+		}
+	}
 	if err := checkContent(ct.Config, in.Text, in.Custom); err != nil {
 		return nil, err
 	}
@@ -240,6 +245,31 @@ func Send(ctx context.Context, appID uuid.UUID, c Caller, in SendInput) (*Sent, 
 		return nil, err
 	}
 	return &Sent{Message: msg, New: true}, nil
+}
+
+// checkDistinctBlock refuses a send in a distinct 1:1 channel when the other member blocked the sender (§7.5).
+func checkDistinctBlock(ctx context.Context, appID uuid.UUID, ch *channels.Channel, sender ids.UserID) error {
+	if ch.DistinctHash == nil || ch.MemberCount != 2 {
+		return nil
+	}
+	ms, err := channels.ListMembers(ctx, appID, ch.CID(), 2)
+	if err != nil {
+		return err
+	}
+	var others []ids.UserID
+	for _, m := range ms {
+		if id := ids.UserID(m.ID().UserID); id != sender {
+			others = append(others, id)
+		}
+	}
+	blockers, err := users.Blockers(ctx, appID, sender, others)
+	if err != nil {
+		return err
+	}
+	if len(blockers) > 0 {
+		return fmt.Errorf("%w: %s", ErrForbidden, channeltypes.SendMessage)
+	}
+	return nil
 }
 
 func checkContent(cfg channeltypes.Config, text string, custom json.RawMessage) error {
@@ -539,8 +569,9 @@ func LastVisible(ctx context.Context, appID uuid.UUID, cid string, visible func(
 	return nil, nil
 }
 
-// MarkRead sets a member's read position (§7.3). seq 0 means the latest. It returns the new read seq.
-func MarkRead(ctx context.Context, appID uuid.UUID, cid ids.CID, userID ids.UserID, seq int64) (int64, error) {
+// MarkRead sets a member's read position (§7.3). seq 0 means the latest. visible is the viewer's filter (nil: all).
+// It returns the new read seq.
+func MarkRead(ctx context.Context, appID uuid.UUID, cid ids.CID, userID ids.UserID, seq int64, visible func(*Message) bool) (int64, error) {
 	ch, err := channels.Get(ctx, appID, cid)
 	if err != nil {
 		return 0, err
@@ -558,15 +589,25 @@ func MarkRead(ctx context.Context, appID uuid.UUID, cid ids.CID, userID ids.User
 		}
 	} else {
 		// A read to an earlier seq recounts the visible messages above it, capped at 1,000.
-		var unread, mentions int
-		err := tx.QueryRow(ctx, `
-			SELECT count(*), count(*) FILTER (WHERE $3 = ANY(mentions)) FROM (
-				SELECT mentions FROM messages
-				WHERE app_id = $1 AND cid = $2 AND seq > $4 AND (user_id IS NULL OR user_id <> $3) AND NOT silent
-				  AND type <> 'deleted' AND (parent_id IS NULL OR show_in_channel)
-				ORDER BY seq LIMIT 1000) m`, appID, string(cid), string(userID), seq).Scan(&unread, &mentions)
+		list, err := drel.NewTxRepository(tx, MessageMeta).AsNoTracking().
+			Where(drel.And(Messages.AppID.Eq(appID), Messages.CID.Eq(string(cid)), Messages.Seq.GT(seq), Messages.Silent.Eq(false),
+				Messages.Type.NEQ(TypeDeleted))).
+			OrderBy(Messages.Seq.Asc()).Take(1000).All(ctx)
 		if err != nil {
 			return 0, fmt.Errorf("recount unread: %w", err)
+		}
+		var unread, mentions int
+		for _, m := range list {
+			if (m.UserID != nil && *m.UserID == string(userID)) || (m.ParentID != nil && !m.ShowInChannel) {
+				continue
+			}
+			if visible != nil && !visible(m) {
+				continue
+			}
+			unread++
+			if slices.Contains(m.Mentions, string(userID)) {
+				mentions++
+			}
 		}
 		if _, err := tx.Exec(ctx, `UPDATE channel_members SET last_read_seq = $4, last_read_at = now(),
 			unread_count = $5, unread_mentions = $6, updated_at = now()

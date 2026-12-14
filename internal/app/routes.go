@@ -53,4 +53,5 @@ func (s *Server) routes(api huma.API) {
 	s.channelTypeRoutes(api)
 	s.channelRoutes(api)
 	s.messageRoutes(api)
+	s.muteRoutes(api)
 }

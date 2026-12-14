@@ -11,8 +11,13 @@ import (
 
 	"github.com/alternayte/drel"
 
+	"github.com/alternayte/parley/internal/channels"
 	"github.com/alternayte/parley/internal/db"
+	"github.com/alternayte/parley/internal/disclosure"
 	"github.com/alternayte/parley/internal/events"
+	"github.com/alternayte/parley/internal/ids"
+	"github.com/alternayte/parley/internal/render"
+	"github.com/alternayte/parley/internal/users"
 )
 
 // Consumer is the checkpoint name of the dispatcher.
@@ -142,6 +147,10 @@ func applyMessageNew(ctx context.Context, r events.Row) (int, error) {
 		return 0, nil
 	}
 	silent := r.Refs["silent"] == "true"
+	skip, err := effectiveBlockers(ctx, r)
+	if err != nil {
+		return 0, err
+	}
 	n, err := tx.Exec(ctx, `
 		UPDATE channel_members m SET
 			unread_count = m.unread_count + CASE WHEN $5 OR m.user_id = $4 OR m.last_read_seq >= $3
@@ -155,10 +164,47 @@ func applyMessageNew(ctx context.Context, r events.Row) (int, error) {
 		FROM messages msg
 		WHERE m.app_id = $1 AND m.cid = $2 AND m.left_at IS NULL
 		  AND msg.app_id = $1 AND msg.id = $6::uuid
-		  AND (m.banned_until IS NULL OR m.banned_until < now())`,
-		r.AppID, r.CID, r.Seq, r.Refs["user"], silent, r.Refs["message_id"])
+		  AND (m.banned_until IS NULL OR m.banned_until < now())
+		  AND NOT (m.user_id = ANY($7))`,
+		r.AppID, r.CID, r.Seq, r.Refs["user"], silent, r.Refs["message_id"], skip)
 	if err != nil {
 		return 0, fmt.Errorf("update counters: %w", err)
 	}
 	return int(n), nil
+}
+
+// effectiveBlockers returns the members who blocked the sender of a message and for whom the block applies:
+// they cannot see the message, so it counts nothing for them (§7.3, §7.5).
+func effectiveBlockers(ctx context.Context, r events.Row) ([]string, error) {
+	sender := ids.UserID(r.Refs["user"])
+	if sender == "" {
+		return []string{}, nil
+	}
+	ms, err := channels.ListMembers(ctx, r.AppID, ids.CID(r.CID), 0)
+	if err != nil {
+		return nil, err
+	}
+	candidates := make([]ids.UserID, 0, len(ms))
+	for _, m := range ms {
+		candidates = append(candidates, ids.UserID(m.ID().UserID))
+	}
+	blockers, err := users.Blockers(ctx, r.AppID, sender, candidates)
+	if err != nil || len(blockers) == 0 {
+		return []string{}, err
+	}
+	ch, err := channels.Get(ctx, r.AppID, ids.CID(r.CID))
+	if err != nil {
+		return nil, err
+	}
+	set, err := render.Load(ctx, r.AppID, ch, []ids.UserID{sender})
+	if err != nil {
+		return nil, err
+	}
+	out := []string{}
+	for _, b := range blockers {
+		if set.Ref(render.Viewer{UserID: b}, sender).Level() == disclosure.Full {
+			out = append(out, string(b))
+		}
+	}
+	return out, nil
 }

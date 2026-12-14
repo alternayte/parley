@@ -19,6 +19,7 @@ import (
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
 	"github.com/alternayte/parley/internal/render"
+	"github.com/alternayte/parley/internal/users"
 )
 
 type userKey struct {
@@ -362,7 +363,19 @@ func RenderEvent(ctx context.Context, d *db.DB, r events.Row, viewers []ids.User
 			if err := set.LoadReactions(ctx, []*messages.Message{m}, viewers...); err != nil {
 				return err
 			}
+			blocks, err := blocksOf(ctx, r.AppID, viewers, m)
+			if err != nil {
+				return err
+			}
 			for _, v := range viewers {
+				if !set.Visible(render.Viewer{UserID: v}, blocks, m) {
+					if r.Kind == events.MessageNew {
+						if err := put(v, render.NewSeqSkip(r.CID, r.Seq)); err != nil {
+							return err
+						}
+					}
+					continue
+				}
 				msg := set.Message(render.Viewer{UserID: v}, m)
 				e := base
 				e.Message = &msg
@@ -394,7 +407,14 @@ func RenderEvent(ctx context.Context, d *db.DB, r events.Row, viewers []ids.User
 			if err := set.LoadReactions(ctx, []*messages.Message{m}, viewers...); err != nil {
 				return err
 			}
+			blocks, err := blocksOf(ctx, r.AppID, viewers, m)
+			if err != nil {
+				return err
+			}
 			for _, v := range viewers {
+				if !set.Visible(render.Viewer{UserID: v}, blocks, m) {
+					continue
+				}
 				msg := set.Message(render.Viewer{UserID: v}, m)
 				e := base
 				e.Message = &msg
@@ -497,4 +517,12 @@ func RenderEvent(ctx context.Context, d *db.DB, r events.Row, viewers []ids.User
 		return nil
 	}, drel.WithReadOnly())
 	return out, err
+}
+
+// blocksOf loads the blocks of the viewers against the sender of m.
+func blocksOf(ctx context.Context, app uuid.UUID, viewers []ids.UserID, m *messages.Message) (users.Blocks, error) {
+	if m.UserID == nil {
+		return users.Blocks{}, nil
+	}
+	return users.LoadBlocks(ctx, app, viewers, []ids.UserID{ids.UserID(*m.UserID)})
 }

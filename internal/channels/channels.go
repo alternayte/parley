@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/alternayte/drel"
@@ -575,4 +576,21 @@ func FormatSeq(seq int64) string { return strconv.FormatInt(seq, 10) }
 func SplitCID(cid string) (string, string) {
 	t, id, _ := strings.Cut(cid, ":")
 	return t, id
+}
+
+// MutedForever is the muted_until value of a channel mute without an expiry.
+var MutedForever = time.Date(9999, 12, 31, 0, 0, 0, 0, time.UTC)
+
+// SetMuted mutes a channel for one member until a time, or unmutes it with nil (§7.5). A muted channel counts
+// no unread and leaves the total.
+func SetMuted(ctx context.Context, appID uuid.UUID, cid ids.CID, userID ids.UserID, until *time.Time) error {
+	n, err := drel.MustFromContext(ctx).Exec(ctx, `UPDATE channel_members SET muted_until = $4, updated_at = now()
+		WHERE app_id = $1 AND cid = $2 AND user_id = $3 AND left_at IS NULL`, appID, string(cid), string(userID), until)
+	if err != nil {
+		return fmt.Errorf("mute channel: %w", err)
+	}
+	if n == 0 {
+		return ErrNotMember
+	}
+	return nil
 }

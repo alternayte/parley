@@ -67,6 +67,17 @@ export type AuthResponse = {
     user: User;
 };
 
+export type BlockInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * The user to block, by real user ID
+     */
+    user_id: string;
+};
+
 export type BlocklistRef = {
     action: string;
     name: string;
@@ -424,6 +435,25 @@ export type Message = {
 
 export type MessageResponse = {
     message: string;
+};
+
+export type MuteInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * The channel to mute. Give cid or user_id.
+     */
+    cid?: string;
+    /**
+     * Seconds until the mute ends. Leave out for no end.
+     */
+    expiration?: number;
+    /**
+     * The user to mute. Give cid or user_id.
+     */
+    user_id?: string;
 };
 
 export type Participant = {
@@ -832,6 +862,13 @@ export type AppsOutBodyWritable = {
     apps: Array<AppViewWritable> | null;
 };
 
+export type BlockInBodyWritable = {
+    /**
+     * The user to block, by real user ID
+     */
+    user_id: string;
+};
+
 export type ChannelWritable = {
     cid: string;
     created_at: string;
@@ -1034,6 +1071,21 @@ export type MessageWritable = {
     type: string;
     updated_at: string;
     user?: ParticipantWritable;
+};
+
+export type MuteInBodyWritable = {
+    /**
+     * The channel to mute. Give cid or user_id.
+     */
+    cid?: string;
+    /**
+     * Seconds until the mute ends. Leave out for no end.
+     */
+    expiration?: number;
+    /**
+     * The user to mute. Give cid or user_id.
+     */
+    user_id?: string;
 };
 
 export type ParticipantWritable = {
@@ -2448,6 +2500,58 @@ export type ListAppSettingsHistoryResponses = {
 
 export type ListAppSettingsHistoryResponse = ListAppSettingsHistoryResponses[keyof ListAppSettingsHistoryResponses];
 
+export type UnblockData = {
+    body?: never;
+    path?: never;
+    query: {
+        user_id: string;
+    };
+    url: '/v1/blocks';
+};
+
+export type UnblockErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type UnblockError = UnblockErrors[keyof UnblockErrors];
+
+export type UnblockResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type UnblockResponse = UnblockResponses[keyof UnblockResponses];
+
+export type BlockData = {
+    body: BlockInBodyWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/blocks';
+};
+
+export type BlockErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type BlockError = BlockErrors[keyof BlockErrors];
+
+export type BlockResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type BlockResponse = BlockResponses[keyof BlockResponses];
+
 export type ListChannelTypesData = {
     body?: never;
     path?: never;
@@ -3252,6 +3356,65 @@ export type ListRepliesResponses = {
 };
 
 export type ListRepliesResponse = ListRepliesResponses[keyof ListRepliesResponses];
+
+export type UnmuteData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * The channel to unmute. Give cid or user_id.
+         */
+        cid?: string;
+        /**
+         * The user to unmute. Give cid or user_id.
+         */
+        user_id?: string;
+    };
+    url: '/v1/mutes';
+};
+
+export type UnmuteErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type UnmuteError = UnmuteErrors[keyof UnmuteErrors];
+
+export type UnmuteResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type UnmuteResponse = UnmuteResponses[keyof UnmuteResponses];
+
+export type MuteData = {
+    body: MuteInBodyWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/mutes';
+};
+
+export type MuteErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type MuteError = MuteErrors[keyof MuteErrors];
+
+export type MuteResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type MuteResponse = MuteResponses[keyof MuteResponses];
 
 export type GetSetupStatusData = {
     body?: never;

@@ -205,7 +205,11 @@ func LoadChannelItem(ctx context.Context, appID uuid.UUID, v render.Viewer, cid 
 	if err != nil {
 		return nil, err
 	}
-	last, err := messages.LastVisible(ctx, appID, string(cid), nil)
+	visible, err := render.Filter(ctx, appID, ch, v)
+	if err != nil {
+		return nil, err
+	}
+	last, err := messages.LastVisible(ctx, appID, string(cid), visible)
 	if err != nil {
 		return nil, err
 	}

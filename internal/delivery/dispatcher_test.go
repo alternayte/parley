@@ -94,7 +94,7 @@ func TestDispatcherUnreadCountersExactlyOnce(t *testing.T) {
 		return err
 	})
 	f.Must(t, func(ctx context.Context) error {
-		_, err := messages.MarkRead(ctx, f.Acme.ID(), cid, testkit.ID("ben"), 0)
+		_, err := messages.MarkRead(ctx, f.Acme.ID(), cid, testkit.ID("ben"), 0, nil)
 		return err
 	})
 	if c, total := unread(t, f, cid, "ben"); c != 0 || total != 0 {
@@ -102,7 +102,7 @@ func TestDispatcherUnreadCountersExactlyOnce(t *testing.T) {
 	}
 	// A read to an earlier seq recounts.
 	f.Must(t, func(ctx context.Context) error {
-		_, err := messages.MarkRead(ctx, f.Acme.ID(), cid, testkit.ID("ben"), 3)
+		_, err := messages.MarkRead(ctx, f.Acme.ID(), cid, testkit.ID("ben"), 3, nil)
 		return err
 	})
 	if c, _ := unread(t, f, cid, "ben"); c != 2 {

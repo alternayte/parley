@@ -85,8 +85,13 @@ func TestSCN_CORE_011_RowLevelSecurityIsolatesApps(t *testing.T) {
 			if _, err := users.Upsert(ctx, a.ID(), []users.Input{{ID: "rls-contact", Name: &name}}); err != nil {
 				return err
 			}
-			_, err = users.SetContacts(ctx, a.ID(), user, []ids.UserID{"rls-contact"})
-			return err
+			if _, err = users.SetContacts(ctx, a.ID(), user, []ids.UserID{"rls-contact"}); err != nil {
+				return err
+			}
+			if err := users.Block(ctx, a.ID(), user, "rls-contact"); err != nil {
+				return err
+			}
+			return users.MuteUser(ctx, a.ID(), user, "rls-contact", nil)
 		})
 		aid := a.ID()
 		if err := dashboard.Grant(ctx, f.DB, uuid.New(), &aid, dashboard.RoleAppViewer, "test"); err != nil {

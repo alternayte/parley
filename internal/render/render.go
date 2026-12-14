@@ -13,6 +13,7 @@ import (
 	"github.com/alternayte/parley/internal/disclosure"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
+	"github.com/alternayte/parley/internal/users"
 )
 
 // Viewer is who receives a payload. A server viewer sees every subject at full (D-20).
@@ -237,3 +238,37 @@ func OwnMembership(m *channels.Member) *Membership {
 
 // AppRef renders a subject at the app level (no channel policy applies).
 func AppRef(p disclosure.Profile) disclosure.ParticipantRef { return disclosure.ResolveApp(p) }
+
+// Visible reports whether a viewer may see a message: the block filter of §8.3. A block applies in a channel
+// without a policy, and in a policy channel only to a sender that the viewer sees at full there (§7.5).
+// The set must hold the sender's profile.
+func (s *Set) Visible(v Viewer, blocks users.Blocks, m *messages.Message) bool {
+	if v.Server || m.UserID == nil || *m.UserID == string(v.UserID) {
+		return true
+	}
+	sender := ids.UserID(*m.UserID)
+	if !blocks.Has(v.UserID, sender) {
+		return true
+	}
+	return s.Ref(v, sender).Level() != disclosure.Full
+}
+
+// Filter returns the visibility filter of one viewer in a channel, for history, threads and the channel list.
+func Filter(ctx context.Context, appID uuid.UUID, ch *channels.Channel, v Viewer) (func(*messages.Message) bool, error) {
+	if v.Server {
+		return nil, nil
+	}
+	blocks, err := users.LoadBlocks(ctx, appID, []ids.UserID{v.UserID}, nil)
+	if err != nil {
+		return nil, err
+	}
+	blocked := blocks.Of(v.UserID)
+	if len(blocked) == 0 {
+		return nil, nil
+	}
+	set, err := Load(ctx, appID, ch, blocked)
+	if err != nil {
+		return nil, err
+	}
+	return func(m *messages.Message) bool { return set.Visible(v, blocks, m) }, nil
+}

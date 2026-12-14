@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -127,6 +128,27 @@ func loadChannel(ctx context.Context, c *Caller, cid ids.CID, action channeltype
 	return ch, nil
 }
 
+// refuseBlockedDistinct refuses a client's distinct 1:1 channel with a user who blocked the creator (§7.5).
+func refuseBlockedDistinct(ctx context.Context, c *Caller, creator ids.UserID, members []channels.MemberInput) error {
+	var others []ids.UserID
+	for _, m := range members {
+		if m.UserID != creator && !slices.Contains(others, m.UserID) {
+			others = append(others, m.UserID)
+		}
+	}
+	if len(others) != 1 {
+		return nil
+	}
+	blockers, err := users.Blockers(ctx, c.App.ID(), creator, others)
+	if err != nil {
+		return err
+	}
+	if len(blockers) > 0 {
+		return NewProblem("forbidden", "the action is not allowed", "members")
+	}
+	return nil
+}
+
 func unreadTotal(ctx context.Context, c *Caller) (int, int, error) {
 	return messages.UnreadTotal(ctx, c.App.ID(), c.UserID)
 }
@@ -210,6 +232,11 @@ func (s *Server) channelRoutes(api huma.API) {
 						others[i] = m.UserID
 					}
 					if err := users.RequireContacts(ctx, c.App.ID(), creator, others); err != nil {
+						return err
+					}
+				}
+				if !c.AsServer() && b.ID == "" {
+					if err := refuseBlockedDistinct(ctx, c, creator, members); err != nil {
 						return err
 					}
 				}
@@ -394,11 +421,15 @@ func (s *Server) channelRoutes(api huma.API) {
 		func(ctx context.Context, c *Caller, in *readIn) (*readOut, error) {
 			out := &readOut{}
 			err := s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
-				if _, err := loadChannel(ctx, c, in.cid(), channeltypes.ReadChannel); err != nil {
+				ch, err := loadChannel(ctx, c, in.cid(), channeltypes.ReadChannel)
+				if err != nil {
 					return err
 				}
-				var err error
-				if out.Body.LastReadSeq, err = messages.MarkRead(ctx, c.App.ID(), in.cid(), c.UserID, in.Body.Seq); err != nil {
+				visible, err := render.Filter(ctx, c.App.ID(), ch, c.Viewer())
+				if err != nil {
+					return err
+				}
+				if out.Body.LastReadSeq, err = messages.MarkRead(ctx, c.App.ID(), in.cid(), c.UserID, in.Body.Seq, visible); err != nil {
 					return err
 				}
 				out.Body.TotalUnreadCount, _, err = unreadTotal(ctx, c)

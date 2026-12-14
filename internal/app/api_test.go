@@ -15,7 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alternayte/drel"
 	"github.com/google/uuid"
 
 	"github.com/alternayte/parley/internal/app"
@@ -236,6 +235,23 @@ type channelItem struct {
 		CID string `json:"cid"`
 	} `json:"channel"`
 	UnreadCount int `json:"unread_count"`
+	LastMessage *struct {
+		Text string `json:"text"`
+	} `json:"last_message"`
+	Membership *struct {
+		Muted bool `json:"muted"`
+	} `json:"membership"`
+}
+
+type historyPage struct {
+	Items []struct {
+		Type    string `json:"type"`
+		Seq     int64  `json:"seq"`
+		Message *struct {
+			ID   string `json:"id"`
+			Text string `json:"text"`
+		} `json:"message"`
+	} `json:"items"`
 }
 
 type channelPage struct {
@@ -253,11 +269,7 @@ func TestSCN_CHAT_009_UnreadCountsAndRead(t *testing.T) {
 	ana := n.user(t, f.Acme, testkit.ID("ana"))
 	ben := n.user(t, f.Acme, testkit.ID("ben"))
 
-	until := time.Now().Add(time.Hour)
-	f.Must(t, func(ctx context.Context) error {
-		_, err := drel.MustFromContext(ctx).Exec(ctx, `UPDATE channel_members SET muted_until = $1 WHERE cid = 'messaging:muted' AND user_id = 'ben'`, until)
-		return err
-	})
+	ben.must(http.StatusNoContent, "POST", "/v1/mutes", map[string]any{"cid": "messaging:muted", "expiration": 3600})
 
 	for i := range 5 {
 		ana.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": fmt.Sprintf("m%d", i)})

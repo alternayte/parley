@@ -133,6 +133,13 @@ func renderOne(ctx context.Context, c *Caller, m *messages.Message) (render.Mess
 	if err != nil {
 		return render.Message{}, err
 	}
+	visible, err := render.Filter(ctx, c.App.ID(), ch, c.Viewer())
+	if err != nil {
+		return render.Message{}, err
+	}
+	if visible != nil && !visible(m) {
+		return render.Message{}, messages.ErrNotFound
+	}
 	set, err := render.Load(ctx, c.App.ID(), ch, render.People(m))
 	if err != nil {
 		return render.Message{}, err
@@ -141,6 +148,16 @@ func renderOne(ctx context.Context, c *Caller, m *messages.Message) (render.Mess
 		return render.Message{}, err
 	}
 	return set.Message(c.Viewer(), m), nil
+}
+
+// requireVisible returns not found unless the caller may see the message (§8.3 filters).
+func (s *Server) requireVisible(ctx context.Context, c *Caller, id uuid.UUID) error {
+	m, err := messages.Get(ctx, c.App.ID(), id)
+	if err != nil {
+		return err
+	}
+	_, err = renderOne(ctx, c, m)
+	return err
 }
 
 func (s *Server) messageRoutes(api huma.API) {
@@ -196,7 +213,11 @@ func (s *Server) messageRoutes(api huma.API) {
 				if err != nil {
 					return err
 				}
-				items, err := messages.History(ctx, c.App.ID(), ch, messages.Page{Before: in.Before, After: in.After, Around: in.Around, Limit: in.Limit}, nil)
+				visible, err := render.Filter(ctx, c.App.ID(), ch, c.Viewer())
+				if err != nil {
+					return err
+				}
+				items, err := messages.History(ctx, c.App.ID(), ch, messages.Page{Before: in.Before, After: in.After, Around: in.Around, Limit: in.Limit}, visible)
 				if err != nil {
 					return err
 				}
@@ -291,6 +312,9 @@ func (s *Server) messageRoutes(api huma.API) {
 			}
 			out := &reactionOut{}
 			err = s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
+				if err := s.requireVisible(ctx, c, id); err != nil {
+					return err
+				}
 				r, err := messages.AddReaction(ctx, c.App.ID(), c.Messages(), id, messages.ReactionInput{Type: in.Body.Type,
 					Score: in.Body.Score, EnforceUnique: in.Body.EnforceUnique, UserID: ids.UserID(in.Body.UserID)})
 				if err != nil {
@@ -330,6 +354,9 @@ func (s *Server) messageRoutes(api huma.API) {
 			}
 			out := &reactionOut{}
 			err = s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
+				if err := s.requireVisible(ctx, c, id); err != nil {
+					return err
+				}
 				if err := messages.RemoveReaction(ctx, c.App.ID(), c.Messages(), id, in.Type, ids.UserID(in.UserID)); err != nil {
 					return err
 				}
@@ -360,9 +387,22 @@ func (s *Server) messageRoutes(api huma.API) {
 				if err != nil {
 					return err
 				}
-				list, err := messages.Replies(ctx, c.App.ID(), parent, in.After, in.Limit)
+				visible, err := render.Filter(ctx, c.App.ID(), ch, c.Viewer())
 				if err != nil {
 					return err
+				}
+				if visible != nil && !visible(parent) {
+					return messages.ErrNotFound
+				}
+				all, err := messages.Replies(ctx, c.App.ID(), parent, in.After, in.Limit)
+				if err != nil {
+					return err
+				}
+				list := make([]*messages.Message, 0, len(all))
+				for _, m := range all {
+					if visible == nil || visible(m) {
+						list = append(list, m)
+					}
 				}
 				set, err := render.Load(ctx, c.App.ID(), ch, render.People(list...))
 				if err != nil {

@@ -200,6 +200,30 @@
         ],
         "type": "object"
       },
+      "BlockInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/BlockInBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "user_id": {
+            "description": "The user to block, by real user ID",
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "type": "object"
+      },
       "BlocklistRef": {
         "additionalProperties": false,
         "properties": {
@@ -1358,6 +1382,38 @@
         "required": [
           "message"
         ],
+        "type": "object"
+      },
+      "MuteInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/MuteInBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "cid": {
+            "description": "The channel to mute. Give cid or user_id.",
+            "maxLength": 130,
+            "type": "string"
+          },
+          "expiration": {
+            "description": "Seconds until the mute ends. Leave out for no end.",
+            "format": "int64",
+            "maximum": 31536000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "user_id": {
+            "description": "The user to mute. Give cid or user_id.",
+            "maxLength": 255,
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "Participant": {
@@ -4745,6 +4801,96 @@
         ]
       }
     },
+    "/v1/blocks": {
+      "delete": {
+        "operationId": "unblock",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Unblock a user",
+        "tags": [
+          "Mutes and blocks"
+        ]
+      },
+      "post": {
+        "description": "The blocked user cannot send in a distinct 1:1 channel with the caller. In channels without a policy, the caller gets seq.skip for the blocked user's messages. In a policy channel, a block applies only to a member whom the caller sees at full there; flag or report a message to act on other members.",
+        "operationId": "block",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Block a user",
+        "tags": [
+          "Mutes and blocks"
+        ]
+      }
+    },
     "/v1/channel-types": {
       "get": {
         "operationId": "listChannelTypes",
@@ -6550,6 +6696,107 @@
         "summary": "List the replies of a thread, oldest first",
         "tags": [
           "Messages"
+        ]
+      }
+    },
+    "/v1/mutes": {
+      "delete": {
+        "operationId": "unmute",
+        "parameters": [
+          {
+            "description": "The channel to unmute. Give cid or user_id.",
+            "explode": false,
+            "in": "query",
+            "name": "cid",
+            "schema": {
+              "description": "The channel to unmute. Give cid or user_id.",
+              "maxLength": 130,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The user to unmute. Give cid or user_id.",
+            "explode": false,
+            "in": "query",
+            "name": "user_id",
+            "schema": {
+              "description": "The user to unmute. Give cid or user_id.",
+              "maxLength": 255,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Unmute a channel or a user",
+        "tags": [
+          "Mutes and blocks"
+        ]
+      },
+      "post": {
+        "description": "A muted channel counts no unread and gives no push. A muted user's messages give no push. In a policy channel, a user mute applies only to a member whom the caller sees at full there.",
+        "operationId": "mute",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MuteInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Mute a channel or a user",
+        "tags": [
+          "Mutes and blocks"
         ]
       }
     },
