@@ -544,13 +544,16 @@ func tablesHolding(t *testing.T, rf *reviewFixture, app uuid.UUID, needle string
 		t.Fatal(err)
 	}
 	rows, err := conn.Query(ctx, `SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-		WHERE n.nspname = 'parley' AND c.relkind IN ('r', 'p') AND NOT c.relispartition ORDER BY 1`)
+		WHERE n.nspname = 'parley' AND c.relkind IN ('r', 'p') AND NOT c.relispartition AND c.relowner = (SELECT oid FROM pg_roles WHERE rolname = current_user) ORDER BY 1`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	tables, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !slices.Contains(tables, "messages") || !slices.Contains(tables, "record_log") {
+		t.Fatalf("the scan misses Parley tables: %v", tables)
 	}
 	out := map[string]int{}
 	quoted, _ := json.Marshal(needle)
@@ -693,7 +696,7 @@ func countAppRows(t *testing.T, rf *reviewFixture, app uuid.UUID) map[string]int
 	}
 	rows, err := conn.Query(ctx, `SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 		JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'app_id'
-		WHERE n.nspname = 'parley' AND c.relkind IN ('r', 'p') AND NOT c.relispartition ORDER BY 1`)
+		WHERE n.nspname = 'parley' AND c.relkind IN ('r', 'p') AND NOT c.relispartition AND c.relowner = (SELECT oid FROM pg_roles WHERE rolname = current_user) ORDER BY 1`)
 	if err != nil {
 		t.Fatal(err)
 	}
