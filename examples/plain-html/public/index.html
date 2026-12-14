@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Parley: plain HTML example</title>
     <link rel="stylesheet" href="/style.css" />
+    <script src="/widget/parley-widget.js"></script>
   </head>
   <body>
     <main id="signin" class="card">
@@ -22,12 +23,10 @@
     </main>
 
     <div id="app" hidden>
-      <aside>
-        <header>
-          <strong id="me"></strong>
-          <span class="badge" id="total" title="Unread messages"></span>
-          <span class="state" id="state"></span>
-        </header>
+      <header class="top">
+        <strong id="me"></strong>
+        <span class="badge" id="total" title="Unread messages"></span>
+        <span class="state" id="state"></span>
         <form id="dm-form" class="inline">
           <input name="other" required placeholder="User ID for a 1:1" autocomplete="off" />
           <button type="submit">Open 1:1</button>
@@ -37,18 +36,21 @@
           <input name="members" required placeholder="ben, mia" autocomplete="off" />
           <button type="submit">Create group</button>
         </form>
-        <ul id="channels"></ul>
-      </aside>
-      <section id="conversation">
-        <header><h2 id="title">Pick a channel</h2></header>
-        <button id="older" type="button" hidden>Load older messages</button>
-        <ol id="messages" aria-live="polite"></ol>
-        <form id="composer" hidden>
-          <input name="text" required maxlength="5000" autocomplete="off" placeholder="Write a message" />
-          <button type="submit">Send</button>
-        </form>
-        <p class="error" id="app-error" role="alert"></p>
-      </section>
+        <label class="inline"
+          >Language
+          <select id="locale">
+            <option value="en">English</option>
+            <option value="fr">Français</option>
+          </select>
+        </label>
+        <nav class="views">
+          <button type="button" data-view="inbox" aria-pressed="true">Inbox</button>
+          <button type="button" data-view="channel" aria-pressed="false">Channel</button>
+        </nav>
+      </header>
+      <p class="error" id="app-error" role="alert"></p>
+      <section class="view" id="view-inbox"><parley-inbox id="inbox"></parley-inbox></section>
+      <section class="view" id="view-channel" hidden><parley-channel id="channel"></parley-channel></section>
     </div>
     <script type="module" src="/app.js"></script>
   </body>

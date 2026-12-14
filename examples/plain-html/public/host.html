@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Parley: the widget in a page with its own styles</title>
+    <link rel="stylesheet" href="/tailwind.css" />
+    <style>
+      /* The host's own global rule: the widget must keep its theme, and host buttons stay red. */
+      button {
+        color: red;
+      }
+    </style>
+    <script src="/widget/parley-widget.js"></script>
+  </head>
+  <body class="bg-slate-100 p-6 font-serif text-lg">
+    <header class="mb-4 flex items-center gap-4">
+      <h1 class="text-2xl font-bold">Host page</h1>
+      <button id="host-button" type="button" class="rounded border px-3 py-1">Host button</button>
+      <button id="to-fr" type="button" class="rounded border px-3 py-1">Français</button>
+    </header>
+    <div class="h-[560px] max-w-3xl">
+      <parley-channel id="channel"></parley-channel>
+    </div>
+    <script type="module">
+      // host.html?user=<id>&name=<name>&server=<url>&cid=<cid>
+      const q = new URLSearchParams(location.search);
+      const user_id = q.get("user");
+      const res = await fetch("/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id, name: q.get("name") || user_id }),
+      });
+      const { token, api_key } = await res.json();
+      document.getElementById("channel").setAttribute("cid", q.get("cid"));
+      await window.Parley.init({ baseUrl: q.get("server"), apiKey: api_key, tokenProvider: async () => token, locale: "en" });
+      document.getElementById("to-fr").addEventListener("click", () => window.Parley.setLocale("fr"));
+    </script>
+  </body>
+</html>

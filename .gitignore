@@ -8,3 +8,5 @@ sdk/client/dist/
 coverage.out
 /internal/app/ui/dist/*
 !/internal/app/ui/dist/.keep
+sdk/widget/dist/
+sdk/react/dist/

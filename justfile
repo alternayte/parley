@@ -28,11 +28,19 @@ gen-check: gen
 web:
     bun install --frozen-lockfile
     bun run --cwd sdk/client build
+    bun run --cwd sdk/widget build
+    bun run --cwd sdk/react build
     bun run --cwd web/dashboard build
 
 # Type checks the TypeScript packages.
 typecheck:
+    bun run --cwd sdk/client build
     bun run --cwd sdk/client typecheck
+    bun run --cwd sdk/widget typecheck
+    bun run --cwd sdk/react build
+    bun run --cwd sdk/react typecheck
+    bun run --cwd examples/vue typecheck
+    bun run --cwd examples/react typecheck
     bun run --cwd web/dashboard typecheck
     bun run --cwd tests/e2e typecheck
 
@@ -51,7 +59,7 @@ up: image
 # Checks formatting.
 fmt-check:
     test -z "$(gofmt -l cmd internal)"
-    bunx prettier --check "sdk/client/src/**/*.ts" "web/dashboard/src/**/*.{ts,tsx,css}" "examples/plain-html/**/*.{ts,js,html,css}" "tests/e2e/**/*.ts"
+    bunx prettier --check "sdk/*/src/**/*.{ts,tsx}" "sdk/react/test/**/*.tsx" "sdk/widget/locales/*.json" "web/dashboard/src/**/*.{ts,tsx,css}" "examples/*/{src,public}/**/*.{ts,tsx,js,html,css}" "examples/*/*.ts" "tests/e2e/**/*.ts"
 
 # Static checks and forbidden words.
 lint: forbid typecheck
@@ -66,15 +74,20 @@ test:
     mkdir -p {{reports}}
     rm -rf {{reports}}/test-logs
     PARLEY_TEST_LOG_DIR={{justfile_directory()}}/{{reports}}/test-logs go test -race -count=1 ./... 2>&1 | tee {{reports}}/test.txt
+    bun run --cwd sdk/client build
+    bun run --cwd sdk/react test 2>&1 | tee -a {{reports}}/test.txt
 
 # Layer E: the Compose stack, the TypeScript client flows and Playwright.
 e2e: image
     bun run --cwd sdk/client build
+    bun run --cwd sdk/widget build
+    bun run --cwd sdk/react build
     PARLEY_REPORTS={{reports}} scripts/e2e.sh
 
 # Layer S: the Compose quickstart against the built image.
 smoke: image
     PARLEY_REPORTS={{reports}} scripts/smoke.sh
+    PARLEY_REPORTS={{reports}} scripts/bundle-size.sh
 
 # The CI gate.
 ci: gen-check fmt-check lint test e2e smoke

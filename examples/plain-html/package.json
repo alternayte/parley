@@ -5,9 +5,13 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "start": "bun run --cwd ../../sdk/client build && bun serve.ts"
+    "start": "bun run --cwd ../../sdk/client build && bun run --cwd ../../sdk/widget build && bun serve.ts"
   },
   "dependencies": {
-    "@parley/client": "workspace:*"
+    "@parley/client": "workspace:*",
+    "@parley/widget": "workspace:*"
+  },
+  "devDependencies": {
+    "tailwindcss": "4.3.5"
   }
 }

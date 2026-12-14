@@ -10,6 +10,12 @@ export const project = process.env.PARLEY_E2E_PROJECT ?? "parley-e2e";
 export const node1 = process.env.PARLEY_E2E_URL ?? "http://localhost:18080";
 export const node2 = process.env.PARLEY_E2E_URL_2 ?? "http://localhost:18090";
 export const exampleOrigin = "http://localhost:5173";
+/** The example apps and the ports their servers use in the specs. */
+export const examples = {
+  plain: { dir: "examples/plain-html", origin: "http://localhost:5173" },
+  vue: { dir: "examples/vue", origin: "http://localhost:5174" },
+  react: { dir: "examples/react", origin: "http://localhost:5175" },
+} as const;
 export const statePath = join(root, "tests/e2e/.state/state.json");
 
 /** Runs `docker compose` for the e2e project. */
@@ -142,4 +148,35 @@ export async function cutDatabase(service: "parley" | "parley-2", ms: number): P
 /** The application_name of a node's database connections: parley@<container hostname>. */
 export function nodeConnections(service: "parley" | "parley-2"): string {
   return "parley@" + compose(["ps", "-q", service]).trim().slice(0, 12);
+}
+
+/** Starts an example's server against the stack and waits until it answers. Call the result to stop it. */
+export async function startExample(name: keyof typeof examples): Promise<() => void> {
+  const { acme } = state();
+  const ex = examples[name];
+  const child = spawn("bun", ["serve.ts"], {
+    cwd: join(root, ex.dir),
+    env: {
+      ...process.env,
+      PARLEY_URLS: `${node1},${node2}`,
+      PARLEY_API_KEY: acme.api_key,
+      PARLEY_APP_SECRET: acme.secret,
+      PORT: new URL(ex.origin).port,
+    },
+    stdio: "ignore",
+  });
+  const end = Date.now() + 30_000;
+  for (;;) {
+    try {
+      if ((await fetch(ex.origin + "/servers")).ok) break;
+    } catch {
+      // not listening yet
+    }
+    if (Date.now() > end) {
+      child.kill();
+      throw new Error(`the ${name} example server did not start`);
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  return () => child.kill();
 }

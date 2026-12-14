@@ -5,7 +5,12 @@ WORKDIR /src
 COPY package.json bun.lock ./
 COPY web/dashboard/package.json web/dashboard/
 COPY sdk/client/package.json sdk/client/
+COPY sdk/widget/package.json sdk/widget/
+COPY sdk/react/package.json sdk/react/
 COPY examples/plain-html/package.json examples/plain-html/
+COPY examples/vue/package.json examples/vue/
+COPY examples/react/package.json examples/react/
+COPY tests/e2e/package.json tests/e2e/
 RUN bun install --frozen-lockfile
 COPY api/openapi.json api/
 COPY sdk/client sdk/client

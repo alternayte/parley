@@ -1,0 +1,22 @@
+{
+  "name": "@parley/example-react",
+  "private": true,
+  "version": "0.0.1",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "start": "bun run --cwd ../../sdk/client build && bun run --cwd ../../sdk/widget build && bun run --cwd ../../sdk/react build && bun serve.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@parley/client": "workspace:*",
+    "@parley/react": "workspace:*",
+    "@parley/widget": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0"
+  }
+}

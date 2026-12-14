@@ -305,10 +305,12 @@ export class ParleyClient {
     return res.message;
   }
 
-  /** Loads the replies of a thread, oldest first. */
+  /** Loads the replies of a thread, oldest first, into the store. */
   async loadReplies(parentId: string, page: { after?: number; limit?: number } = {}): Promise<Message[]> {
     const res = await this.#call(api.listReplies({ client: this.#api, path: { message_id: parentId }, query: page }));
-    return res.messages ?? [];
+    const list = res.messages ?? [];
+    for (const m of list) this.store.applyMessage(m.cid, m, false);
+    return list;
   }
 
   /** Marks a channel read up to seq, or to the latest message. */

@@ -1,7 +1,7 @@
 // Prepares the running Compose stack: two apps, the fixture users and the allowed origin of the example page.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { cli, exampleOrigin, node1, node2, people, server, statePath, type AppState, type State } from "./lib/stack";
+import { cli, examples, node1, node2, people, server, statePath, type AppState, type State } from "./lib/stack";
 
 async function ready(base: string): Promise<void> {
   const until = Date.now() + 180_000;
@@ -39,7 +39,7 @@ export default async function globalSetup(): Promise<void> {
   const res = await fetch(`${node1}/v1/apps/${acme.id}/settings`, {
     method: "PATCH",
     headers: { Origin: node1, Cookie: cookie, "Content-Type": "application/json" },
-    body: JSON.stringify({ allowed_origins: [exampleOrigin] }),
+    body: JSON.stringify({ allowed_origins: Object.values(examples).map((e) => e.origin) }),
   });
   if (!res.ok) throw new Error(`allowed origins: ${res.status} ${await res.text()}`);
 

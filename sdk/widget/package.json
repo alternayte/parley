@@ -1,0 +1,26 @@
+{
+  "name": "@parley/widget",
+  "version": "0.0.1",
+  "description": "Parley chat widget: custom elements for the inbox, a channel and a launcher.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./script": "./dist/parley-widget.js"
+  },
+  "files": ["dist", "locales", "LICENSE"],
+  "sideEffects": true,
+  "scripts": {
+    "build": "bun build src/index.ts --outdir dist --format esm --target browser --minify --sourcemap=linked && bun build src/script.ts --outfile dist/parley-widget.js --format iife --target browser --minify && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@parley/client": "workspace:*",
+    "preact": "11.3.0"
+  }
+}

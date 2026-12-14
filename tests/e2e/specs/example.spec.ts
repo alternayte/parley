@@ -1,45 +1,21 @@
-import { expect, test, type Page } from "@playwright/test";
-import { spawn, type ChildProcess } from "node:child_process";
+import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { authed, RawSocket } from "../lib/socket";
-import { exampleOrigin, node1, node2, people, root, server, state, unique, userToken } from "../lib/stack";
+import { examples, exampleOrigin, node1, people, root, server, startExample, state, unique, userToken } from "../lib/stack";
+import { chatThroughWidget, signIn as signInAt } from "../lib/widget";
 
-let example: ChildProcess;
+let stop: () => void;
 
 test.describe.configure({ mode: "serial" });
 
 test.beforeAll(async () => {
-  const { acme } = state();
-  example = spawn("bun", ["serve.ts"], {
-    cwd: join(root, "examples/plain-html"),
-    env: { ...process.env, PARLEY_URLS: `${node1},${node2}`, PARLEY_API_KEY: acme.api_key, PARLEY_APP_SECRET: acme.secret, PORT: "5173" },
-    stdio: "ignore",
-  });
-  const end = Date.now() + 15_000;
-  for (;;) {
-    try {
-      if ((await fetch(exampleOrigin + "/servers")).ok) break;
-    } catch {
-      // not listening yet
-    }
-    if (Date.now() > end) throw new Error("the example server did not start");
-    await new Promise((r) => setTimeout(r, 200));
-  }
+  stop = await startExample("plain");
 });
 
-test.afterAll(() => {
-  example?.kill();
-});
+test.afterAll(() => stop?.());
 
-async function signIn(page: Page, userId: string, name: string, node = node1): Promise<void> {
-  await page.goto(exampleOrigin);
-  await page.locator("#server").selectOption(node);
-  await page.getByLabel("User ID").fill(userId);
-  await page.getByLabel("Display name").fill(name);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.locator("#app")).toBeVisible();
-  await expect(page.locator("#state")).toHaveText("");
-}
+const signIn = (page: import("@playwright/test").Page, userId: string, name: string) => signInAt(page, exampleOrigin, userId, name);
 
 test("SCN-APP-009 only allowed origins connect from a browser; server calls need no origin", async ({ page }) => {
   const { acme } = state();
@@ -88,14 +64,17 @@ test("SCN-SEC-003 markup and javascript links in messages stay inert text", asyn
   await signIn(anaPage, a.id, a.name);
   await anaPage.getByPlaceholder("User ID for a 1:1").fill(b.id);
   await anaPage.getByRole("button", { name: "Open 1:1" }).click();
+  const anaInbox = anaPage.locator("parley-inbox");
   for (const text of payloads) {
-    await anaPage.getByPlaceholder("Write a message").fill(text);
-    await anaPage.getByRole("button", { name: "Send" }).click();
+    await anaInbox.getByPlaceholder("Write a message").fill(text);
+    await anaInbox.getByRole("button", { name: "Send" }).click();
+    await expect(anaInbox.locator(".pl-m", { hasText: text })).not.toContainText("Sending");
   }
-  await benPage.locator("#channels button").first().click();
-  const list = benPage.locator("#messages");
+  await benPage.locator("parley-inbox .pl-item").first().click();
+  const list = benPage.locator("parley-inbox .pl-msgs");
   for (const text of payloads) await expect(list.getByText(text, { exact: true })).toBeVisible();
-  await expect(list.locator("img, a, script")).toHaveCount(0);
+  // The widget makes links of http and https URLs only: no element here comes from the message text.
+  await expect(list.locator("img, a, script, iframe")).toHaveCount(0);
   await benPage.waitForTimeout(500);
   expect(dialogs).toEqual([]);
   expect(html).toEqual([]);
@@ -108,4 +87,61 @@ test("SCN-SEC-003 markup and javascript links in messages stay inert text", asyn
   expect(res.headers.get("content-type")).toContain("application/json");
   const items = ((await res.json()) as { items: { message?: { text: string } }[] }).items;
   expect(items.map((x) => x.message?.text).reverse()).toEqual(payloads);
+});
+
+test("SCN-UX-002 the plain HTML example mounts the widget; users send, receive, react, thread and upload", async ({ browser }) => {
+  await chatThroughWidget(browser, examples.plain.origin);
+});
+
+test("SCN-UX-003 the widget keeps its theme in a host page with its own styles, and switches to French", async ({ page }) => {
+  const { acme } = state();
+  const id = unique("ux3");
+  await server(acme, "POST", "/v1/users", {
+    users: [
+      { id: `${id}-ana`, name: "Ana" },
+      { id: `${id}-ben`, name: "Ben" },
+    ],
+  });
+  await server(acme, "POST", "/v1/channels", { type: "messaging", id, members: [{ user_id: `${id}-ana` }, { user_id: `${id}-ben` }] });
+  await server(acme, "POST", `/v1/channels/messaging/${id}/messages`, { user_id: `${id}-ben`, text: "bonjour" });
+  await server(acme, "POST", `/v1/channels/messaging/${id}/messages`, { user_id: `${id}-ana`, text: "salut" });
+
+  const q = new URLSearchParams({ user: `${id}-ana`, name: "Ana", server: node1, cid: `messaging:${id}` });
+  await page.goto(`${exampleOrigin}/host.html?${q}`);
+  const widget = page.locator("parley-channel");
+  await expect(widget.locator(".pl-m", { hasText: "bonjour" })).toBeVisible();
+  await widget.getByPlaceholder("Write a message").fill("x");
+
+  const style = (sel: string, prop: string) =>
+    page
+      .locator(sel)
+      .first()
+      .evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
+  expect(await style("#host-button", "color")).toBe("rgb(255, 0, 0)");
+  expect(await style("parley-channel .pl-btn", "color")).toBe("rgb(255, 255, 255)");
+  expect(await style("parley-channel .pl-btn", "background-color")).toBe("rgb(47, 93, 138)");
+  expect(await style("parley-channel .pl-m-tools button", "color")).toBe("rgb(95, 104, 115)");
+  expect(await style("parley-channel .pl-root", "font-family")).toContain("system-ui");
+  expect(await style("parley-channel .pl-head h2", "font-size")).toBe("15px");
+
+  await page.getByRole("button", { name: "Français" }).click();
+  await expect(widget.getByPlaceholder("Écrire un message")).toBeVisible();
+  const en = JSON.parse(readFileSync(join(root, "sdk/widget/locales/en.json"), "utf8")) as Record<string, string>;
+  const fr = JSON.parse(readFileSync(join(root, "sdk/widget/locales/fr.json"), "utf8")) as Record<string, string>;
+  const shown = await widget.evaluate((el) => {
+    const parts = [(el as HTMLElement).innerText];
+    for (const n of el.querySelectorAll("*")) {
+      for (const a of ["aria-label", "placeholder", "title"]) {
+        const v = n.getAttribute(a);
+        if (v) parts.push(v);
+      }
+    }
+    return parts.join("\n");
+  });
+  const english = Object.entries(en)
+    .filter(([k, v]) => v !== fr[k] && !v.includes("{"))
+    .map(([, v]) => v)
+    .filter((v) => shown.includes(v));
+  expect(english).toEqual([]);
+  expect(shown).toContain("Envoyer");
 });

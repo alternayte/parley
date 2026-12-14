@@ -1,0 +1,16 @@
+{
+  "name": "@parley/example-vue",
+  "private": true,
+  "version": "0.0.1",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "start": "bun run --cwd ../../sdk/client build && bun run --cwd ../../sdk/widget build && bun serve.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@parley/client": "workspace:*",
+    "@parley/widget": "workspace:*",
+    "vue": "3.5.47"
+  }
+}

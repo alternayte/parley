@@ -122,6 +122,16 @@ export class Store {
     if (!st) return true;
     const known = st.messages.some((x) => x.id === m.id);
     insertMessage(st, { ...m, status: "sent" }, true);
+    if (isNew && !known && m.parent_id) {
+      // The server changes the parent's reply count and participants with the reply, without an event of its own.
+      const parent = st.messages.find((x) => x.id === m.parent_id);
+      if (parent) {
+        parent.reply_count++;
+        if (m.user && !parent.thread_participants?.some((p) => p.id === m.user!.id)) {
+          parent.thread_participants = [...(parent.thread_participants ?? []), m.user];
+        }
+      }
+    }
     if (isNew && !known && this.#counts(st, m)) {
       // The dispatcher counts the same message on the server; this keeps the view current until the next read.
       st.unreadCount++;
