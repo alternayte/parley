@@ -4,9 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
+	"net"
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	authall "github.com/alternayte/auth-all"
 	"github.com/danielgtaylor/huma/v2"
@@ -141,6 +144,16 @@ func (s *Server) identify(next http.Handler) http.Handler {
 				return // auth-all refused an unsafe cross-origin request and wrote the answer (SI-15)
 			}
 		}
+		if c.Kind == KindAnonymous {
+			host, _, err := net.SplitHostPort(r.RemoteAddr)
+			if err != nil {
+				host = r.RemoteAddr
+			}
+			if p := s.rateLimit("ip:"+host, anonymousPerMinute, time.Minute); p != nil {
+				writeJSONProblem(w, p)
+				return
+			}
+		}
 		if origin := r.Header.Get("Origin"); origin != "" && origin != s.Config.PublicURL {
 			// REQ-APP-009: a browser request from another origin needs the app's allowed origins.
 			if c.App == nil || c.Kind == KindDashboard || !slices.Contains(c.App.Settings.AllowedOrigins, origin) {
@@ -219,12 +232,38 @@ func (s *Server) require(api huma.API, need requirement) func(huma.Context, func
 				}
 			}
 		}
+		if p == nil && c.App != nil {
+			l := c.App.Settings.Limits
+			switch c.Kind {
+			case KindUser:
+				p = s.rateLimit("client:"+c.App.ID().String()+":"+string(c.UserID), l.ClientRequestsPer10s, 10*time.Second)
+			case KindServer, KindDashboard:
+				p = s.rateLimit("server:"+c.App.ID().String(), l.ServerRequestsPerS, time.Second)
+			}
+		}
 		if p != nil {
 			writeProblem(hc, p)
 			return
 		}
 		next(hc)
 	}
+}
+
+// Unauthenticated requests per IP (Appendix B.1).
+const anonymousPerMinute = 30
+
+// rateLimit takes one request from a bucket of n per period, and returns a 429 problem when the bucket is empty.
+func (s *Server) rateLimit(key string, n int, period time.Duration) *Problem {
+	if s.Limits == nil {
+		return nil // the test harness turns limits off
+	}
+	ok, wait := s.Limits.Allow(key, n, period)
+	if ok {
+		return nil
+	}
+	p := NewProblem("rate_limited", "too many requests; wait for the time in Retry-After", "")
+	p.RetryAfter = max(1, int(math.Ceil(wait.Seconds())))
+	return p
 }
 
 type trackingWriter struct {
@@ -239,6 +278,9 @@ func (t *trackingWriter) Write(b []byte) (int, error) {
 }
 
 func writeProblem(hc huma.Context, p *Problem) {
+	for k, v := range p.GetHeaders() {
+		hc.SetHeader(k, v[0])
+	}
 	hc.SetHeader("Content-Type", "application/problem+json")
 	hc.SetStatus(p.Status)
 	_ = json.NewEncoder(hc.BodyWriter()).Encode(p)

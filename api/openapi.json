@@ -2666,7 +2666,7 @@
     }
   },
   "info": {
-    "description": "In-app messaging you can host yourself.",
+    "description": "In-app messaging you can host yourself. Every POST route that a server token calls accepts an Idempotency-Key header: a repeat with the same body within 24 hours gets the stored answer, and a repeat with another body gets idempotency_reuse (422).",
     "title": "Parley API",
     "version": "dev"
   },

@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -11,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +20,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/alternayte/parley/internal/app"
+	"github.com/alternayte/parley/internal/auth"
 	"github.com/alternayte/parley/internal/dashboard"
 	"github.com/alternayte/parley/internal/db"
 	"github.com/alternayte/parley/internal/testkit"
@@ -578,4 +581,69 @@ func TestDashboardCookieSecureOnHTTPS(t *testing.T) {
 	if session == nil || !session.Secure || !session.HttpOnly || session.SameSite != http.SameSiteLaxMode {
 		t.Fatalf("session cookie over HTTPS: %+v", session)
 	}
+}
+
+func TestSCN_APP_007_RateLimits(t *testing.T) {
+	f := testkit.NewFixture(t)
+	n := startNode(t, f.Env, "all", func(s *app.Server) { s.Limits = auth.NewLimiter() })
+	srv := n.server(t, f.Acme)
+	srv.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": "messaging", "id": "t1", "members": members("ana", "ben")})
+	ana := n.user(t, f.Acme, testkit.ID("ana"))
+	ben := n.user(t, f.Acme, testkit.ID("ben"))
+
+	// 20 sends per 10 s: a burst of 20 passes, and a faster sender gets 429 soon after.
+	limited := response{}
+	for i := range 30 {
+		r := ana.do("POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": fmt.Sprintf("m%d", i)})
+		if r.Status == http.StatusTooManyRequests {
+			if i < 20 {
+				t.Fatalf("send %d got 429, want at least 20 sends to pass", i+1)
+			}
+			limited = r
+			break
+		}
+	}
+	checkProblem(t, limited, http.StatusTooManyRequests, "rate_limited")
+	if ra, err := strconv.Atoi(limited.Header.Get("Retry-After")); err != nil || ra < 1 || ra > 10 {
+		t.Fatalf("Retry-After %q, want 1 to 10 seconds", limited.Header.Get("Retry-After"))
+	}
+	ben.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": "ben is not limited"})
+	ana.must(http.StatusOK, "GET", "/v1/channels/messaging/t1/messages", nil) // reads use the separate client limit
+
+	// Unauthenticated requests per IP: 30 per minute.
+	anon := n.as(t, f.Acme, "")
+	var last response
+	for range 31 {
+		last = anon.do("GET", "/v1/me", nil)
+	}
+	checkProblem(t, last, http.StatusTooManyRequests, "rate_limited")
+	srv.must(http.StatusOK, "GET", "/v1/channels/messaging/t1", nil)
+}
+
+func TestSCN_APP_008_IdempotencyKey(t *testing.T) {
+	f := testkit.NewFixture(t)
+	n := startNode(t, f.Env, "all", nil)
+	srv := n.server(t, f.Acme)
+	srv.header.Set("Idempotency-Key", "k1")
+	body := map[string]any{"users": []map[string]any{{"id": "idem-1", "name": "First"}}}
+	first := srv.must(http.StatusOK, "POST", "/v1/users", body)
+	// A change between the two calls: a repeat must not apply the upsert again.
+	n.server(t, f.Acme).must(http.StatusOK, "PATCH", "/v1/users/idem-1", map[string]any{"name": "Changed"})
+	second := srv.must(http.StatusOK, "POST", "/v1/users", body)
+	if !bytes.Equal(first.Body, second.Body) || second.Header.Get("Idempotent-Replayed") != "true" {
+		t.Fatalf("the repeat answered %s, want the stored %s", second.Body, first.Body)
+	}
+	var u struct {
+		Name string `json:"name"`
+	}
+	n.server(t, f.Acme).must(http.StatusOK, "GET", "/v1/users/idem-1", nil).Decode(t, &u)
+	if u.Name != "Changed" {
+		t.Fatalf("the repeat changed the user again: name %q", u.Name)
+	}
+	r := srv.do("POST", "/v1/users", map[string]any{"users": []map[string]any{{"id": "idem-2"}}})
+	checkProblem(t, r, http.StatusUnprocessableEntity, "idempotency_reuse")
+	// Keys belong to one app.
+	o := n.server(t, f.Other)
+	o.header.Set("Idempotency-Key", "k1")
+	o.must(http.StatusOK, "POST", "/v1/users", map[string]any{"users": []map[string]any{{"id": "idem-other"}}})
 }

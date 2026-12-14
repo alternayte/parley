@@ -45,6 +45,7 @@ type Server struct {
 	Accounts   *dashboard.Accounts
 	Hub        *realtime.Hub
 	Tailer     *realtime.Tailer
+	Limits     *auth.Limiter
 	Listener   *realtime.Listener
 	Relay      *realtime.Relay
 	Waker      *realtime.Waker
@@ -79,7 +80,7 @@ func New(ctx context.Context, cfg Config, log *slog.Logger) (*Server, error) {
 		d.Close()
 		return nil, err
 	}
-	s := &Server{Config: cfg, Log: log, DB: d, Keys: keys, Accounts: accounts, Metrics: NewMetrics()}
+	s := &Server{Config: cfg, Log: log, DB: d, Keys: keys, Accounts: accounts, Metrics: NewMetrics(), Limits: auth.NewLimiter()}
 	s.Apps = &apps.Service{DB: d, Keys: keys}
 	s.Auth = &auth.Authenticator{DB: d, Apps: s.Apps}
 	s.Listener = &realtime.Listener{DSN: dsn, Log: log}
@@ -100,7 +101,7 @@ func NewForOpenAPI(ctx context.Context) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{Log: slog.Default(), Accounts: accounts, Metrics: NewMetrics()}
+	s := &Server{Log: slog.Default(), Accounts: accounts, Metrics: NewMetrics(), Limits: auth.NewLimiter()}
 	s.build()
 	return s, nil
 }
@@ -111,7 +112,9 @@ func HumaConfig() huma.Config {
 	cfg.OpenAPIPath = "/v1/openapi"
 	cfg.DocsPath = "/v1/docs"
 	cfg.SchemasPath = "/v1/schemas"
-	cfg.Info.Description = "In-app messaging you can host yourself."
+	cfg.Info.Description = "In-app messaging you can host yourself. " +
+		"Every POST route that a server token calls accepts an Idempotency-Key header: a repeat with the same body " +
+		"within 24 hours gets the stored answer, and a repeat with another body gets idempotency_reuse (422)."
 	cfg.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
 		"bearer":  {Type: "http", Scheme: "bearer", BearerFormat: "JWT"},
 		"apiKey":  {Type: "apiKey", In: "header", Name: "Parley-Api-Key"},
@@ -136,7 +139,7 @@ func (s *Server) build() {
 			r.Handle("/v1/connect", s.Hub)
 		}
 		r.Group(func(r chi.Router) {
-			r.Use(s.identify)
+			r.Use(s.identify, s.idempotency)
 			api := humachi.New(r, HumaConfig())
 			if err := humaauth.Register(api, s.Accounts.Auth); err != nil {
 				panic(fmt.Sprintf("register auth routes: %v", err))

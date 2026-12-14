@@ -46,6 +46,7 @@ func startNode(t *testing.T, env *testkit.Env, role string, tune func(*app.Serve
 	}
 	n := &node{S: s}
 	s.Listener.Block = n.block.Load
+	s.Limits = nil // tests poll faster than the client limits; TestSCN_APP_007 turns them on
 	if tune != nil {
 		tune(s)
 	}

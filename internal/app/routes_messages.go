@@ -166,6 +166,11 @@ func (s *Server) messageRoutes(api huma.API) {
 		Tags: tags, Summary: "Send a message"},
 		func(ctx context.Context, c *Caller, in *sendIn) (*messageOut, error) {
 			start := time.Now()
+			if c.Kind == KindUser {
+				if p := s.rateLimit("send:"+c.App.ID().String()+":"+string(c.UserID), c.App.Settings.Limits.SendsPer10s, 10*time.Second); p != nil {
+					return nil, p
+				}
+			}
 			b := in.Body
 			parent, err := optUUID(b.ParentID, "parent_id")
 			if err != nil {
@@ -309,6 +314,11 @@ func (s *Server) messageRoutes(api huma.API) {
 			}
 			if !c.AsServer() && in.Body.UserID != "" && ids.UserID(in.Body.UserID) != c.UserID {
 				return nil, NewProblem("forbidden", "user_id must be the caller", "user_id")
+			}
+			if c.Kind == KindUser {
+				if p := s.rateLimit("react:"+c.App.ID().String()+":"+string(c.UserID), c.App.Settings.Limits.ReactionsPer10s, 10*time.Second); p != nil {
+					return nil, p
+				}
 			}
 			out := &reactionOut{}
 			err = s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {

@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/channels"
 	"github.com/alternayte/parley/internal/dashboard"
 	"github.com/alternayte/parley/internal/db"
@@ -89,6 +90,9 @@ func TestSCN_CORE_011_RowLevelSecurityIsolatesApps(t *testing.T) {
 				return err
 			}
 			if err := users.Block(ctx, a.ID(), user, "rls-contact"); err != nil {
+				return err
+			}
+			if _, err := apps.ClaimIdempotency(ctx, a.ID(), "rls", "/v1/users", "h"); err != nil {
 				return err
 			}
 			return users.MuteUser(ctx, a.ID(), user, "rls-contact", nil)

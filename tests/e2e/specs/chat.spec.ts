@@ -12,7 +12,7 @@ async function eventually(check: () => Promise<boolean> | boolean, timeout: numb
   const end = Date.now() + timeout;
   while (!(await check())) {
     if (Date.now() > end) throw new Error(`not within ${timeout} ms: ${what}`);
-    await new Promise((r) => setTimeout(r, 20));
+    await new Promise((r) => setTimeout(r, 50));
   }
 }
 
