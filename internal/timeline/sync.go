@@ -47,6 +47,12 @@ func Sync(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, v render.Vie
 	if time.Since(time.Unix(c.At, 0)) > MaxCursorAge {
 		return nil, ErrResyncRequired
 	}
+	// A cursor from before parley dispatch reset belongs to another snapshot history (a restore or a moved cluster).
+	if reset, err := events.ResetAt(ctx); err != nil {
+		return nil, err
+	} else if !reset.IsZero() && time.Unix(c.At, 0).Before(reset) {
+		return nil, ErrResyncRequired
+	}
 	mine, err := channels.MemberCIDs(ctx, appID, v.UserID, cids)
 	if err != nil {
 		return nil, err

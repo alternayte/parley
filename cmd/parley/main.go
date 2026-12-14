@@ -28,6 +28,8 @@ import (
 	"github.com/alternayte/parley/internal/channeltypes"
 	"github.com/alternayte/parley/internal/dashboard"
 	"github.com/alternayte/parley/internal/db"
+	"github.com/alternayte/parley/internal/delivery"
+	"github.com/alternayte/parley/internal/events"
 	"github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/migrations"
@@ -48,6 +50,7 @@ var commands = []command{
 	{"admin", "admin create-user <email> | reset-password <email> | grant <email> <role> [--app <id>] | setup-link <email>: dashboard accounts", admin},
 	{"app", "app create <name> | list | rotate-secret <id>: apps", appCmd},
 	{"record", "record verify <cid> --app <id> | verify --export <dir> [--public-key <base64>] | public-key: check record chains", recordCmd},
+	{"dispatch", "dispatch reset: set every dispatcher cursor to now after a restore or a moved cluster (owner connection)", dispatchCmd},
 	{"secrets", "secrets rotate-master --new-key <base64> | --new-key-file <path>: re-wrap all data keys", secrets},
 	{"token", "token user <app_id> <user_id> [--ttl 1h] | token server <app_id>: print a token for tests", token},
 	{"login", "login <url> [--token <pk_...> | --token-file <path> | --token -] [--context name] [--app app]: sign in the remote CLI (without a token: approve a code in the dashboard)", login},
@@ -650,5 +653,36 @@ func token(ctx context.Context, args []string) error {
 		return err
 	}
 	fmt.Println(tok)
+	return nil
+}
+
+// dispatchCmd runs parley dispatch reset (§17 cursor safety).
+func dispatchCmd(ctx context.Context, args []string) error {
+	if len(args) != 1 || args[0] != "reset" {
+		return errors.New("usage: parley dispatch reset")
+	}
+	cfg, err := app.LoadConfig()
+	if err != nil {
+		return err
+	}
+	if cfg.OwnerDatabaseURL == "" {
+		return errors.New("PARLEY_OWNER_DATABASE_URL is not set: set it to the parley_owner connection URL")
+	}
+	d, err := db.Open(ctx, cfg.OwnerDatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	var r events.ResetResult
+	if err := d.AsInstanceReader(ctx, func(ctx context.Context) error {
+		r, err = events.Reset(ctx, delivery.Consumer)
+		return err
+	}); err != nil {
+		return err
+	}
+	fmt.Printf("reset %d dispatcher cursors to now; clients with an older cursor get resync_required\n", r.Partitions)
+	if r.Skipped > 0 {
+		fmt.Printf("%d events were not dispatched before the reset: their webhook, bridge and push deliveries are lost\n", r.Skipped)
+	}
 	return nil
 }

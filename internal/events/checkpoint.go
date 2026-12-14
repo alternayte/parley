@@ -57,6 +57,12 @@ func SetApp(ctx context.Context, appID string) error {
 	return nil
 }
 
+// pending selects the committed events of partition $1 that the cursor ($2 Prev, $3 Cur or Prev, $4 After) has
+// not passed.
+const pending = `WHERE dispatch_partition = $1 AND xid >= pg_snapshot_xmin($2::pg_snapshot)
+	AND NOT pg_visible_in_snapshot(xid, $2::pg_snapshot)
+	AND NOT (pg_visible_in_snapshot(xid, $3::pg_snapshot) AND id <= $4)`
+
 // Lag returns, for one consumer, the age of the oldest committed event that no partition cursor has passed, or 0
 // when every partition is current. Run it as an instance reader: it reads only created_at.
 func Lag(ctx context.Context, consumer string) (time.Duration, error) {
@@ -76,11 +82,7 @@ func Lag(ctx context.Context, consumer string) (time.Duration, error) {
 			cur = c.Prev
 		}
 		var at *time.Time
-		err = tx.QueryRow(ctx, `
-			SELECT min(created_at) FROM event_log
-			WHERE dispatch_partition = $1 AND xid >= pg_snapshot_xmin($2::pg_snapshot)
-			  AND NOT pg_visible_in_snapshot(xid, $2::pg_snapshot)
-			  AND NOT (pg_visible_in_snapshot(xid, $3::pg_snapshot) AND id <= $4)`, p, c.Prev, cur, c.After).Scan(&at)
+		err = tx.QueryRow(ctx, `SELECT min(created_at) FROM event_log `+pending, p, c.Prev, cur, c.After).Scan(&at)
 		if err != nil {
 			return 0, fmt.Errorf("read lag: %w", err)
 		}
@@ -92,4 +94,61 @@ func Lag(ctx context.Context, consumer string) (time.Duration, error) {
 		return 0, nil
 	}
 	return time.Since(oldest), nil
+}
+
+// ResetResult is what Reset did.
+type ResetResult struct {
+	Partitions int   `json:"partitions"`
+	Skipped    int64 `json:"skipped" doc:"Committed events that no cursor had passed; their deliveries are lost"`
+}
+
+// Reset sets every cursor of consumer to the current snapshot and stores the reset time, so client cursors from
+// before it give resync_required (§17 cursor safety). Run it with the owner connection in one transaction.
+func Reset(ctx context.Context, consumer string) (ResetResult, error) {
+	tx := drel.MustFromContext(ctx)
+	n, err := Partitions(ctx)
+	if err != nil {
+		return ResetResult{}, err
+	}
+	out := ResetResult{Partitions: n}
+	now, err := Now(ctx)
+	if err != nil {
+		return out, err
+	}
+	for p := 0; p < n; p++ {
+		c, err := LoadCheckpoint(ctx, consumer, p)
+		if err != nil {
+			return out, err
+		}
+		if c.Xmax() <= now.Xmax() {
+			cur := c.Cur
+			if cur == "" {
+				cur = c.Prev
+			}
+			var skipped int64
+			if err := tx.QueryRow(ctx, `SELECT count(*) FROM event_log `+pending, p, c.Prev, cur, c.After).Scan(&skipped); err != nil {
+				return out, fmt.Errorf("count skipped events: %w", err)
+			}
+			out.Skipped += skipped
+		}
+		if err := SaveCheckpoint(ctx, consumer, p, now); err != nil {
+			return out, err
+		}
+	}
+	if _, err := tx.Exec(ctx, `UPDATE dispatch_config SET reset_at = now()`); err != nil {
+		return out, fmt.Errorf("store the reset time: %w", err)
+	}
+	return out, nil
+}
+
+// ResetAt returns the time of the last dispatch reset, or the zero time.
+func ResetAt(ctx context.Context) (time.Time, error) {
+	var at *time.Time
+	if err := drel.MustFromContext(ctx).QueryRow(ctx, `SELECT reset_at FROM dispatch_config`).Scan(&at); err != nil {
+		return time.Time{}, fmt.Errorf("read the reset time: %w", err)
+	}
+	if at == nil {
+		return time.Time{}, nil
+	}
+	return *at, nil
 }

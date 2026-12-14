@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/alternayte/parley/internal/app"
+	"github.com/alternayte/parley/internal/db"
+	"github.com/alternayte/parley/internal/delivery"
 	"github.com/alternayte/parley/internal/events"
 	"github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/testkit"
@@ -86,6 +88,29 @@ func TestSCN_CORE_004_Doctor(t *testing.T) {
 		}
 		if err == nil || !strings.Contains(err.Error(), "parley dispatch reset") {
 			t.Fatalf("start with a future cursor: %v", err)
+		}
+
+		// parley dispatch reset: the node starts, and a client cursor from before the reset gets resync_required.
+		before := events.Cursor{Prev: "1:1:", At: time.Now().Add(-time.Minute).Unix()}.Encode()
+		owner, err := db.Open(ctx, f.DBT.OwnerDSN)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer owner.Close()
+		if err := owner.AsInstanceReader(ctx, func(ctx context.Context) error {
+			_, err := events.Reset(ctx, delivery.Consumer)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if c := byName(app.Diagnose(ctx, in))["dispatch_cursors"]; !c.Pass {
+			t.Fatalf("dispatch_cursors after reset %+v", c)
+		}
+		n := startNode(t, f.Env, "all", nil)
+		n.server(t, f.Acme).must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": "messaging", "id": "r1", "members": members("ana")})
+		p := n.user(t, f.Acme, testkit.ID("ana")).do("POST", "/v1/sync", map[string]any{"channel_cids": []string{"messaging:r1"}, "cursor": before})
+		if p.Status != http.StatusConflict || !strings.Contains(string(p.Body), "resync_required") {
+			t.Fatalf("sync with a cursor from before the reset: %d %s", p.Status, p.Body)
 		}
 	})
 }
