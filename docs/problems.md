@@ -103,6 +103,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Title: The method is not allowed
 - Next action: Use a method that the route lists in the API reference.
 
+## not-contact
+
+- Code: `not_contact`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#not-contact`
+- Status: 403
+- Title: A member is not a contact of the creator
+- Next action: Add the user to the creator's contacts with PUT /v1/users/{user_id}/contacts, or create the channel with a server token.
+
 ## not-found
 
 - Code: `not_found`

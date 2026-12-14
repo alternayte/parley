@@ -13,8 +13,10 @@ import (
 	"github.com/alternayte/parley/internal/dashboard"
 	"github.com/alternayte/parley/internal/db"
 	"github.com/alternayte/parley/internal/db/dbtest"
+	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
 	"github.com/alternayte/parley/internal/testkit"
+	"github.com/alternayte/parley/internal/users"
 )
 
 type tableInfo struct {
@@ -71,7 +73,14 @@ func TestSCN_CORE_011_RowLevelSecurityIsolatesApps(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			_, err = messages.Send(ctx, a.ID(), messages.Caller{Server: true}, messages.SendInput{CID: c.Channel.CID(), UserID: user, Text: "x"})
+			if _, err = messages.Send(ctx, a.ID(), messages.Caller{Server: true}, messages.SendInput{CID: c.Channel.CID(), UserID: user, Text: "x"}); err != nil {
+				return err
+			}
+			name := "Contact"
+			if _, err := users.Upsert(ctx, a.ID(), []users.Input{{ID: "rls-contact", Name: &name}}); err != nil {
+				return err
+			}
+			_, err = users.SetContacts(ctx, a.ID(), user, []ids.UserID{"rls-contact"})
 			return err
 		})
 		aid := a.ID()

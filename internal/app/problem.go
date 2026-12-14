@@ -67,6 +67,7 @@ var Codes = map[string]struct {
 	"last_secret":         {409, "The app needs one active secret", "Add a new secret first, then revoke this one."},
 	"channel_type_exists": {409, "A channel type with this name exists", "Use another name, or update the existing type."},
 	"channel_type_in_use": {409, "The channel type has channels", "Delete the channels of this type first."},
+	"not_contact":         {403, "A member is not a contact of the creator", "Add the user to the creator's contacts with PUT /v1/users/{user_id}/contacts, or create the channel with a server token."},
 	"user_deactivated":    {403, "The user is deactivated", "Reactivate the user with a server token."},
 }
 
@@ -158,6 +159,8 @@ func toProblem(err error) error {
 		return NewProblem("too_many_members", err.Error(), "members")
 	case errors.Is(err, channels.ErrDistinctRefused):
 		return NewProblem("distinct_refused", err.Error(), "id")
+	case errors.Is(err, users.ErrNotContact):
+		return NewProblem("not_contact", err.Error(), "members")
 	case errors.Is(err, channels.ErrNotMember):
 		return NewProblem("not_member", err.Error(), "")
 	case errors.Is(err, apps.ErrTooManySecrets):

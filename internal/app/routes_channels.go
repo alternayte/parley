@@ -15,6 +15,7 @@ import (
 	"github.com/alternayte/parley/internal/messages"
 	"github.com/alternayte/parley/internal/render"
 	"github.com/alternayte/parley/internal/timeline"
+	"github.com/alternayte/parley/internal/users"
 )
 
 type ChannelPath struct {
@@ -180,11 +181,9 @@ func (s *Server) channelRoutes(api huma.API) {
 			creator := ids.UserID(b.UserID)
 			if !c.AsServer() {
 				switch c.App.Settings.ClientChannelCreation {
-				case "any":
-				case "off":
-					return nil, NewProblem("forbidden", "the app does not let clients create channels", "")
+				case "any", "contacts":
 				default:
-					return nil, NewProblem("forbidden", "the app allows client channels only with contacts, which this server does not support yet", "")
+					return nil, NewProblem("forbidden", "the app does not let clients create channels", "")
 				}
 				if b.UserID != "" && ids.UserID(b.UserID) != c.UserID {
 					return nil, NewProblem("forbidden", "created_by must be the caller", "created_by")
@@ -205,6 +204,15 @@ func (s *Server) channelRoutes(api huma.API) {
 			}
 			var out *channelItemOut
 			err := s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
+				if !c.AsServer() && c.App.Settings.ClientChannelCreation == "contacts" {
+					others := make([]ids.UserID, len(members))
+					for i, m := range members {
+						others[i] = m.UserID
+					}
+					if err := users.RequireContacts(ctx, c.App.ID(), creator, others); err != nil {
+						return err
+					}
+				}
 				created, err := channels.Create(ctx, s.Keys, c.App.ID(), channels.CreateInput{Type: b.Type, ID: b.ID, Name: b.Name,
 					Image: b.Image, Custom: b.Custom, Members: members, CreatedBy: creator})
 				if err != nil {

@@ -98,6 +98,23 @@ type UserPath struct {
 
 type userOut struct{ Body UserView }
 
+// ContactList is the contact list of a user: the users whom that user may start a channel with when the app setting
+// client_channel_creation is contacts.
+type ContactList struct {
+	Contacts []disclosure.ParticipantRef `json:"contacts"`
+}
+
+func (ContactList) parleyPayload() {}
+
+type contactsOut struct{ Body ContactList }
+
+type setContactsIn struct {
+	UserPath
+	Body struct {
+		UserIDs []string `json:"user_ids" maxItems:"5000" doc:"The complete list. It replaces the stored list. Each ID must be a user of the app."`
+	}
+}
+
 type updateUserIn struct {
 	UserPath
 	Body UserPatch
@@ -188,6 +205,24 @@ func (s *Server) userRoutes(api huma.API) {
 				return &userOut{Body: userView(u)}, nil
 			})
 	}
+	handle(s, api, needServer, huma.Operation{OperationID: "getUserContacts", Method: http.MethodGet, Path: "/v1/users/{user_id}/contacts", Tags: tags,
+		Summary: "Get the users whom a user may start a channel with"},
+		func(ctx context.Context, c *Caller, in *UserPath) (*contactsOut, error) {
+			return s.contacts(ctx, c, ids.UserID(in.UserID), nil)
+		})
+	handle(s, api, needServer, huma.Operation{OperationID: "setUserContacts", Method: http.MethodPut, Path: "/v1/users/{user_id}/contacts", Tags: tags,
+		Summary: "Replace the users whom a user may start a channel with"},
+		func(ctx context.Context, c *Caller, in *setContactsIn) (*contactsOut, error) {
+			list := make([]ids.UserID, 0, len(in.Body.UserIDs))
+			for _, raw := range in.Body.UserIDs {
+				id, err := ids.ParseUserID(raw)
+				if err != nil {
+					return nil, NewProblem("validation_failed", "a user_id is not valid", "user_ids")
+				}
+				list = append(list, id)
+			}
+			return s.contacts(ctx, c, ids.UserID(in.UserID), list)
+		})
 	handle(s, api, needUser, huma.Operation{OperationID: "getMe", Method: http.MethodGet, Path: "/v1/me", Tags: tags,
 		Summary: "Get the user of the token"},
 		func(ctx context.Context, c *Caller, _ *struct{}) (*meOut, error) {
@@ -200,4 +235,33 @@ func (s *Server) userRoutes(api huma.API) {
 			})
 			return out, err
 		})
+}
+
+// contacts replaces the contact list when set is not nil, then returns the list.
+func (s *Server) contacts(ctx context.Context, c *Caller, user ids.UserID, set []ids.UserID) (*contactsOut, error) {
+	out := &contactsOut{}
+	err := s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
+		var list []ids.UserID
+		var err error
+		if set != nil {
+			list, err = users.SetContacts(ctx, c.App.ID(), user, set)
+		} else {
+			list, err = users.Contacts(ctx, c.App.ID(), user)
+		}
+		if err != nil {
+			return err
+		}
+		found, err := users.GetMany(ctx, c.App.ID(), list)
+		if err != nil {
+			return err
+		}
+		out.Body.Contacts = make([]disclosure.ParticipantRef, 0, len(list))
+		for _, id := range list {
+			if u := found[id]; u != nil {
+				out.Body.Contacts = append(out.Body.Contacts, disclosure.ResolveApp(channels.Profile(u)))
+			}
+		}
+		return nil
+	})
+	return out, err
 }

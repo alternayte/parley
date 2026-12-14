@@ -159,6 +159,14 @@ export type ConnectionOk = {
     user: Participant;
 };
 
+export type ContactList = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    contacts: Array<Participant> | null;
+};
+
 export type CreateAppInBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -564,6 +572,17 @@ export type SessionResponse = {
     user: User;
 };
 
+export type SetContactsInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * The complete list. It replaces the stored list. Each ID must be a user of the app.
+     */
+    user_ids: Array<string> | null;
+};
+
 export type SetRoleInBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -841,6 +860,10 @@ export type ConnectionOkWritable = {
     user: ParticipantWritable;
 };
 
+export type ContactListWritable = {
+    contacts: Array<ParticipantWritable> | null;
+};
+
 export type CreateAppInBodyWritable = {
     /**
      * Display name of the app
@@ -1020,6 +1043,13 @@ export type SendInBodyWritable = {
      * With a server token: the sender. Leave out with system.
      */
     user_id?: string;
+};
+
+export type SetContactsInBodyWritable = {
+    /**
+     * The complete list. It replaces the stored list. Each ID must be a user of the app.
+     */
+    user_ids: Array<string> | null;
 };
 
 export type SetRoleInBodyWritable = {
@@ -3213,6 +3243,60 @@ export type UpdateUserResponses = {
 };
 
 export type UpdateUserResponse = UpdateUserResponses[keyof UpdateUserResponses];
+
+export type GetUserContactsData = {
+    body?: never;
+    path: {
+        user_id: string;
+    };
+    query?: never;
+    url: '/v1/users/{user_id}/contacts';
+};
+
+export type GetUserContactsErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetUserContactsError = GetUserContactsErrors[keyof GetUserContactsErrors];
+
+export type GetUserContactsResponses = {
+    /**
+     * OK
+     */
+    200: ContactList;
+};
+
+export type GetUserContactsResponse = GetUserContactsResponses[keyof GetUserContactsResponses];
+
+export type SetUserContactsData = {
+    body: SetContactsInBodyWritable;
+    path: {
+        user_id: string;
+    };
+    query?: never;
+    url: '/v1/users/{user_id}/contacts';
+};
+
+export type SetUserContactsErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type SetUserContactsError = SetUserContactsErrors[keyof SetUserContactsErrors];
+
+export type SetUserContactsResponses = {
+    /**
+     * OK
+     */
+    200: ContactList;
+};
+
+export type SetUserContactsResponse = SetUserContactsResponses[keyof SetUserContactsResponses];
 
 export type DeactivateUserData = {
     body?: never;

@@ -463,3 +463,58 @@ func TestCORSPreflight(t *testing.T) {
 		t.Fatalf("preflight: %d %v", res.StatusCode, res.Header)
 	}
 }
+
+func TestClientChannelCreationContacts(t *testing.T) {
+	f := testkit.NewFixture(t)
+	n := startNode(t, f.Env, "api", nil)
+	set := func(v string) {
+		if _, err := f.Apps.UpdateSettings(context.Background(), f.Acme.ID(),
+			map[string]json.RawMessage{"client_channel_creation": json.RawMessage(`"` + v + `"`)}, "test"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	srv := n.server(t, f.Acme)
+	ana := n.user(t, f.Acme, testkit.ID("ana"))
+	ben := n.user(t, f.Acme, testkit.ID("ben"))
+	create := func(c *client, id string, who ...string) response {
+		return c.do("POST", "/v1/channels", map[string]any{"type": "messaging", "id": id, "members": members(who...)})
+	}
+
+	set("off")
+	checkProblem(t, create(ana, "off1", "ana", "ben"), 403, "forbidden")
+
+	set("contacts")
+	checkProblem(t, create(ana, "c1", "ana", "ben"), 403, "not_contact")
+
+	var list struct {
+		Contacts []struct {
+			ID string `json:"id"`
+		} `json:"contacts"`
+	}
+	path := "/v1/users/" + string(testkit.ID("ana")) + "/contacts"
+	srv.must(http.StatusOK, "PUT", path, map[string]any{"user_ids": []string{string(testkit.ID("ben")), string(testkit.ID("ben"))}}).Decode(t, &list)
+	if len(list.Contacts) != 1 || list.Contacts[0].ID != string(testkit.ID("ben")) {
+		t.Fatalf("contacts after PUT: %+v", list)
+	}
+	srv.must(http.StatusOK, "GET", path, nil).Decode(t, &list)
+	if len(list.Contacts) != 1 {
+		t.Fatalf("contacts after GET: %+v", list)
+	}
+	checkProblem(t, ana.do("GET", path, nil), 403, "forbidden")
+	checkProblem(t, srv.do("PUT", path, map[string]any{"user_ids": []string{"nobody-here"}}), 400, "validation_failed")
+	checkProblem(t, srv.do("PUT", path, map[string]any{"user_ids": []string{string(testkit.ID("ana"))}}), 400, "validation_failed")
+
+	if r := create(ana, "c1", "ana", "ben"); r.Status != http.StatusOK {
+		t.Fatalf("channel with a contact: %d %s", r.Status, r.Body)
+	}
+	checkProblem(t, create(ana, "c2", "ana", "ben", "rae"), 403, "not_contact")
+	checkProblem(t, create(ben, "c3", "ben", "ana"), 403, "not_contact") // the list is one-way
+
+	srv.must(http.StatusOK, "PUT", path, map[string]any{"user_ids": []string{}})
+	checkProblem(t, create(ana, "c4", "ana", "ben"), 403, "not_contact")
+
+	set("any")
+	if r := create(ben, "c5", "ben", "ana"); r.Status != http.StatusOK {
+		t.Fatalf("channel under any: %d %s", r.Status, r.Body)
+	}
+}
