@@ -11,6 +11,7 @@ import (
 
 	"github.com/alternayte/drel"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // Cursor is a D-21 snapshot cursor. Rows committed after Prev and visible in Cur form the open range;
@@ -184,4 +185,30 @@ func Read(ctx context.Context, c Cursor, f Filter, limit int) ([]Row, Cursor, er
 		next.After = out[len(out)-1].ID
 	}
 	return out, next, nil
+}
+
+// ErrNotFound means the event no longer exists: its daily partition is dropped (D-21).
+var ErrNotFound = errors.New("event not found")
+
+// Get returns one event by ID, in the app transaction of ctx.
+func Get(ctx context.Context, id int64) (Row, error) {
+	var r Row
+	var appID *uuid.UUID
+	var kind string
+	err := drel.MustFromContext(ctx).QueryRow(ctx, `
+		SELECT id, app_id, coalesce(cid, ''), coalesce(user_id, ''), coalesce(seq, 0), kind, refs, audience,
+		       coalesce(members_version, 0), dispatch_partition, created_at
+		FROM event_log WHERE id = $1`, id).Scan(&r.ID, &appID, &r.CID, &r.UserID, &r.Seq, &kind, &r.Refs, &r.Audience,
+		&r.MembersVersion, &r.Partition, &r.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Row{}, ErrNotFound
+	}
+	if err != nil {
+		return Row{}, fmt.Errorf("load event %d: %w", id, err)
+	}
+	if appID != nil {
+		r.AppID = *appID
+	}
+	r.Kind = Kind(kind)
+	return r, nil
 }

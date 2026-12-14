@@ -63,8 +63,8 @@ func Sync(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, v render.Vie
 			return nil, ErrResyncRequired
 		}
 		for _, r := range rows {
-			if r.Kind == events.UserPresenceChanged {
-				continue // the caller's own presence (the hub does not send it either)
+			if r.Kind == events.UserPresenceChanged || r.Kind.BackendOnly() {
+				continue // the caller's own presence, and webhook-only events (the hub does not send them either)
 			}
 			got, err := render.Events(ctx, keys, r, []ids.UserID{v.UserID})
 			if err != nil {

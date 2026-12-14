@@ -79,13 +79,6 @@ type BlocklistRef struct {
 	Action string `json:"action"` // block | flag | mask
 }
 
-// Hook configures the before-send hook of a type (§12.2).
-type Hook struct {
-	URL         string `json:"url"`
-	TimeoutMS   int    `json:"timeout_ms"`
-	FailureMode string `json:"failure_mode"` // allow | reject
-}
-
 // Config is the configuration of a channel type (Appendix B.3).
 type Config struct {
 	Features            Features            `json:"features"`
@@ -103,7 +96,6 @@ type Config struct {
 	DistinctAllowed     bool                `json:"distinct_allowed"`
 	PushTemplate        string              `json:"push_template"`
 	PushContentMode     string              `json:"push_content_mode"` // full | sender_only | hidden
-	BeforeSendHook      *Hook               `json:"before_send_hook,omitempty"`
 	Blocklists          []BlocklistRef      `json:"blocklists"`
 	SlowModeDefaultS    int                 `json:"slow_mode_default_s"`
 }
@@ -202,17 +194,6 @@ func (c Config) Validate() error {
 	for _, b := range c.Blocklists {
 		if !slices.Contains([]string{"block", "flag", "mask"}, b.Action) {
 			problems = append(problems, "a blocklist action must be block, flag or mask")
-		}
-	}
-	if h := c.BeforeSendHook; h != nil {
-		if !strings.HasPrefix(h.URL, "https://") && !strings.HasPrefix(h.URL, "http://") {
-			problems = append(problems, "before_send_hook.url must be an http or https URL")
-		}
-		if h.TimeoutMS < 1 || h.TimeoutMS > 5000 {
-			problems = append(problems, "before_send_hook.timeout_ms must be 1 to 5000")
-		}
-		if h.FailureMode != "allow" && h.FailureMode != "reject" {
-			problems = append(problems, "before_send_hook.failure_mode must be allow or reject")
 		}
 	}
 	if len(problems) > 0 {

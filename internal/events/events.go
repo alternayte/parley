@@ -8,6 +8,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/alternayte/drel"
@@ -45,7 +47,31 @@ const (
 	NotificationNew     Kind = "notification.new"
 	NotificationRead    Kind = "notification.read"
 	NotificationDeleted Kind = "notification.deleted"
+
+	// Webhook and bridge only (Appendix C.3): sockets and sync never carry these.
+	FlagNew                    Kind = "flag.new"
+	ReportNew                  Kind = "report.new"
+	NotificationPushRequested  Kind = "notification.push_requested"
+	NotificationEmailRequested Kind = "notification.email_requested"
+	ChannelLegalHoldChanged    Kind = "channel.legal_hold_changed"
+	WebhookTest                Kind = "webhook.test"
 )
+
+// BackendOnly reports whether a kind goes only to webhooks and bridges (Appendix C.3).
+func (k Kind) BackendOnly() bool {
+	switch k {
+	case FlagNew, ReportNew, NotificationPushRequested, NotificationEmailRequested, UserDeleted, ChannelLegalHoldChanged, WebhookTest:
+		return true
+	}
+	return false
+}
+
+// Kinds lists every event kind that leaves Parley: Appendix C.3 and the webhook test event.
+var Kinds = []Kind{MessageNew, MessageUpdated, MessageDeleted, MessageRead, ReactionNew, ReactionDeleted,
+	ChannelCreated, ChannelUpdated, ChannelDeleted, ChannelTruncated, ChannelHidden, ChannelVisible, ChannelStageChanged,
+	MemberAdded, MemberRemoved, MemberUpdated, UserPresenceChanged, UserUpdated, UserBanned, UserUnbanned, UserDeleted,
+	NotificationNew, NotificationRead, NotificationDeleted, FlagNew, ReportNew, NotificationPushRequested,
+	NotificationEmailRequested, ChannelLegalHoldChanged, WebhookTest}
 
 // Event is one row to append. Refs holds IDs only.
 type Event struct {
@@ -99,4 +125,35 @@ func Append(ctx context.Context, e Event) (int64, error) {
 	}
 	db.MarkEventWritten(ctx)
 	return id, nil
+}
+
+// ValidPattern checks one event filter entry of a webhook or a bridge: an event type, a prefix pattern such as
+// message.*, or *.
+func ValidPattern(p string) bool {
+	if p == "*" {
+		return true
+	}
+	if prefix, ok := strings.CutSuffix(p, ".*"); ok {
+		for _, k := range Kinds {
+			if strings.HasPrefix(string(k), prefix+".") {
+				return true
+			}
+		}
+		return false
+	}
+	return slices.Contains(Kinds, Kind(p))
+}
+
+// MatchAny reports whether a kind matches a filter. An empty filter matches nothing; callers decide what empty
+// means.
+func MatchAny(filter []string, k Kind) bool {
+	for _, p := range filter {
+		if p == "*" || p == string(k) {
+			return true
+		}
+		if prefix, ok := strings.CutSuffix(p, "*"); ok && strings.HasPrefix(string(k), prefix) {
+			return true
+		}
+	}
+	return false
 }

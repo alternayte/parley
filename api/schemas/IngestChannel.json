@@ -1,0 +1,32 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "custom": {},
+    "id": {
+      "type": "string"
+    },
+    "image": {
+      "type": "string"
+    },
+    "members": {
+      "items": {
+        "$ref": "#/components/schemas/IngestMember"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "name": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "type",
+    "id"
+  ],
+  "type": "object"
+}

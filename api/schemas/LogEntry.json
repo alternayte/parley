@@ -1,0 +1,49 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "attempt": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "delivery_id": {
+      "description": "Stable across the retries of one delivery",
+      "type": "string"
+    },
+    "error": {
+      "type": "string"
+    },
+    "event_id": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "http_status": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "id": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "status": {
+      "enum": [
+        "delivered",
+        "failed",
+        "dead",
+        "skipped"
+      ],
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "delivery_id",
+    "status",
+    "attempt",
+    "at"
+  ],
+  "type": "object"
+}

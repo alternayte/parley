@@ -1,0 +1,21 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "channel_role": {
+      "type": "string"
+    },
+    "cid": {
+      "type": "string"
+    },
+    "party": {
+      "type": "string"
+    },
+    "user_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "user_id"
+  ],
+  "type": "object"
+}

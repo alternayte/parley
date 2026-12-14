@@ -156,3 +156,33 @@ func (g *Guard) Client(timeout time.Duration, maxRedirects int) *http.Client {
 		},
 	}
 }
+
+// Describe turns an outbound call error into one plain sentence for the deliveries log and test results.
+func Describe(err error) string {
+	if err == nil {
+		return ""
+	}
+	var cert *tls.CertificateVerificationError
+	var unknown x509.UnknownAuthorityError
+	var host x509.HostnameError
+	var opErr *net.OpError
+	var dnsErr *net.DNSError
+	switch {
+	case errors.Is(err, ErrRefused):
+		return "The outbound guard refused the address: " + err.Error()
+	case errors.Is(err, context.DeadlineExceeded) || isTimeout(err):
+		return "The receiver did not answer in time."
+	case errors.As(err, &unknown), errors.As(err, &host), errors.As(err, &cert):
+		return "TLS failed: " + err.Error()
+	case errors.As(err, &dnsErr):
+		return "The host name does not resolve: " + dnsErr.Name
+	case errors.As(err, &opErr):
+		return "The connection failed: " + opErr.Err.Error()
+	}
+	return err.Error()
+}
+
+func isTimeout(err error) bool {
+	var t interface{ Timeout() bool }
+	return errors.As(err, &t) && t.Timeout()
+}

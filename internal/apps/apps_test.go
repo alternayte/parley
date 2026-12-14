@@ -4,9 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"strings"
 	"testing"
+
+	"github.com/alternayte/parley/internal/delivery"
+	"github.com/alternayte/parley/internal/hooks"
 
 	"github.com/alternayte/drel"
 	"github.com/google/uuid"
@@ -51,10 +55,32 @@ func TestSCN_CORE_010_SecretsEncryptedAndMasterRotation(t *testing.T) {
 	for _, p := range plain {
 		testkit.Secret("app secret", p)
 	}
+	// Webhook and hook secrets (S5) go through the same app data key.
+	var hook *delivery.Webhook
+	var beforeSend *hooks.Hook
+	err = svc.DB.InApp(ctx, appID, func(ctx context.Context) error {
+		u := "https://hooks.acme.test/in"
+		w, ws, err := delivery.CreateWebhook(ctx, svc.Keys, appID, delivery.WebhookInput{URL: &u}, "admin@test")
+		if err != nil {
+			return err
+		}
+		h, hs, err := hooks.Put(ctx, svc.Keys, appID, "messaging", false, hooks.Input{URL: &u}, "admin@test")
+		if err != nil {
+			return err
+		}
+		hook, beforeSend = w, h
+		plain = append(plain, ws, hs)
+		testkit.Secret("webhook secret", ws)
+		testkit.Secret("hook secret", hs)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	// The database holds only ciphertext: no column of any row holds a secret.
 	admin := dbtest.Conn(t, d.AdminDSN)
-	for _, table := range []string{"app_secrets", "data_keys", "apps", "settings_history"} {
+	for _, table := range []string{"app_secrets", "data_keys", "apps", "settings_history", "webhooks", "hooks", "audit_log"} {
 		var dump string
 		if err := admin.QueryRow(ctx, `SELECT coalesce(string_agg(t::text, ' '), '') FROM parley.`+table+` t`).Scan(&dump); err != nil {
 			t.Fatal(err)
@@ -109,6 +135,19 @@ func TestSCN_CORE_010_SecretsEncryptedAndMasterRotation(t *testing.T) {
 	})
 	if err != nil || len(got) != 2 || string(got[0]) != created.Secret || string(got[1]) != second {
 		t.Fatalf("secrets after rotation: %v", err)
+	}
+	err = svc.DB.InApp(ctx, appID, func(ctx context.Context) error {
+		ws, err := delivery.Secret(ctx, newKR, hook)
+		if err != nil || string(ws) != plain[2] {
+			return fmt.Errorf("the webhook secret after rotation: %v", err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if beforeSend.SecretLast4 != plain[3][len(plain[3])-4:] {
+		t.Fatal("the hook shows another last4")
 	}
 	oldKR, _ := apps.NewKeyring(master)
 	err = svc.DB.InApp(ctx, appID, func(ctx context.Context) error {

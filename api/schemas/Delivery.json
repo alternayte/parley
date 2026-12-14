@@ -1,0 +1,13 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "webhook_concurrency_per_app": {
+      "format": "int64",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "webhook_concurrency_per_app"
+  ],
+  "type": "object"
+}

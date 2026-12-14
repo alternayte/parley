@@ -6,6 +6,7 @@ require (
 	github.com/alternayte/auth-all v0.10.0
 	github.com/alternayte/auth-all/humaauth v0.5.0
 	github.com/alternayte/drel v0.10.5
+	github.com/alternayte/queuebox/clients/go v0.4.2
 	github.com/aws/aws-sdk-go-v2 v1.49.1
 	github.com/aws/aws-sdk-go-v2/config v1.33.30
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.118.1
@@ -57,6 +58,7 @@ require (
 	github.com/containerd/platforms v0.2.1 // indirect
 	github.com/cpuguy83/dockercfg v0.3.2 // indirect
 	github.com/distribution/reference v0.6.0 // indirect
+	github.com/dlclark/regexp2 v1.12.0 // indirect
 	github.com/docker/go-connections v0.8.2 // indirect
 	github.com/docker/go-units v0.5.0 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect

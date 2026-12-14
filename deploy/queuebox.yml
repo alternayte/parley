@@ -45,16 +45,58 @@ destinations:
       headerName: Authorization
       headerValue: "Bearer ${PARLEY_DELIVER_TOKEN}"
 
+  # Operator bridges (see "Operator bridges" in the docs). Parley writes one bridge.<event type> row for each event that
+  # matches the instance setting bridges.events, with the event at full and the key bridge:<app>:<cid>.
+  # Remove the comment marks of the destination you use and of its route below. One row reaches one destination.
+  # bridge-rabbitmq:
+  #   type: rabbitmq
+  #   url: ${BRIDGE_AMQP_URL}
+  #   exchange: parley.events
+  #   exchangeType: topic
+  #   routingKeyTemplate: "{{ topic }}"
+  #   deliveryMode: persistent
+  #   transform:
+  #     expression: '{ "id": $messageId, "type": $substringAfter($topic, "bridge."), "occurredAt": $timestamp, "data": $ }'
+  #     onError: Dead
+  # bridge-kafka:
+  #   type: kafka
+  #   bootstrapServers: kafka:9092
+  #   topic: parley.events
+  #   keyTemplate: "{{ key }}"
+  #   timeoutMs: 30000
+  #   transform:
+  #     expression: '{ "id": $messageId, "type": $substringAfter($topic, "bridge."), "data": $ }'
+  # bridge-nats:
+  #   type: nats
+  #   servers: nats://nats:4222
+  #   subject: "parley.{{ topic }}"   # a JetStream stream must cover parley.>
+  #   jetStream: true
+  # bridge-http:
+  #   type: http
+  #   baseUrl: https://hooks.example.com
+  #   path: /parley
+  #   timeoutMs: 10000
+  #   auth:
+  #     type: header
+  #     headerName: X-Api-Key
+  #     headerValue: ${BRIDGE_HTTP_KEY}
+  #   transform:
+  #     expression: '{ "id": $messageId, "type": $substringAfter($topic, "bridge."), "data": $ }'
+
 routes:
   - topicPattern: "deliver.**"
     destination: parley-deliver
+  # Choose one destination for bridge.**. Without a bridge route, QueueBox marks bridge rows dead.
+  # - topicPattern: "bridge.**"
+  #   destination: bridge-rabbitmq
 
 sources:
   parley-ingest:
     type: http
     path: /parley                      # POST /inbox/parley
-    idempotencyKeyHeader: Idempotency-Key
+    # The command id (<app_id>:<key>) is the only idempotency key, so two apps never collide.
     idempotencyKeyPath: $.id
+    # Commands of one app run one at a time, in order.
     aggregateIdPath: $.app_id
     eventTypePath: $.type
     consumption: pull

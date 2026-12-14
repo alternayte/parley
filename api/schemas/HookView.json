@@ -1,0 +1,73 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/HookView.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "channel_type": {
+      "type": "string"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "failure_mode": {
+      "description": "What happens to a send when the hook fails, times out or is paused",
+      "enum": [
+        "allow",
+        "reject"
+      ],
+      "type": "string"
+    },
+    "last_failure_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "paused_until": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "recent_failure": {
+      "description": "The last failure, in one plain sentence",
+      "type": "string"
+    },
+    "secret": {
+      "description": "Only when the secret is new. Store it: Parley shows it once.",
+      "type": "string"
+    },
+    "secret_last4": {
+      "type": "string"
+    },
+    "state": {
+      "description": "paused: 20 failures in 1 minute stop calls for 5 minutes",
+      "enum": [
+        "active",
+        "paused",
+        "disabled"
+      ],
+      "type": "string"
+    },
+    "timeout_ms": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "url": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "channel_type",
+    "url",
+    "timeout_ms",
+    "failure_mode",
+    "enabled",
+    "secret_last4",
+    "state"
+  ],
+  "type": "object"
+}

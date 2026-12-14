@@ -12,6 +12,8 @@ github.com/alternayte/auth-all/humaauth v0.5.0 h1:/R/KrOMKAW2tcEz7HlkNEej7Fsw77f
 github.com/alternayte/auth-all/humaauth v0.5.0/go.mod h1:C+7zjJ88onI5WTHPRdQbfP8WylOldI94ChPFHfHJneU=
 github.com/alternayte/drel v0.10.5 h1:/7MbVMIDkCZYxIxwgCdQmfnCnpUlL/Sv/m3aSLQQY4M=
 github.com/alternayte/drel v0.10.5/go.mod h1:XY8EMHGTTLuLJDfWMJX6NJgGYqWRm/YNHc52aLZLkUs=
+github.com/alternayte/queuebox/clients/go v0.4.2 h1:2WzH996yPgdA8lPw2JPhy91BpCBXXohnlNx2SHcqST8=
+github.com/alternayte/queuebox/clients/go v0.4.2/go.mod h1:6cbEJUWE8zLpU3zVhe6Obk5LuaxO4CzzSN4hmEwIXkk=
 github.com/antlr4-go/antlr/v4 v4.13.0 h1:lxCg3LAv+EUK6t1i0y1V6/SLeUi0eKEKdhQAlS8TVTI=
 github.com/antlr4-go/antlr/v4 v4.13.0/go.mod h1:pfChB/xh/Unjila75QW7+VU4TSnWnnk9UTnmpPaOR2g=
 github.com/aws/aws-sdk-go-v2 v1.49.1 h1:JzGbKNAFBhJKsO0zT6XjHwOGtKpWU2WoQBA9frs/8Qg=
@@ -77,6 +79,8 @@ github.com/danielgtaylor/huma/v2 v2.41.0/go.mod h1:qScIxkbYjBqNOg21sN4nhT69CC9X8
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/distribution/reference v0.6.0 h1:0IXCQ5g4/QMHHkarYzh5l+u8T3t73zM5QvfrDyIgxBk=
 github.com/distribution/reference v0.6.0/go.mod h1:BbU0aIcezP1/5jX/8MP0YiH4SdvB5Y4f/wlDRiLyi3E=
+github.com/dlclark/regexp2 v1.12.0 h1:0j4c5qQmnC6XOWNjP3PIXURXN2gWx76rd3KvgdPkCz8=
+github.com/dlclark/regexp2 v1.12.0/go.mod h1:DHkYz0B9wPfa6wondMfaivmHpzrQ3v9q8cnmRbL6yW8=
 github.com/docker/go-connections v0.8.2 h1:9d9DEokx5W7qlr0shkFXIxEA7+TTD+llwzcykSlxMNc=
 github.com/docker/go-connections v0.8.2/go.mod h1:no1qkHdjq7kLMGUXYAduOhYPSJxxvgWBh7ogVvptn3Q=
 github.com/docker/go-units v0.5.0 h1:69rxXcBk27SvSaaxTtLh/8llcHD8vYHT7WSdRZ/jvr4=

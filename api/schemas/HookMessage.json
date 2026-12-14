@@ -1,0 +1,68 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "attachments": {
+      "items": {
+        "$ref": "#/components/schemas/AttachmentInput"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "audience": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "cid": {
+      "type": "string"
+    },
+    "client_msg_id": {
+      "type": "string"
+    },
+    "custom": {},
+    "mentioned_users": {
+      "items": {
+        "$ref": "#/components/schemas/Participant"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "parent_id": {
+      "type": "string"
+    },
+    "quoted_message_id": {
+      "type": "string"
+    },
+    "silent": {
+      "type": "boolean"
+    },
+    "text": {
+      "type": "string"
+    },
+    "type": {
+      "enum": [
+        "regular",
+        "reply",
+        "system"
+      ],
+      "type": "string"
+    }
+  },
+  "required": [
+    "cid",
+    "type",
+    "text",
+    "custom",
+    "attachments",
+    "mentioned_users"
+  ],
+  "type": "object"
+}

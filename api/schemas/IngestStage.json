@@ -1,21 +1,16 @@
 {
   "additionalProperties": false,
   "properties": {
-    "failure_mode": {
+    "cid": {
       "type": "string"
     },
-    "timeout_ms": {
-      "format": "int64",
-      "type": "integer"
-    },
-    "url": {
+    "stage": {
       "type": "string"
     }
   },
   "required": [
-    "url",
-    "timeout_ms",
-    "failure_mode"
+    "cid",
+    "stage"
   ],
   "type": "object"
 }

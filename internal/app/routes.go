@@ -72,4 +72,7 @@ func (s *Server) routes(api huma.API) {
 	s.uploadReportRoute(api)
 	s.mediaRoutes(api)
 	s.searchRoutes(api)
+	s.webhookRoutes(api)
+	s.hookRoutes(api)
+	s.instanceRoutes(api)
 }

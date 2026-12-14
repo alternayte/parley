@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/alternayte/parley/internal/apps"
+	"github.com/alternayte/parley/internal/delivery"
 	enrichment "github.com/alternayte/parley/internal/enrichment"
 	jobs "github.com/alternayte/parley/internal/jobs"
 	"github.com/alternayte/parley/internal/privacy"
@@ -24,6 +25,7 @@ const (
 	jobAnchors    int64 = 7283420006
 	jobExports    int64 = 7283420007
 	jobAppShred   int64 = 7283420008
+	jobDeliveries int64 = 7283420009
 )
 
 // runJobs runs the periodic jobs of the worker role: an advisory lock keeps two nodes from running a job at the same
@@ -82,6 +84,26 @@ func runJobs(ctx context.Context, s *Server) error {
 		}, func(ctx context.Context, app uuid.UUID) error {
 			return privacy.ShredApp(ctx, s.DB.InAppFunc(app), s.Keys, app, s.Store.Delete)
 		})
+		s.appJob(ctx, jobDeliveries, time.Hour, "deliveries_log_cleanup", func(ctx context.Context, app uuid.UUID) error {
+			for {
+				var n int64
+				if err := s.DB.InApp(ctx, app, func(ctx context.Context) error {
+					var err error
+					n, err = delivery.PurgeLog(ctx)
+					return err
+				}); err != nil || n < 1000 {
+					return err
+				}
+			}
+		})
+		// Every worker node exports the dead deliver rows (§12.1); the count is one indexed read.
+		if err := s.DB.InInstance(ctx, func(ctx context.Context) error {
+			n, err := delivery.DeadRows(ctx)
+			s.Metrics.DeadDeliveries.Set(float64(n))
+			return err
+		}); err != nil && ctx.Err() == nil {
+			s.Log.Warn("count dead deliveries", "error", err)
+		}
 		s.job(ctx, jobIdemClean, time.Hour, "idempotency_cleanup", func(ctx context.Context) error {
 			list, err := apps.List(ctx)
 			if err != nil {

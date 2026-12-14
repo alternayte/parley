@@ -1,0 +1,77 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/WebhookView.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "consecutive_failures": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "created_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "disclosure": {
+      "description": "handles renders every person at most as an alias",
+      "enum": [
+        "full",
+        "handles"
+      ],
+      "type": "string"
+    },
+    "events": {
+      "description": "Event types or patterns such as message.*; empty means every event",
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "id": {
+      "type": "string"
+    },
+    "paused_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "secret": {
+      "description": "Only in the answer of a create. Store it: Parley shows it once.",
+      "type": "string"
+    },
+    "secret_last4": {
+      "type": "string"
+    },
+    "status": {
+      "description": "paused: Parley stopped after too many failures. Set active to resume.",
+      "enum": [
+        "active",
+        "paused",
+        "disabled"
+      ],
+      "type": "string"
+    },
+    "url": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "url",
+    "events",
+    "disclosure",
+    "status",
+    "secret_last4",
+    "consecutive_failures",
+    "created_at"
+  ],
+  "type": "object"
+}

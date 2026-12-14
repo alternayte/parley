@@ -20,6 +20,7 @@ import (
 	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/audit"
 	"github.com/alternayte/parley/internal/channels"
+	"github.com/alternayte/parley/internal/events"
 	"github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
@@ -135,6 +136,12 @@ func DeleteUser(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, user i
 			if err := users.DropAnonymized(ctx, appID, user); err != nil {
 				return nil, nil, err
 			}
+		}
+	}
+	if !u.LegalHold {
+		// Webhooks and bridges learn of the delete (Appendix C.3); sockets never get this event.
+		if _, err := events.Append(ctx, events.Event{AppID: appID, UserID: string(user), Kind: events.UserDeleted}); err != nil {
+			return nil, nil, err
 		}
 	}
 	if _, err := drel.MustFromContext(ctx).Exec(ctx, `INSERT INTO erasure_requests (app_id, id, user_id_hash, mode, status, whole,

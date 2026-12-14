@@ -1,0 +1,18 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "action": {
+      "type": "string"
+    },
+    "message": {
+      "$ref": "#/components/schemas/Rewrite"
+    },
+    "reason": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "action"
+  ],
+  "type": "object"
+}

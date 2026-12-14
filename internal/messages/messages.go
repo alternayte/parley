@@ -42,6 +42,7 @@ var (
 	ErrNotFound     = errors.New("message not found")
 	ErrInvalid      = errors.New("invalid message")
 	ErrForbidden    = errors.New("the action is not allowed")
+	ErrHookRejected = errors.New("the before-send hook refused the message")
 	ErrTooLong      = errors.New("the message text is too long")
 	ErrFrozen       = errors.New("the channel is frozen")
 	ErrDuplicateKey = errors.New("a message with this client_msg_id is being written")
@@ -77,6 +78,31 @@ type SendInput struct {
 	Audience      []string // policy channels: the parties that may see the message (§9.7)
 	// ConfirmNameGuard sends a text that the name guard warns about (§9.9).
 	ConfirmNameGuard bool
+	// Hook is the before-send hook of §4.1 step 3, from app; nil calls no hook. A rewrite runs every check again.
+	Hook func(ctx context.Context, call HookCall) (*HookAnswer, error)
+}
+
+// HookCall is the message that the before-send hook judges, after the checks of §4.1 step 2.
+type HookCall struct {
+	Channel  *channels.Channel
+	Sender   ids.UserID // empty for a system message
+	Input    SendInput
+	Mentions []string // user IDs (subject IDs in a record channel)
+	Audience []string
+}
+
+// HookAnswer is the decision of the hook. A nil answer allows the message.
+type HookAnswer struct {
+	Reject  bool
+	Reason  string
+	Rewrite *HookRewrite
+}
+
+// HookRewrite holds the fields a rewrite changes: text, custom and attachments (§12.2).
+type HookRewrite struct {
+	Text        *string
+	Custom      json.RawMessage
+	Attachments *[]AttachmentInput
 }
 
 // Sent is the result of a send.
@@ -221,6 +247,30 @@ func Send(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, c Caller, in
 	}
 	if err := checkNameGuard(ctx, appID, view, sender, in.ConfirmNameGuard, append([]string{in.Text}, attachmentNames(ctx, appID, attachments)...)...); err != nil {
 		return nil, err
+	}
+	if in.Hook != nil {
+		ans, err := in.Hook(ctx, HookCall{Channel: ch, Sender: sender, Input: in, Mentions: mentions, Audience: audience})
+		if err != nil {
+			return nil, err
+		}
+		if ans != nil && ans.Reject {
+			return nil, fmt.Errorf("%w: %s", ErrHookRejected, ans.Reason)
+		}
+		if ans != nil && ans.Rewrite != nil {
+			// A rewrite runs all checks of §4.1 step 2 again, and calls no hook a second time (§12.2).
+			next := in
+			next.Hook = nil
+			if ans.Rewrite.Text != nil {
+				next.Text = *ans.Rewrite.Text
+			}
+			if ans.Rewrite.Custom != nil {
+				next.Custom = ans.Rewrite.Custom
+			}
+			if ans.Rewrite.Attachments != nil {
+				next.Attachments = *ans.Rewrite.Attachments
+			}
+			return Send(ctx, keys, appID, c, next)
+		}
 	}
 
 	seq, ch, err := channels.NextSeq(ctx, appID, in.CID)

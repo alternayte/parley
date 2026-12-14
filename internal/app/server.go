@@ -4,6 +4,7 @@ package app
 import (
 	"context"
 	"crypto/ed25519"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/alternayte/auth-all/humaauth"
+	"github.com/alternayte/drel"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 	"github.com/go-chi/chi/v5"
@@ -30,6 +32,8 @@ import (
 	"github.com/alternayte/parley/internal/delivery"
 	enrichment "github.com/alternayte/parley/internal/enrichment"
 	files "github.com/alternayte/parley/internal/files"
+	"github.com/alternayte/parley/internal/hooks"
+	"github.com/alternayte/parley/internal/ingest"
 	"github.com/alternayte/parley/internal/outbound"
 	"github.com/alternayte/parley/internal/realtime"
 	"github.com/alternayte/parley/internal/records"
@@ -58,6 +62,9 @@ type Server struct {
 	Relay      *realtime.Relay
 	Waker      *realtime.Waker
 	Dispatcher *delivery.Dispatcher
+	Deliverer  *delivery.Deliverer
+	Hooks      *hooks.Caller
+	Ingest     *ingest.Worker
 	Metrics    *Metrics
 	Anchor     ed25519.PrivateKey // signs record chain heads (§10.4); nil signs nothing
 
@@ -112,6 +119,23 @@ func New(ctx context.Context, cfg Config, log *slog.Logger) (*Server, error) {
 	s.Hub = &realtime.Hub{DB: d, Keys: s.Keys, Auth: s.Auth, Source: s.Tailer, Tailer: s.Tailer, Log: log, NodeID: uuid.New(), Relay: s.Relay}
 	s.Listener.OnRelay = s.Hub.HandleRelay
 	s.Dispatcher = &delivery.Dispatcher{DB: d, Keys: s.Keys, Log: log, Wake: s.Listener.Subscribe()}
+	s.Deliverer = &delivery.Deliverer{DB: d, Keys: s.Keys, Guard: &outbound.Guard{AllowPrivate: cfg.AllowPrivateNets},
+		Token: cfg.DeliverToken, Log: log, Results: s.Metrics.deliverResult}
+	s.Hooks = &hooks.Caller{DB: d, Keys: s.Keys, Guard: &outbound.Guard{AllowPrivate: cfg.AllowPrivateNets}, Log: log,
+		Observe: s.Metrics.hookCall}
+	// The pull client names the QueueBox inbox table without a schema (D-07).
+	qdsn, err := db.WithSearchPath(cfg.DatabaseURL, "queuebox")
+	if err != nil {
+		s.Close()
+		return nil, err
+	}
+	pull, err := sql.Open("pgx", qdsn)
+	if err != nil {
+		s.Close()
+		return nil, fmt.Errorf("open the ingest connection: %w", err)
+	}
+	s.Ingest = &ingest.Worker{SQL: pull, DB: d, Inbox: drel.NewInbox(d.Engine, "ingest_inbox"), Log: log,
+		Exec: s.execIngest, After: s.afterIngest}
 	s.build()
 	return s, nil
 }
@@ -177,6 +201,7 @@ func (s *Server) build() {
 			s.API = api
 			s.routes(api)
 			documentSocket(api)
+			documentPayloads(api)
 		})
 		r.Handle("/*", s.dashboardHandler())
 		s.router = r
@@ -218,6 +243,9 @@ func (s *Server) Handler() http.Handler { return s.router }
 
 // Close releases the database connections.
 func (s *Server) Close() {
+	if s.Ingest != nil {
+		_ = s.Ingest.SQL.Close()
+	}
 	if s.Accounts != nil {
 		s.Accounts.Close()
 	}
@@ -247,6 +275,7 @@ func (s *Server) Start(ctx context.Context) (wait func() error, err error) {
 	if s.Config.Role != "api" {
 		g.Go(func() error { return s.Dispatcher.Run(gctx) })
 		g.Go(func() error { return runJobs(gctx, s) })
+		g.Go(func() error { return s.Ingest.Run(gctx) })
 	}
 	return g.Wait, nil
 }
@@ -260,10 +289,20 @@ func (s *Server) Run(ctx context.Context) error {
 		return err
 	}
 	srv := &http.Server{Addr: fmt.Sprintf(":%d", s.Config.HTTPPort), Handler: s.router, ReadHeaderTimeout: 10 * time.Second}
-	errs := make(chan error, 2)
+	// The internal port serves only the deliver endpoint (SI-13); Compose and Kubernetes do not publish it.
+	internal := &http.Server{Addr: fmt.Sprintf(":%d", s.Config.InternalPort), Handler: s.Deliverer, ReadHeaderTimeout: 10 * time.Second}
+	errs := make(chan error, 3)
 	go func() {
 		s.Log.Info("listening", "port", s.Config.HTTPPort, "role", s.Config.Role, "version", Version)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errs <- err
+		}
+	}()
+	go func() {
+		if s.Config.DeliverToken == "" {
+			s.Log.Warn("PARLEY_DELIVER_TOKEN is not set: the deliver endpoint refuses every call, so webhooks, push and email do not leave")
+		}
+		if err := internal.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errs <- err
 		}
 	}()
@@ -280,11 +319,31 @@ func (s *Server) Run(ctx context.Context) error {
 	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 25*time.Second)
 	defer cancel()
 	err = srv.Shutdown(sctx)
+	_ = internal.Shutdown(sctx)
 	stopBG()
 	if werr := wait(); werr != nil && !errors.Is(werr, context.Canceled) {
 		return werr
 	}
 	return err
+}
+
+// documentPayloads adds the schemas of what Parley sends out of band: webhook calls and before-send hook calls,
+// with the answer a hook gives (§12.5).
+func documentPayloads(api huma.API) {
+	reg := api.OpenAPI().Components.Schemas
+	reg.Schema(reflect.TypeFor[delivery.WebhookPayload](), true, "WebhookPayload")
+	reg.Schema(reflect.TypeFor[HookRequest](), true, "HookRequest")
+	reg.Schema(reflect.TypeFor[hooks.HookAnswer](), true, "HookAnswer")
+	reg.Schema(reflect.TypeFor[delivery.BridgePayload](), true, "BridgePayload")
+	reg.Schema(reflect.TypeFor[IngestCommand](), true, "IngestCommand")
+	for name, t := range map[string]reflect.Type{
+		"IngestUser": reflect.TypeFor[IngestUser](), "IngestUserRef": reflect.TypeFor[IngestUserRef](),
+		"IngestChannel": reflect.TypeFor[IngestChannel](), "IngestMember": reflect.TypeFor[IngestMember](),
+		"IngestParty": reflect.TypeFor[IngestParty](), "IngestStage": reflect.TypeFor[IngestStage](),
+		"IngestMessage": reflect.TypeFor[IngestMessage](), "IngestHold": reflect.TypeFor[IngestHold](),
+	} {
+		reg.Schema(t, true, name)
+	}
 }
 
 // documentSocket adds GET /v1/connect and the frame schemas to the OpenAPI document (Appendix C).

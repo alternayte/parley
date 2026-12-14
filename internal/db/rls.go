@@ -14,6 +14,8 @@ var ExemptFromRLS = map[string]string{
 	"dashboard_setup_tokens": "one-time links for the first instance admin",
 	"url_previews":           "instance-wide cache of fetched public URL previews, keyed by URL hash",
 	"job_runs":               "the last run of each periodic job of the instance",
+	"instance_settings":      "the one row of instance settings (bridges, ingest, delivery limits)",
+	"ingest_inbox":           "processed ingest command IDs; each ID starts with its app ID, which the worker checks",
 }
 
 // ExemptPrefixes lists table name prefixes of instance tables: auth_ holds dashboard accounts (auth-all).

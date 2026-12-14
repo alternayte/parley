@@ -1,0 +1,4 @@
+DROP TABLE deliveries_log;
+DROP POLICY webhooks_app ON webhooks;
+ALTER TABLE webhooks NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE webhooks DISABLE ROW LEVEL SECURITY;

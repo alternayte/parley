@@ -3,6 +3,8 @@ package app
 import (
 	"errors"
 	"fmt"
+	"github.com/alternayte/parley/internal/delivery"
+	"github.com/alternayte/parley/internal/hooks"
 	"net/http"
 	"strconv"
 	"strings"
@@ -101,6 +103,8 @@ var Codes = map[string]struct {
 	"name_guard_blocked":        {409, "The text may identify a hidden participant", "Remove the name from the text and send it again."},
 	"quote_audience":            {409, "A restricted message cannot be quoted here", "Quote the message only in a message with the same audience."},
 	"scrub_refused":             {415, "The file cannot be cleaned of its metadata", "Remove the parts that the detail names, or upload another file type."},
+	"hook_rejected":             {422, "The before-send hook refused the message", "Change the message as the detail says, or ask the app owner why the hook refuses it."},
+	"too_many_webhooks":         {409, "The app has the most webhooks it may have", "Delete a webhook you no longer use, or send more event types to one webhook."},
 	"resync_required":           {409, "The sync cursor is too old or too far behind", "Reload the channel list and the history, then sync with the cursor of the next connection.ok."},
 }
 
@@ -270,6 +274,18 @@ func toProblem(err error) error {
 	case errors.Is(err, apps.ErrUnknownSetting), errors.Is(err, apps.ErrInvalidSetting), errors.Is(err, apps.ErrInvalidName),
 		errors.Is(err, users.ErrInvalid), errors.Is(err, users.ErrTooMany), errors.Is(err, channels.ErrInvalid),
 		errors.Is(err, messages.ErrInvalid):
+		return NewProblem("validation_failed", err.Error(), "")
+	case errors.Is(err, messages.ErrHookRejected):
+		return NewProblem("hook_rejected", err.Error(), "")
+	case errors.Is(err, hooks.ErrNotFound):
+		return NewProblem("not_found", err.Error(), "")
+	case errors.Is(err, hooks.ErrInvalid):
+		return NewProblem("validation_failed", err.Error(), "")
+	case errors.Is(err, delivery.ErrTooMany):
+		return NewProblem("too_many_webhooks", err.Error(), "")
+	case errors.Is(err, delivery.ErrNotFound), errors.Is(err, delivery.ErrDeliveryNotFound):
+		return NewProblem("not_found", err.Error(), "")
+	case errors.Is(err, delivery.ErrInvalidWebhook):
 		return NewProblem("validation_failed", err.Error(), "")
 	case errors.Is(err, messages.ErrDuplicateKey):
 		return NewProblem("conflict", err.Error(), "client_msg_id")

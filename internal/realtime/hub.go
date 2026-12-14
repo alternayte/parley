@@ -371,6 +371,9 @@ func (h *Hub) recipients(ctx context.Context, r events.Row) ([]ids.UserID, error
 }
 
 func (h *Hub) dispatch(ctx context.Context, r events.Row) error {
+	if r.Kind.BackendOnly() {
+		return nil
+	}
 	all, err := h.recipients(ctx, r)
 	if err != nil {
 		return err

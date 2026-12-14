@@ -1,0 +1,20 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "channel": {
+      "$ref": "#/components/schemas/Channel"
+    },
+    "message": {
+      "$ref": "#/components/schemas/HookMessage"
+    },
+    "user": {
+      "$ref": "#/components/schemas/Participant"
+    }
+  },
+  "required": [
+    "message",
+    "user",
+    "channel"
+  ],
+  "type": "object"
+}

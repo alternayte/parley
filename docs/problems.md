@@ -95,6 +95,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Title: The action is not allowed
 - Next action: Use a token whose user or role has the grant for this action.
 
+## hook-rejected
+
+- Code: `hook_rejected`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#hook-rejected`
+- Status: 422
+- Title: The before-send hook refused the message
+- Next action: Change the message as the detail says, or ask the app owner why the hook refuses it.
+
 ## idempotency-reuse
 
 - Code: `idempotency_reuse`
@@ -294,6 +302,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Status: 409
 - Title: The app has two active secrets
 - Next action: Revoke the older secret, then add a new one.
+
+## too-many-webhooks
+
+- Code: `too_many_webhooks`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#too-many-webhooks`
+- Status: 409
+- Title: The app has the most webhooks it may have
+- Next action: Delete a webhook you no longer use, or send more event types to one webhook.
 
 ## unauthenticated
 

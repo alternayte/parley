@@ -9,9 +9,11 @@ import (
 	apps "github.com/alternayte/parley/internal/apps"
 	channels "github.com/alternayte/parley/internal/channels"
 	channeltypes "github.com/alternayte/parley/internal/channeltypes"
+	delivery "github.com/alternayte/parley/internal/delivery"
 	disclosure "github.com/alternayte/parley/internal/disclosure"
 	enrichment "github.com/alternayte/parley/internal/enrichment"
 	files "github.com/alternayte/parley/internal/files"
+	hooks "github.com/alternayte/parley/internal/hooks"
 	jobs "github.com/alternayte/parley/internal/jobs"
 	messages "github.com/alternayte/parley/internal/messages"
 	users "github.com/alternayte/parley/internal/users"
@@ -26,10 +28,12 @@ type DB struct {
 	Channels       *channels.ChannelRepository
 	Members        *channels.MemberRepository
 	ChannelTypes   *channeltypes.ChannelTypeRepository
+	Webhooks       *delivery.WebhookRepository
 	Templates      *disclosure.TemplateRepository
 	Versions       *disclosure.VersionRepository
 	URLPreviews    *enrichment.URLPreviewRepository
 	Uploads        *files.UploadRepository
+	Hooks          *hooks.HookRepository
 	JobRuns        *jobs.JobRunRepository
 	Messages       *messages.MessageRepository
 	Reactions      *messages.ReactionRepository
@@ -51,10 +55,12 @@ func Open(dsn string, opts ...drel.Option) (*DB, error) {
 		Channels:       &channels.ChannelRepository{Repository: drel.NewRepository(engine, channels.ChannelMeta)},
 		Members:        &channels.MemberRepository{Repository: drel.NewRepository(engine, channels.MemberMeta)},
 		ChannelTypes:   &channeltypes.ChannelTypeRepository{Repository: drel.NewRepository(engine, channeltypes.ChannelTypeMeta)},
+		Webhooks:       &delivery.WebhookRepository{Repository: drel.NewRepository(engine, delivery.WebhookMeta)},
 		Templates:      &disclosure.TemplateRepository{Repository: drel.NewRepository(engine, disclosure.TemplateMeta)},
 		Versions:       &disclosure.VersionRepository{Repository: drel.NewRepository(engine, disclosure.VersionMeta)},
 		URLPreviews:    &enrichment.URLPreviewRepository{Repository: drel.NewRepository(engine, enrichment.URLPreviewMeta)},
 		Uploads:        &files.UploadRepository{Repository: drel.NewRepository(engine, files.UploadMeta)},
+		Hooks:          &hooks.HookRepository{Repository: drel.NewRepository(engine, hooks.HookMeta)},
 		JobRuns:        &jobs.JobRunRepository{Repository: drel.NewRepository(engine, jobs.JobRunMeta)},
 		Messages:       &messages.MessageRepository{Repository: drel.NewRepository(engine, messages.MessageMeta)},
 		Reactions:      &messages.ReactionRepository{Repository: drel.NewRepository(engine, messages.ReactionMeta)},
@@ -73,6 +79,9 @@ func Open(dsn string, opts ...drel.Option) (*DB, error) {
 			Channeltypes: ChanneltypesRepos{
 				ChannelTypes: &channeltypes.ChannelTypeRepository{Repository: drel.NewRepository(engine, channeltypes.ChannelTypeMeta)},
 			},
+			Delivery: DeliveryRepos{
+				Webhooks: &delivery.WebhookRepository{Repository: drel.NewRepository(engine, delivery.WebhookMeta)},
+			},
 			Disclosure: DisclosureRepos{
 				Templates: &disclosure.TemplateRepository{Repository: drel.NewRepository(engine, disclosure.TemplateMeta)},
 				Versions:  &disclosure.VersionRepository{Repository: drel.NewRepository(engine, disclosure.VersionMeta)},
@@ -82,6 +91,9 @@ func Open(dsn string, opts ...drel.Option) (*DB, error) {
 			},
 			Files: FilesRepos{
 				Uploads: &files.UploadRepository{Repository: drel.NewRepository(engine, files.UploadMeta)},
+			},
+			Hooks: HooksRepos{
+				Hooks: &hooks.HookRepository{Repository: drel.NewRepository(engine, hooks.HookMeta)},
 			},
 			Jobs: JobsRepos{
 				JobRuns: &jobs.JobRunRepository{Repository: drel.NewRepository(engine, jobs.JobRunMeta)},
@@ -107,10 +119,12 @@ type TxRepos struct {
 	Channels       *channels.TxChannelRepository
 	Members        *channels.TxMemberRepository
 	ChannelTypes   *channeltypes.TxChannelTypeRepository
+	Webhooks       *delivery.TxWebhookRepository
 	Templates      *disclosure.TxTemplateRepository
 	Versions       *disclosure.TxVersionRepository
 	URLPreviews    *enrichment.TxURLPreviewRepository
 	Uploads        *files.TxUploadRepository
+	Hooks          *hooks.TxHookRepository
 	JobRuns        *jobs.TxJobRunRepository
 	Messages       *messages.TxMessageRepository
 	Reactions      *messages.TxReactionRepository
@@ -130,10 +144,12 @@ func (db *DB) Tx(ctx context.Context) TxRepos {
 		Channels:       &channels.TxChannelRepository{TxRepository: drel.NewTxRepository(tx, channels.ChannelMeta)},
 		Members:        &channels.TxMemberRepository{TxRepository: drel.NewTxRepository(tx, channels.MemberMeta)},
 		ChannelTypes:   &channeltypes.TxChannelTypeRepository{TxRepository: drel.NewTxRepository(tx, channeltypes.ChannelTypeMeta)},
+		Webhooks:       &delivery.TxWebhookRepository{TxRepository: drel.NewTxRepository(tx, delivery.WebhookMeta)},
 		Templates:      &disclosure.TxTemplateRepository{TxRepository: drel.NewTxRepository(tx, disclosure.TemplateMeta)},
 		Versions:       &disclosure.TxVersionRepository{TxRepository: drel.NewTxRepository(tx, disclosure.VersionMeta)},
 		URLPreviews:    &enrichment.TxURLPreviewRepository{TxRepository: drel.NewTxRepository(tx, enrichment.URLPreviewMeta)},
 		Uploads:        &files.TxUploadRepository{TxRepository: drel.NewTxRepository(tx, files.UploadMeta)},
+		Hooks:          &hooks.TxHookRepository{TxRepository: drel.NewTxRepository(tx, hooks.HookMeta)},
 		JobRuns:        &jobs.TxJobRunRepository{TxRepository: drel.NewTxRepository(tx, jobs.JobRunMeta)},
 		Messages:       &messages.TxMessageRepository{TxRepository: drel.NewTxRepository(tx, messages.MessageMeta)},
 		Reactions:      &messages.TxReactionRepository{TxRepository: drel.NewTxRepository(tx, messages.ReactionMeta)},
@@ -152,6 +168,9 @@ func (db *DB) Tx(ctx context.Context) TxRepos {
 			Channeltypes: ChanneltypesTxRepos{
 				ChannelTypes: &channeltypes.TxChannelTypeRepository{TxRepository: drel.NewTxRepository(tx, channeltypes.ChannelTypeMeta)},
 			},
+			Delivery: DeliveryTxRepos{
+				Webhooks: &delivery.TxWebhookRepository{TxRepository: drel.NewTxRepository(tx, delivery.WebhookMeta)},
+			},
 			Disclosure: DisclosureTxRepos{
 				Templates: &disclosure.TxTemplateRepository{TxRepository: drel.NewTxRepository(tx, disclosure.TemplateMeta)},
 				Versions:  &disclosure.TxVersionRepository{TxRepository: drel.NewTxRepository(tx, disclosure.VersionMeta)},
@@ -161,6 +180,9 @@ func (db *DB) Tx(ctx context.Context) TxRepos {
 			},
 			Files: FilesTxRepos{
 				Uploads: &files.TxUploadRepository{TxRepository: drel.NewTxRepository(tx, files.UploadMeta)},
+			},
+			Hooks: HooksTxRepos{
+				Hooks: &hooks.TxHookRepository{TxRepository: drel.NewTxRepository(tx, hooks.HookMeta)},
 			},
 			Jobs: JobsTxRepos{
 				JobRuns: &jobs.TxJobRunRepository{TxRepository: drel.NewTxRepository(tx, jobs.JobRunMeta)},
@@ -214,6 +236,16 @@ type ChanneltypesTxRepos struct {
 	ChannelTypes *channeltypes.TxChannelTypeRepository
 }
 
+// DeliveryRepos holds the untracked repositories of the "delivery" module.
+type DeliveryRepos struct {
+	Webhooks *delivery.WebhookRepository
+}
+
+// DeliveryTxRepos holds the tracked repositories of the "delivery" module.
+type DeliveryTxRepos struct {
+	Webhooks *delivery.TxWebhookRepository
+}
+
 // DisclosureRepos holds the untracked repositories of the "disclosure" module.
 type DisclosureRepos struct {
 	Templates *disclosure.TemplateRepository
@@ -244,6 +276,16 @@ type FilesRepos struct {
 // FilesTxRepos holds the tracked repositories of the "files" module.
 type FilesTxRepos struct {
 	Uploads *files.TxUploadRepository
+}
+
+// HooksRepos holds the untracked repositories of the "hooks" module.
+type HooksRepos struct {
+	Hooks *hooks.HookRepository
+}
+
+// HooksTxRepos holds the tracked repositories of the "hooks" module.
+type HooksTxRepos struct {
+	Hooks *hooks.TxHookRepository
 }
 
 // JobsRepos holds the untracked repositories of the "jobs" module.
@@ -284,9 +326,11 @@ type Modules struct {
 	Apps         AppsRepos
 	Channels     ChannelsRepos
 	Channeltypes ChanneltypesRepos
+	Delivery     DeliveryRepos
 	Disclosure   DisclosureRepos
 	Enrichment   EnrichmentRepos
 	Files        FilesRepos
+	Hooks        HooksRepos
 	Jobs         JobsRepos
 	Messages     MessagesRepos
 	Users        UsersRepos
@@ -298,9 +342,11 @@ type TxModules struct {
 	Apps         AppsTxRepos
 	Channels     ChannelsTxRepos
 	Channeltypes ChanneltypesTxRepos
+	Delivery     DeliveryTxRepos
 	Disclosure   DisclosureTxRepos
 	Enrichment   EnrichmentTxRepos
 	Files        FilesTxRepos
+	Hooks        HooksTxRepos
 	Jobs         JobsTxRepos
 	Messages     MessagesTxRepos
 	Users        UsersTxRepos

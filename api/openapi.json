@@ -307,6 +307,24 @@
         ],
         "type": "object"
       },
+      "Bridges": {
+        "additionalProperties": false,
+        "properties": {
+          "events": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "events"
+        ],
+        "type": "object"
+      },
       "ChainReport": {
         "additionalProperties": false,
         "properties": {
@@ -664,9 +682,6 @@
             "format": "int64",
             "type": "integer"
           },
-          "before_send_hook": {
-            "$ref": "#/components/schemas/Hook"
-          },
           "blocklists": {
             "items": {
               "$ref": "#/components/schemas/BlocklistRef"
@@ -986,6 +1001,29 @@
         ],
         "type": "object"
       },
+      "DeadDeliveries": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/DeadDeliveries.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "dead": {
+            "description": "Dead deliver rows in the QueueBox outbox. More than 0 needs an operator: see the deliver endpoint logs, then replay.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dead"
+        ],
+        "type": "object"
+      },
       "Definition": {
         "additionalProperties": false,
         "properties": {
@@ -1110,6 +1148,46 @@
         },
         "required": [
           "success"
+        ],
+        "type": "object"
+      },
+      "Delivery": {
+        "additionalProperties": false,
+        "properties": {
+          "webhook_concurrency_per_app": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "webhook_concurrency_per_app"
+        ],
+        "type": "object"
+      },
+      "DeliveryLog": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/DeliveryLog.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "deliveries": {
+            "items": {
+              "$ref": "#/components/schemas/LogEntry"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "deliveries"
         ],
         "type": "object"
       },
@@ -1623,10 +1701,140 @@
         ],
         "type": "object"
       },
-      "Hook": {
+      "HookBody": {
         "additionalProperties": false,
         "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/HookBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
           "failure_mode": {
+            "description": "Default reject for record and policy types, allow for others",
+            "enum": [
+              "allow",
+              "reject"
+            ],
+            "type": "string"
+          },
+          "rotate_secret": {
+            "description": "Make a new secret; the answer shows it once",
+            "type": "boolean"
+          },
+          "timeout_ms": {
+            "description": "Default 1500",
+            "format": "int64",
+            "maximum": 5000,
+            "minimum": 100,
+            "type": "integer"
+          },
+          "url": {
+            "description": "An http or https URL. Required for a new hook.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "HookTestResult": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/HookTestResult.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "action": {
+            "description": "The answer of the hook",
+            "enum": [
+              "allow",
+              "reject",
+              "rewrite",
+              ""
+            ],
+            "type": "string"
+          },
+          "error": {
+            "description": "What went wrong, in one plain sentence",
+            "type": "string"
+          },
+          "next_action": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "type": "object"
+      },
+      "HookView": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/HookView.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "channel_type": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "failure_mode": {
+            "description": "What happens to a send when the hook fails, times out or is paused",
+            "enum": [
+              "allow",
+              "reject"
+            ],
+            "type": "string"
+          },
+          "last_failure_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "paused_until": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "recent_failure": {
+            "description": "The last failure, in one plain sentence",
+            "type": "string"
+          },
+          "secret": {
+            "description": "Only when the secret is new. Store it: Parley shows it once.",
+            "type": "string"
+          },
+          "secret_last4": {
+            "type": "string"
+          },
+          "state": {
+            "description": "paused: 20 failures in 1 minute stop calls for 5 minutes",
+            "enum": [
+              "active",
+              "paused",
+              "disabled"
+            ],
             "type": "string"
           },
           "timeout_ms": {
@@ -1638,9 +1846,13 @@
           }
         },
         "required": [
+          "channel_type",
           "url",
           "timeout_ms",
-          "failure_mode"
+          "failure_mode",
+          "enabled",
+          "secret_last4",
+          "state"
         ],
         "type": "object"
       },
@@ -1681,6 +1893,70 @@
           "total_unread_count",
           "unread_channels",
           "channels"
+        ],
+        "type": "object"
+      },
+      "Ingest": {
+        "additionalProperties": false,
+        "properties": {
+          "apps": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "apps"
+        ],
+        "type": "object"
+      },
+      "InstanceSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "bridges": {
+            "$ref": "#/components/schemas/Bridges"
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/Delivery"
+          },
+          "ingest": {
+            "$ref": "#/components/schemas/Ingest"
+          }
+        },
+        "required": [
+          "bridges",
+          "ingest",
+          "delivery"
+        ],
+        "type": "object"
+      },
+      "InstanceSettingsView": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/InstanceSettingsView.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/InstanceSettings"
+          }
+        },
+        "required": [
+          "settings",
+          "revision"
         ],
         "type": "object"
       },
@@ -1763,6 +2039,55 @@
           "frames_per_second",
           "webhooks_per_app",
           "devices_per_user"
+        ],
+        "type": "object"
+      },
+      "LogEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "attempt": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "delivery_id": {
+            "description": "Stable across the retries of one delivery",
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "event_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "http_status": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "delivered",
+              "failed",
+              "dead",
+              "skipped"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "delivery_id",
+          "status",
+          "attempt",
+          "at"
         ],
         "type": "object"
       },
@@ -2731,6 +3056,58 @@
         ],
         "type": "object"
       },
+      "ReplayBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/ReplayBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "created_after": {
+            "description": "Only rows created after this time",
+            "format": "date-time",
+            "type": "string"
+          },
+          "ids": {
+            "description": "Only these outbox row IDs",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "ReplayResult": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/ReplayResult.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "moved": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "moved"
+        ],
+        "type": "object"
+      },
       "RepliesOutBody": {
         "additionalProperties": false,
         "properties": {
@@ -3512,6 +3889,39 @@
         ],
         "type": "object"
       },
+      "TestResult": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/TestResult.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "error": {
+            "description": "What went wrong, in one plain sentence",
+            "type": "string"
+          },
+          "http_status": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "next_action": {
+            "description": "The one thing to do next",
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "type": "object"
+      },
       "TokenOutBody": {
         "additionalProperties": false,
         "properties": {
@@ -4023,6 +4433,154 @@
         },
         "required": [
           "versions"
+        ],
+        "type": "object"
+      },
+      "WebhookList": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/WebhookList.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "webhooks": {
+            "items": {
+              "$ref": "#/components/schemas/WebhookView"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "webhooks"
+        ],
+        "type": "object"
+      },
+      "WebhookSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/WebhookSettings.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "disclosure": {
+            "enum": [
+              "full",
+              "handles"
+            ],
+            "type": "string"
+          },
+          "events": {
+            "description": "Event types or patterns such as message.*; empty or left out means every event",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "active",
+              "paused",
+              "disabled"
+            ],
+            "type": "string"
+          },
+          "url": {
+            "description": "An http or https URL. Required for a create.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "WebhookView": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/WebhookView.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "consecutive_failures": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "disclosure": {
+            "description": "handles renders every person at most as an alias",
+            "enum": [
+              "full",
+              "handles"
+            ],
+            "type": "string"
+          },
+          "events": {
+            "description": "Event types or patterns such as message.*; empty means every event",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "paused_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "secret": {
+            "description": "Only in the answer of a create. Store it: Parley shows it once.",
+            "type": "string"
+          },
+          "secret_last4": {
+            "type": "string"
+          },
+          "status": {
+            "description": "paused: Parley stopped after too many failures. Set active to resume.",
+            "enum": [
+              "active",
+              "paused",
+              "disabled"
+            ],
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "events",
+          "disclosure",
+          "status",
+          "secret_last4",
+          "consecutive_failures",
+          "created_at"
         ],
         "type": "object"
       }
@@ -5757,6 +6315,174 @@
         "x-parley-caller": "account"
       }
     },
+    "/v1/admin/deliveries/dead": {
+      "get": {
+        "operationId": "getDeadDeliveries",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeadDeliveries"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Count the deliveries that QueueBox gave up on",
+        "tags": [
+          "Webhooks"
+        ],
+        "x-parley-caller": "instance_admin"
+      }
+    },
+    "/v1/admin/deliveries/replay": {
+      "post": {
+        "operationId": "replayDeliveries",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplayBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Ask QueueBox to deliver dead or sent deliver rows to Parley again (an operator action)",
+        "tags": [
+          "Webhooks"
+        ],
+        "x-parley-caller": "instance_admin"
+      }
+    },
+    "/v1/admin/settings": {
+      "get": {
+        "operationId": "getInstanceSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceSettingsView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Read the instance settings",
+        "tags": [
+          "Instance"
+        ],
+        "x-parley-caller": "instance_admin"
+      },
+      "patch": {
+        "operationId": "updateInstanceSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": {},
+                "description": "Top-level keys to change: bridges, ingest, delivery. Each value replaces the old one.",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceSettingsView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Change instance settings; each change is versioned",
+        "tags": [
+          "Instance"
+        ],
+        "x-parley-caller": "instance_admin"
+      }
+    },
     "/v1/apps": {
       "get": {
         "operationId": "listApps",
@@ -6692,6 +7418,217 @@
         "summary": "Replace the configuration of a channel type",
         "tags": [
           "Channel types"
+        ],
+        "x-parley-caller": "server"
+      }
+    },
+    "/v1/channel-types/{name}/hook": {
+      "delete": {
+        "operationId": "deleteHook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Remove the before-send hook of a channel type",
+        "tags": [
+          "Hooks"
+        ],
+        "x-parley-caller": "server"
+      },
+      "get": {
+        "operationId": "getHook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HookView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Read the before-send hook of a channel type and its state",
+        "tags": [
+          "Hooks"
+        ],
+        "x-parley-caller": "server"
+      },
+      "put": {
+        "operationId": "putHook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HookBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HookView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Set the before-send hook of a channel type",
+        "tags": [
+          "Hooks"
+        ],
+        "x-parley-caller": "server"
+      }
+    },
+    "/v1/channel-types/{name}/hook/test": {
+      "post": {
+        "operationId": "testHook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HookTestResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Send a sample message to the hook and report its answer",
+        "tags": [
+          "Hooks"
         ],
         "x-parley-caller": "server"
       }
@@ -10912,6 +11849,458 @@
         "summary": "Make the user's tokens issued before now invalid",
         "tags": [
           "Users"
+        ],
+        "x-parley-caller": "server"
+      }
+    },
+    "/v1/webhooks": {
+      "get": {
+        "operationId": "listWebhooks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "List the webhooks of the app",
+        "tags": [
+          "Webhooks"
+        ],
+        "x-parley-caller": "server"
+      },
+      "post": {
+        "operationId": "createWebhook",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookView"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Add a webhook; the answer shows its secret once",
+        "tags": [
+          "Webhooks"
+        ],
+        "x-parley-caller": "server"
+      }
+    },
+    "/v1/webhooks/{webhook_id}": {
+      "delete": {
+        "operationId": "deleteWebhook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "webhook_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Delete a webhook; its pending deliveries deliver nothing",
+        "tags": [
+          "Webhooks"
+        ],
+        "x-parley-caller": "server"
+      },
+      "get": {
+        "operationId": "getWebhook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "webhook_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Read a webhook",
+        "tags": [
+          "Webhooks"
+        ],
+        "x-parley-caller": "server"
+      },
+      "patch": {
+        "operationId": "updateWebhook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "webhook_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Change a webhook; status active resumes a paused webhook",
+        "tags": [
+          "Webhooks"
+        ],
+        "x-parley-caller": "server"
+      }
+    },
+    "/v1/webhooks/{webhook_id}/deliveries": {
+      "get": {
+        "operationId": "listWebhookDeliveries",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "webhook_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only attempts with this result",
+            "explode": false,
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "description": "Only attempts with this result",
+              "enum": [
+                "delivered",
+                "failed",
+                "dead",
+                "skipped",
+                ""
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "An ID cursor: attempts older than this ID",
+            "explode": false,
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "description": "An ID cursor: attempts older than this ID",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "At most 200; default 50",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "At most 200; default 50",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryLog"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "List the delivery attempts of a webhook in the last 14 days",
+        "tags": [
+          "Webhooks"
+        ],
+        "x-parley-caller": "server"
+      }
+    },
+    "/v1/webhooks/{webhook_id}/deliveries/{delivery_id}/resend": {
+      "post": {
+        "operationId": "resendWebhookDelivery",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "webhook_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "delivery_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Deliver an event of the deliveries log again",
+        "tags": [
+          "Webhooks"
+        ],
+        "x-parley-caller": "server"
+      }
+    },
+    "/v1/webhooks/{webhook_id}/test": {
+      "post": {
+        "operationId": "testWebhook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "webhook_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Send a signed webhook.test event now and report the result",
+        "tags": [
+          "Webhooks"
         ],
         "x-parley-caller": "server"
       }

@@ -1,0 +1,26 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/InstanceSettingsView.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "revision": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "settings": {
+      "$ref": "#/components/schemas/InstanceSettings"
+    }
+  },
+  "required": [
+    "settings",
+    "revision"
+  ],
+  "type": "object"
+}

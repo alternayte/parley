@@ -1,0 +1,107 @@
+{
+  "tables": [
+    {
+      "name": "hooks",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid PRIMARY KEY",
+          "notNull": true,
+          "pk": true
+        },
+        {
+          "name": "app_id",
+          "type": "uuid",
+          "notNull": true
+        },
+        {
+          "name": "channel_type",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "url",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "secret_ciphertext",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "secret_nonce",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "secret_last4",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "timeout_ms",
+          "type": "integer",
+          "notNull": true
+        },
+        {
+          "name": "failure_mode",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "notNull": true
+        },
+        {
+          "name": "failures",
+          "type": "integer",
+          "notNull": true
+        },
+        {
+          "name": "window_start",
+          "type": "timestamptz",
+          "notNull": false
+        },
+        {
+          "name": "paused_until",
+          "type": "timestamptz",
+          "notNull": false
+        },
+        {
+          "name": "last_error",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "last_failure_at",
+          "type": "timestamptz",
+          "notNull": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "hooks_app_type",
+          "columns": [
+            "app_id",
+            "channel_type"
+          ],
+          "unique": true
+        }
+      ]
+    }
+  ]
+}

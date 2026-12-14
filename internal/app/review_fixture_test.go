@@ -58,9 +58,12 @@ func newReviewFixture(t *testing.T) *reviewFixture {
 		t.Fatal(err)
 	}
 	t.Cleanup(fx.Close)
+	testkit.Secret("deliver token", testDeliverToken)
 	n := startNode(t, f.Env, "all", func(s *app.Server) {
 		s.Tools = tools
 		s.Enricher.Guard = &outbound.Guard{Lookup: fx.Lookup, Dial: fx.Dial, RootCAs: fx.RootCAs()}
+		s.Deliverer.Token = testDeliverToken
+		s.Deliverer.Guard.AllowPrivate = true // the webhook receiver listens on loopback
 	})
 	rf := &reviewFixture{Fixture: f, N: n, Server: n.server(t, f.Acme), Templates: map[string]string{}, Web: fx}
 	for name, body := range map[string]map[string]any{

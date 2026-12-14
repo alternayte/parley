@@ -187,6 +187,41 @@ func ResolveFull(subject Profile, view *ChannelView) ParticipantRef {
 	return full(subject, view.Party(subject.UserID))
 }
 
+// HandlesLabel is the name of a subject for a handles viewer in a channel without a policy.
+const HandlesLabel = "Member"
+
+// ResolveHandles renders a subject for a viewer with no full cells: a webhook with disclosure handles, or a policy
+// with server_view handles (REQ-INT-007). A subject is at most alias. It is hidden when no party of the channel
+// sees it above hidden at the current stage. In a channel without a policy every subject is an alias with the
+// label "Member". A subject without a party is hidden (SI-03).
+func ResolveHandles(subject Profile, view *ChannelView) ParticipantRef {
+	if view == nil {
+		return HiddenRef("")
+	}
+	if view.Policy == nil {
+		h := view.Handle(subject.UserID)
+		return ParticipantRef{id: h, name: HandlesLabel, image: aliasAvatar(h, HandlesLabel), level: Alias}
+	}
+	sm, ok := view.Members[subject.UserID]
+	if !ok {
+		logResolverError(view, "", subject.UserID, "the subject has no party in this channel (handles view)")
+		return HiddenRef(view.Policy.HiddenLabel)
+	}
+	if !sm.Signed {
+		seen := false
+		for _, p := range view.Policy.Parties {
+			if l, ok := view.Policy.Cell(view.Stage, p.Name, sm.Party); ok && l != Hidden {
+				seen = true
+				break
+			}
+		}
+		if !seen {
+			return HiddenRef(view.Policy.HiddenLabel)
+		}
+	}
+	return view.alias(subject.UserID)
+}
+
 // ResolveApp renders a subject at the app level: a user's own profile, or a context without a policy channel.
 func ResolveApp(subject Profile) ParticipantRef { return full(subject, "") }
 

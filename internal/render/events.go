@@ -20,11 +20,39 @@ import (
 
 // Events renders one event for each viewer, in the app transaction of ctx. A viewer without an entry receives
 // nothing. A message that the viewer may not see becomes a seq.skip (§8.3).
-func Events(ctx context.Context, keys *apps.Keyring, r events.Row, viewers []ids.UserID) (map[ids.UserID]Event, error) {
-	out := map[ids.UserID]Event{}
+func Events(ctx context.Context, keys *apps.Keyring, r events.Row, users []ids.UserID) (map[ids.UserID]Event, error) {
+	viewers := make([]Viewer, len(users))
+	for i, u := range users {
+		viewers[i] = Viewer{UserID: u}
+	}
+	got, err := eventsFor(ctx, keys, r, viewers)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[ids.UserID]Event, len(got))
+	for v, e := range got {
+		out[v.UserID] = e
+	}
+	return out, nil
+}
+
+// Backend renders one event for the customer's backend (a webhook or a bridge): at full, or with handles when
+// handles is set (D-20, REQ-INT-007). ok is false when the event renders to nothing for the backend.
+func Backend(ctx context.Context, keys *apps.Keyring, r events.Row, handles bool) (e Event, ok bool, err error) {
+	v := Viewer{Server: !handles, Handles: handles}
+	got, err := eventsFor(ctx, keys, r, []Viewer{v})
+	if err != nil {
+		return Event{}, false, err
+	}
+	e, ok = got[v]
+	return e, ok, nil
+}
+
+func eventsFor(ctx context.Context, keys *apps.Keyring, r events.Row, viewers []Viewer) (map[Viewer]Event, error) {
+	out := map[Viewer]Event{}
 	err := func() error {
 		base := Event{Type: string(r.Kind), CID: r.CID, Seq: r.Seq, CreatedAt: r.CreatedAt}
-		put := func(v ids.UserID, e Event) error {
+		put := func(v Viewer, e Event) error {
 			out[v] = e
 			return nil
 		}
@@ -70,7 +98,7 @@ func Events(ctx context.Context, keys *apps.Keyring, r events.Row, viewers []ids
 			if err != nil {
 				return err
 			}
-			if err := set.LoadMessages(ctx, []*messages.Message{m}, viewers...); err != nil {
+			if err := set.LoadMessages(ctx, []*messages.Message{m}, userIDs(viewers)...); err != nil {
 				return err
 			}
 			blocks, err := blocksOf(ctx, r.AppID, viewers, m)
@@ -78,7 +106,7 @@ func Events(ctx context.Context, keys *apps.Keyring, r events.Row, viewers []ids
 				return err
 			}
 			for _, v := range viewers {
-				if !set.Visible(Viewer{UserID: v}, blocks, m) {
+				if !set.Visible(v, blocks, m) {
 					if r.Kind == events.MessageNew {
 						if err := put(v, Event{Type: "seq.skip", CID: r.CID, Seq: r.Seq}); err != nil {
 							return err
@@ -86,7 +114,7 @@ func Events(ctx context.Context, keys *apps.Keyring, r events.Row, viewers []ids
 					}
 					continue
 				}
-				msg := set.Message(Viewer{UserID: v}, m)
+				msg := set.Message(v, m)
 				e := base
 				e.Message = &msg
 				if err := put(v, e); err != nil {
@@ -117,7 +145,7 @@ func Events(ctx context.Context, keys *apps.Keyring, r events.Row, viewers []ids
 			if err != nil {
 				return err
 			}
-			if err := set.LoadMessages(ctx, []*messages.Message{m}, viewers...); err != nil {
+			if err := set.LoadMessages(ctx, []*messages.Message{m}, userIDs(viewers)...); err != nil {
 				return err
 			}
 			blocks, err := blocksOf(ctx, r.AppID, viewers, m)
@@ -125,13 +153,13 @@ func Events(ctx context.Context, keys *apps.Keyring, r events.Row, viewers []ids
 				return err
 			}
 			for _, v := range viewers {
-				if !set.Visible(Viewer{UserID: v}, blocks, m) {
+				if !set.Visible(v, blocks, m) {
 					continue
 				}
-				msg := set.Message(Viewer{UserID: v}, m)
+				msg := set.Message(v, m)
 				e := base
 				e.Message = &msg
-				e.Reaction = &Reaction{MessageID: id.String(), Type: r.Refs["type"], User: set.ReactionAuthor(Viewer{UserID: v}, who)}
+				e.Reaction = &Reaction{MessageID: id.String(), Type: r.Refs["type"], User: set.ReactionAuthor(v, who)}
 				if err := put(v, e); err != nil {
 					return err
 				}
@@ -165,9 +193,9 @@ func Events(ctx context.Context, keys *apps.Keyring, r events.Row, viewers []ids
 			for _, v := range viewers {
 				e := base
 				e.LastReadSeq = seq
-				ref := set.Ref(Viewer{UserID: v}, reader)
+				ref := set.Ref(v, reader)
 				switch {
-				case v == reader:
+				case v.UserID == reader && !v.backend(), v.Server:
 					e.User = &ref
 				case receipts == "none":
 					continue // no read state of others (§9.6)
@@ -182,7 +210,8 @@ func Events(ctx context.Context, keys *apps.Keyring, r events.Row, viewers []ids
 					return err
 				}
 			}
-		case events.ChannelCreated, events.ChannelUpdated, events.ChannelTruncated, events.ChannelDeleted, events.ChannelStageChanged:
+		case events.ChannelCreated, events.ChannelUpdated, events.ChannelTruncated, events.ChannelDeleted, events.ChannelStageChanged,
+			events.ChannelLegalHoldChanged:
 			base.Reason = r.Refs["reason"]
 			ch, err := channels.Get(ctx, r.AppID, ids.CID(r.CID))
 			if errors.Is(err, channels.ErrNotFound) {
@@ -201,7 +230,7 @@ func Events(ctx context.Context, keys *apps.Keyring, r events.Row, viewers []ids
 				return err
 			}
 			for _, v := range viewers {
-				c := set.Channel(Viewer{UserID: v}, ch)
+				c := set.Channel(v, ch)
 				e := base
 				e.Channel = &c
 				if err := put(v, e); err != nil {
@@ -226,8 +255,8 @@ func Events(ctx context.Context, keys *apps.Keyring, r events.Row, viewers []ids
 				role = m.ChannelRole
 			}
 			for _, v := range viewers {
-				ref := set.Ref(Viewer{UserID: v}, who)
-				if ref.Level() == "hidden" && v != who {
+				ref := set.Ref(v, who)
+				if ref.Level() == "hidden" && v.UserID != who {
 					continue
 				}
 				e := base
@@ -281,9 +310,21 @@ func RefUser(ctx context.Context, appID uuid.UUID, ch *channels.Channel, ref str
 }
 
 // blocksOf loads the blocks of the viewers against the sender of m.
-func blocksOf(ctx context.Context, app uuid.UUID, viewers []ids.UserID, m *messages.Message) (users.Blocks, error) {
-	if m.UserID == nil {
+func blocksOf(ctx context.Context, app uuid.UUID, viewers []Viewer, m *messages.Message) (users.Blocks, error) {
+	us := userIDs(viewers)
+	if m.UserID == nil || len(us) == 0 {
 		return users.Blocks{}, nil
 	}
-	return users.LoadBlocks(ctx, app, viewers, []ids.UserID{ids.UserID(*m.UserID)})
+	return users.LoadBlocks(ctx, app, us, []ids.UserID{ids.UserID(*m.UserID)})
+}
+
+// userIDs returns the user IDs of the member viewers.
+func userIDs(viewers []Viewer) []ids.UserID {
+	out := make([]ids.UserID, 0, len(viewers))
+	for _, v := range viewers {
+		if !v.backend() {
+			out = append(out, v.UserID)
+		}
+	}
+	return out
 }

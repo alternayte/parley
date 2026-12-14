@@ -1,0 +1,20 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "bridges": {
+      "$ref": "#/components/schemas/Bridges"
+    },
+    "delivery": {
+      "$ref": "#/components/schemas/Delivery"
+    },
+    "ingest": {
+      "$ref": "#/components/schemas/Ingest"
+    }
+  },
+  "required": [
+    "bridges",
+    "ingest",
+    "delivery"
+  ],
+  "type": "object"
+}

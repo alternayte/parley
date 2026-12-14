@@ -20,11 +20,17 @@ import (
 	"github.com/alternayte/parley/internal/users"
 )
 
-// Viewer is who receives a payload. A server viewer sees every subject at full (D-20).
+// Viewer is who receives a payload. A server viewer sees every subject at full (D-20). A handles viewer is the
+// customer's backend with disclosure handles: it sees every message, and every subject at most at alias
+// (REQ-INT-007).
 type Viewer struct {
-	UserID ids.UserID
-	Server bool
+	UserID  ids.UserID
+	Server  bool
+	Handles bool
 }
+
+// backend reports whether the viewer is the customer's backend (a server or a handles viewer).
+func (v Viewer) backend() bool { return v.Server || v.Handles }
 
 // Message is a message as a viewer sees it.
 type Message struct {
@@ -174,6 +180,9 @@ func (s *Set) Ref(v Viewer, id ids.UserID) disclosure.ParticipantRef {
 	if !ok {
 		p = disclosure.Profile{UserID: id, Deleted: true}
 	}
+	if v.Handles {
+		return disclosure.ResolveHandles(p, s.View)
+	}
 	if v.Server {
 		return disclosure.ResolveApp(p)
 	}
@@ -309,7 +318,7 @@ func (s *Set) policy(v Viewer, ch *channels.Channel) *ChannelPolicy {
 	for _, party := range d.Parties {
 		p.Parties = append(p.Parties, PartyLabel{Name: party.Name, Label: party.Label})
 	}
-	if v.Server {
+	if v.backend() {
 		return p
 	}
 	m, ok := s.View.Members[v.UserID]
@@ -339,7 +348,7 @@ func (s *Set) Channel(v Viewer, ch *channels.Channel) Channel {
 	out := Channel{CID: ch.ID().CID, Type: ch.Type, ID: ch.ChannelID, Name: ch.Name, Image: ch.Image,
 		Custom: ch.Custom.Object().Raw, MemberCount: ch.MemberCount, Frozen: ch.Frozen, LastSeq: ch.LastSeq, Record: ch.Record,
 		CreatedAt: ch.CreatedAt(), UpdatedAt: ch.UpdatedAt(), Policy: s.policy(v, ch)}
-	if v.Server {
+	if v.backend() {
 		held := ch.LegalHold
 		out.LegalHold = &held
 	}
@@ -366,7 +375,7 @@ func (Member) parleyPayload() {}
 func (s *Set) Members(v Viewer, list []*channels.Member) []Member {
 	out := make([]Member, 0, len(list))
 	ownParty := ""
-	if d := s.View.Policy; d != nil && !v.Server && d.Metadata.MemberList == "own_party_only" {
+	if d := s.View.Policy; d != nil && !v.backend() && d.Metadata.MemberList == "own_party_only" {
 		ownParty = s.View.Party(v.UserID)
 		if ownParty == "" {
 			return out
@@ -414,7 +423,7 @@ func AppRef(p disclosure.Profile) disclosure.ParticipantRef { return disclosure.
 // message reaches only its audience (§9.7). A block applies in a channel without a policy, and in a policy channel
 // only to a sender that the viewer sees at full there (§7.5). The set must hold the sender's profile.
 func (s *Set) Visible(v Viewer, blocks users.Blocks, m *messages.Message) bool {
-	if v.Server || m.UserID != nil && *m.UserID == string(v.UserID) {
+	if v.backend() || m.UserID != nil && *m.UserID == string(v.UserID) {
 		return true
 	}
 	if !messages.InAudience(s.View, v.UserID, m) {
@@ -432,7 +441,7 @@ func (s *Set) Visible(v Viewer, blocks users.Blocks, m *messages.Message) bool {
 
 // Filter returns the visibility filter of one viewer in a channel, for history, threads and the channel list.
 func Filter(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, ch *channels.Channel, v Viewer) (func(*messages.Message) bool, error) {
-	if v.Server {
+	if v.backend() {
 		return nil, nil
 	}
 	blocks, err := users.LoadBlocks(ctx, appID, []ids.UserID{v.UserID}, nil)
@@ -470,7 +479,7 @@ func (s *Set) Time(t time.Time) time.Time {
 // ReactionAuthor renders the author of a reaction for a viewer: nil when the policy shows counts only (except
 // for the viewer's own reactions) or when the author is hidden (§9.6).
 func (s *Set) ReactionAuthor(v Viewer, who ids.UserID) *disclosure.ParticipantRef {
-	if !v.Server && who != v.UserID && s.View.Policy != nil && s.View.Policy.Metadata.ReactionAuthors != "rendered" {
+	if !v.Server && (v.Handles || who != v.UserID) && s.View.Policy != nil && s.View.Policy.Metadata.ReactionAuthors != "rendered" {
 		return nil
 	}
 	r := s.Ref(v, who)

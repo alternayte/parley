@@ -1,0 +1,85 @@
+{
+  "tables": [
+    {
+      "name": "webhooks",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid PRIMARY KEY",
+          "notNull": true,
+          "pk": true
+        },
+        {
+          "name": "app_id",
+          "type": "uuid",
+          "notNull": true
+        },
+        {
+          "name": "url",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "events",
+          "type": "text[]",
+          "notNull": true
+        },
+        {
+          "name": "disclosure",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "secret_ciphertext",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "secret_nonce",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "secret_last4",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "consecutive_failures",
+          "type": "integer",
+          "notNull": true
+        },
+        {
+          "name": "paused_at",
+          "type": "timestamptz",
+          "notNull": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_webhooks_app_id",
+          "columns": [
+            "app_id"
+          ]
+        }
+      ]
+    }
+  ]
+}

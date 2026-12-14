@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddAppSecretData, AddAppSecretErrors, AddAppSecretResponses, AddChannelMembersData, AddChannelMembersErrors, AddChannelMembersResponses, AddPolicyVersionData, AddPolicyVersionErrors, AddPolicyVersionResponses, AddReactionData, AddReactionErrors, AddReactionResponses, BeginPasskeyRegistrationData, BeginPasskeyRegistrationErrors, BeginPasskeyRegistrationResponses, BeginPasskeySignInData, BeginPasskeySignInErrors, BeginPasskeySignInResponses, BlockData, BlockErrors, BlockResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, ConnectData, CreateAppData, CreateAppErrors, CreateAppResponses, CreateChannelData, CreateChannelErrors, CreateChannelResponses, CreateChannelTypeData, CreateChannelTypeErrors, CreateChannelTypeResponses, CreateDevUserTokenData, CreateDevUserTokenErrors, CreateDevUserTokenResponses, CreatePolicyTemplateData, CreatePolicyTemplateErrors, CreatePolicyTemplateResponses, DeactivateUserData, DeactivateUserErrors, DeactivateUserResponses, DeleteChannelData, DeleteChannelErrors, DeleteChannelResponses, DeleteChannelTypeData, DeleteChannelTypeErrors, DeleteChannelTypeResponses, DeleteMessageData, DeleteMessageErrors, DeleteMessageResponses, DeletePasskeyData, DeletePasskeyErrors, DeletePasskeyResponses, DeleteUserData, DeleteUserErrors, DeleteUserResponses, DownloadExportData, DownloadExportErrors, DownloadExportResponses, DownloadFileData, DownloadFileResponses, EmailChangeData, EmailChangeErrors, EmailChangeResponses, EmailChangeVerifyData, EmailChangeVerifyErrors, EmailChangeVerifyResponses, EmailVerificationSendData, EmailVerificationSendErrors, EmailVerificationSendResponses, EmailVerificationVerifyData, EmailVerificationVerifyErrors, EmailVerificationVerifyResponses, ExportChannelData, ExportChannelErrors, ExportChannelResponses, ExportUserData, ExportUserErrors, ExportUserResponses, FinishPasskeyRegistrationData, FinishPasskeyRegistrationErrors, FinishPasskeyRegistrationResponses, FinishPasskeySignInData, FinishPasskeySignInErrors, FinishPasskeySignInResponses, GetAccountData, GetAccountErrors, GetAccountResponses, GetAppData, GetAppErrors, GetAppResponses, GetChannelData, GetChannelErrors, GetChannelResponses, GetChannelTypeData, GetChannelTypeDefaultsData, GetChannelTypeDefaultsErrors, GetChannelTypeDefaultsResponses, GetChannelTypeErrors, GetChannelTypeResponses, GetExportData, GetExportErrors, GetExportResponses, GetHistoryData, GetHistoryErrors, GetHistoryResponses, GetInboxData, GetInboxErrors, GetInboxResponses, GetMeData, GetMediaData, GetMediaErrors, GetMediaResponses, GetMeErrors, GetMeResponses, GetMessageData, GetMessageErrors, GetMessageResponses, GetMessageRevisionsData, GetMessageRevisionsErrors, GetMessageRevisionsResponses, GetPolicyTemplateData, GetPolicyTemplateErrors, GetPolicyTemplateResponses, GetPolicyVersionData, GetPolicyVersionErrors, GetPolicyVersionResponses, GetSessionData, GetSessionResponses, GetSetupStatusData, GetSetupStatusErrors, GetSetupStatusResponses, GetUploadReportData, GetUploadReportErrors, GetUploadReportResponses, GetUserContactsData, GetUserContactsErrors, GetUserContactsResponses, GetUserData, GetUserErrors, GetUserResponses, HideChannelData, HideChannelErrors, HideChannelResponses, ListAppsData, ListAppSecretsData, ListAppSecretsErrors, ListAppSecretsResponses, ListAppsErrors, ListAppSettingsHistoryData, ListAppSettingsHistoryErrors, ListAppSettingsHistoryResponses, ListAppsResponses, ListChannelMembersData, ListChannelMembersErrors, ListChannelMembersResponses, ListChannelsData, ListChannelsErrors, ListChannelsResponses, ListChannelTypesData, ListChannelTypesErrors, ListChannelTypesResponses, ListErasureRequestsData, ListErasureRequestsErrors, ListErasureRequestsResponses, ListPasskeysData, ListPasskeysErrors, ListPasskeysResponses, ListPolicyPresetsData, ListPolicyPresetsErrors, ListPolicyPresetsResponses, ListPolicyTemplatesData, ListPolicyTemplatesErrors, ListPolicyTemplatesResponses, ListPolicyVersionsData, ListPolicyVersionsErrors, ListPolicyVersionsResponses, ListRepliesData, ListRepliesErrors, ListRepliesResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, MarkReadData, MarkReadErrors, MarkReadResponses, MoveChannelStageData, MoveChannelStageErrors, MoveChannelStageResponses, MuteData, MuteErrors, MuteResponses, PasswordChangeData, PasswordChangeErrors, PasswordChangeResponses, PasswordForgotData, PasswordForgotErrors, PasswordForgotResponses, PasswordResetData, PasswordResetErrors, PasswordResetResponses, ReactivateUserData, ReactivateUserErrors, ReactivateUserResponses, ReleaseChannelLegalHoldData, ReleaseChannelLegalHoldErrors, ReleaseChannelLegalHoldResponses, ReleaseUserLegalHoldData, ReleaseUserLegalHoldErrors, ReleaseUserLegalHoldResponses, RemoveChannelMemberData, RemoveChannelMemberErrors, RemoveChannelMemberResponses, RemoveReactionData, RemoveReactionErrors, RemoveReactionResponses, RevokeAllSessionsData, RevokeAllSessionsErrors, RevokeAllSessionsResponses, RevokeAppSecretData, RevokeAppSecretErrors, RevokeAppSecretResponses, RevokeAppTokensData, RevokeAppTokensErrors, RevokeAppTokensResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, RevokeUserTokensData, RevokeUserTokensErrors, RevokeUserTokensResponses, SearchMessagesData, SearchMessagesErrors, SearchMessagesResponses, SendMessageData, SendMessageErrors, SendMessageResponses, SetChannelLegalHoldData, SetChannelLegalHoldErrors, SetChannelLegalHoldResponses, SetChannelMemberPartyData, SetChannelMemberPartyErrors, SetChannelMemberPartyResponses, SetChannelMemberRoleData, SetChannelMemberRoleErrors, SetChannelMemberRoleResponses, SetUserContactsData, SetUserContactsErrors, SetUserContactsResponses, SetUserLegalHoldData, SetUserLegalHoldErrors, SetUserLegalHoldResponses, ShowChannelData, ShowChannelErrors, ShowChannelResponses, SignChannelData, SignChannelErrors, SignChannelResponses, SignInEmailData, SignInEmailErrors, SignInEmailResponses, SignOutData, SignOutErrors, SignOutResponses, SyncData, SyncErrors, SyncResponses, TotpConfirmData, TotpConfirmErrors, TotpConfirmResponses, TotpDisableData, TotpDisableErrors, TotpDisableResponses, TotpEnrolData, TotpEnrolErrors, TotpEnrolResponses, TotpRecoveryData, TotpRecoveryErrors, TotpRecoveryResponses, TotpRegenerateRecoveryCodesData, TotpRegenerateRecoveryCodesErrors, TotpRegenerateRecoveryCodesResponses, TotpVerifyData, TotpVerifyErrors, TotpVerifyResponses, TruncateChannelData, TruncateChannelErrors, TruncateChannelResponses, UnblockData, UnblockErrors, UnblockResponses, UnmuteData, UnmuteErrors, UnmuteResponses, UpdateAppData, UpdateAppErrors, UpdateAppResponses, UpdateAppSettingsData, UpdateAppSettingsErrors, UpdateAppSettingsResponses, UpdateChannelData, UpdateChannelErrors, UpdateChannelResponses, UpdateChannelTypeData, UpdateChannelTypeErrors, UpdateChannelTypeResponses, UpdateMessageData, UpdateMessageErrors, UpdateMessageResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses, UpgradeChannelPolicyData, UpgradeChannelPolicyErrors, UpgradeChannelPolicyResponses, UploadFileData, UploadFileErrors, UploadFileResponses, UpsertUsersData, UpsertUsersErrors, UpsertUsersResponses, UserDeleteData, UserDeleteErrors, UserDeleteResponses, UserDeleteVerifyData, UserDeleteVerifyErrors, UserDeleteVerifyResponses, ValidatePolicyData, ValidatePolicyErrors, ValidatePolicyResponses, VerifyRecordChannelData, VerifyRecordChannelErrors, VerifyRecordChannelResponses } from './types.gen';
+import type { AddAppSecretData, AddAppSecretErrors, AddAppSecretResponses, AddChannelMembersData, AddChannelMembersErrors, AddChannelMembersResponses, AddPolicyVersionData, AddPolicyVersionErrors, AddPolicyVersionResponses, AddReactionData, AddReactionErrors, AddReactionResponses, BeginPasskeyRegistrationData, BeginPasskeyRegistrationErrors, BeginPasskeyRegistrationResponses, BeginPasskeySignInData, BeginPasskeySignInErrors, BeginPasskeySignInResponses, BlockData, BlockErrors, BlockResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, ConnectData, CreateAppData, CreateAppErrors, CreateAppResponses, CreateChannelData, CreateChannelErrors, CreateChannelResponses, CreateChannelTypeData, CreateChannelTypeErrors, CreateChannelTypeResponses, CreateDevUserTokenData, CreateDevUserTokenErrors, CreateDevUserTokenResponses, CreatePolicyTemplateData, CreatePolicyTemplateErrors, CreatePolicyTemplateResponses, CreateWebhookData, CreateWebhookErrors, CreateWebhookResponses, DeactivateUserData, DeactivateUserErrors, DeactivateUserResponses, DeleteChannelData, DeleteChannelErrors, DeleteChannelResponses, DeleteChannelTypeData, DeleteChannelTypeErrors, DeleteChannelTypeResponses, DeleteHookData, DeleteHookErrors, DeleteHookResponses, DeleteMessageData, DeleteMessageErrors, DeleteMessageResponses, DeletePasskeyData, DeletePasskeyErrors, DeletePasskeyResponses, DeleteUserData, DeleteUserErrors, DeleteUserResponses, DeleteWebhookData, DeleteWebhookErrors, DeleteWebhookResponses, DownloadExportData, DownloadExportErrors, DownloadExportResponses, DownloadFileData, DownloadFileResponses, EmailChangeData, EmailChangeErrors, EmailChangeResponses, EmailChangeVerifyData, EmailChangeVerifyErrors, EmailChangeVerifyResponses, EmailVerificationSendData, EmailVerificationSendErrors, EmailVerificationSendResponses, EmailVerificationVerifyData, EmailVerificationVerifyErrors, EmailVerificationVerifyResponses, ExportChannelData, ExportChannelErrors, ExportChannelResponses, ExportUserData, ExportUserErrors, ExportUserResponses, FinishPasskeyRegistrationData, FinishPasskeyRegistrationErrors, FinishPasskeyRegistrationResponses, FinishPasskeySignInData, FinishPasskeySignInErrors, FinishPasskeySignInResponses, GetAccountData, GetAccountErrors, GetAccountResponses, GetAppData, GetAppErrors, GetAppResponses, GetChannelData, GetChannelErrors, GetChannelResponses, GetChannelTypeData, GetChannelTypeDefaultsData, GetChannelTypeDefaultsErrors, GetChannelTypeDefaultsResponses, GetChannelTypeErrors, GetChannelTypeResponses, GetDeadDeliveriesData, GetDeadDeliveriesErrors, GetDeadDeliveriesResponses, GetExportData, GetExportErrors, GetExportResponses, GetHistoryData, GetHistoryErrors, GetHistoryResponses, GetHookData, GetHookErrors, GetHookResponses, GetInboxData, GetInboxErrors, GetInboxResponses, GetInstanceSettingsData, GetInstanceSettingsErrors, GetInstanceSettingsResponses, GetMeData, GetMediaData, GetMediaErrors, GetMediaResponses, GetMeErrors, GetMeResponses, GetMessageData, GetMessageErrors, GetMessageResponses, GetMessageRevisionsData, GetMessageRevisionsErrors, GetMessageRevisionsResponses, GetPolicyTemplateData, GetPolicyTemplateErrors, GetPolicyTemplateResponses, GetPolicyVersionData, GetPolicyVersionErrors, GetPolicyVersionResponses, GetSessionData, GetSessionResponses, GetSetupStatusData, GetSetupStatusErrors, GetSetupStatusResponses, GetUploadReportData, GetUploadReportErrors, GetUploadReportResponses, GetUserContactsData, GetUserContactsErrors, GetUserContactsResponses, GetUserData, GetUserErrors, GetUserResponses, GetWebhookData, GetWebhookErrors, GetWebhookResponses, HideChannelData, HideChannelErrors, HideChannelResponses, ListAppsData, ListAppSecretsData, ListAppSecretsErrors, ListAppSecretsResponses, ListAppsErrors, ListAppSettingsHistoryData, ListAppSettingsHistoryErrors, ListAppSettingsHistoryResponses, ListAppsResponses, ListChannelMembersData, ListChannelMembersErrors, ListChannelMembersResponses, ListChannelsData, ListChannelsErrors, ListChannelsResponses, ListChannelTypesData, ListChannelTypesErrors, ListChannelTypesResponses, ListErasureRequestsData, ListErasureRequestsErrors, ListErasureRequestsResponses, ListPasskeysData, ListPasskeysErrors, ListPasskeysResponses, ListPolicyPresetsData, ListPolicyPresetsErrors, ListPolicyPresetsResponses, ListPolicyTemplatesData, ListPolicyTemplatesErrors, ListPolicyTemplatesResponses, ListPolicyVersionsData, ListPolicyVersionsErrors, ListPolicyVersionsResponses, ListRepliesData, ListRepliesErrors, ListRepliesResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, ListWebhookDeliveriesData, ListWebhookDeliveriesErrors, ListWebhookDeliveriesResponses, ListWebhooksData, ListWebhooksErrors, ListWebhooksResponses, MarkReadData, MarkReadErrors, MarkReadResponses, MoveChannelStageData, MoveChannelStageErrors, MoveChannelStageResponses, MuteData, MuteErrors, MuteResponses, PasswordChangeData, PasswordChangeErrors, PasswordChangeResponses, PasswordForgotData, PasswordForgotErrors, PasswordForgotResponses, PasswordResetData, PasswordResetErrors, PasswordResetResponses, PutHookData, PutHookErrors, PutHookResponses, ReactivateUserData, ReactivateUserErrors, ReactivateUserResponses, ReleaseChannelLegalHoldData, ReleaseChannelLegalHoldErrors, ReleaseChannelLegalHoldResponses, ReleaseUserLegalHoldData, ReleaseUserLegalHoldErrors, ReleaseUserLegalHoldResponses, RemoveChannelMemberData, RemoveChannelMemberErrors, RemoveChannelMemberResponses, RemoveReactionData, RemoveReactionErrors, RemoveReactionResponses, ReplayDeliveriesData, ReplayDeliveriesErrors, ReplayDeliveriesResponses, ResendWebhookDeliveryData, ResendWebhookDeliveryErrors, ResendWebhookDeliveryResponses, RevokeAllSessionsData, RevokeAllSessionsErrors, RevokeAllSessionsResponses, RevokeAppSecretData, RevokeAppSecretErrors, RevokeAppSecretResponses, RevokeAppTokensData, RevokeAppTokensErrors, RevokeAppTokensResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, RevokeUserTokensData, RevokeUserTokensErrors, RevokeUserTokensResponses, SearchMessagesData, SearchMessagesErrors, SearchMessagesResponses, SendMessageData, SendMessageErrors, SendMessageResponses, SetChannelLegalHoldData, SetChannelLegalHoldErrors, SetChannelLegalHoldResponses, SetChannelMemberPartyData, SetChannelMemberPartyErrors, SetChannelMemberPartyResponses, SetChannelMemberRoleData, SetChannelMemberRoleErrors, SetChannelMemberRoleResponses, SetUserContactsData, SetUserContactsErrors, SetUserContactsResponses, SetUserLegalHoldData, SetUserLegalHoldErrors, SetUserLegalHoldResponses, ShowChannelData, ShowChannelErrors, ShowChannelResponses, SignChannelData, SignChannelErrors, SignChannelResponses, SignInEmailData, SignInEmailErrors, SignInEmailResponses, SignOutData, SignOutErrors, SignOutResponses, SyncData, SyncErrors, SyncResponses, TestHookData, TestHookErrors, TestHookResponses, TestWebhookData, TestWebhookErrors, TestWebhookResponses, TotpConfirmData, TotpConfirmErrors, TotpConfirmResponses, TotpDisableData, TotpDisableErrors, TotpDisableResponses, TotpEnrolData, TotpEnrolErrors, TotpEnrolResponses, TotpRecoveryData, TotpRecoveryErrors, TotpRecoveryResponses, TotpRegenerateRecoveryCodesData, TotpRegenerateRecoveryCodesErrors, TotpRegenerateRecoveryCodesResponses, TotpVerifyData, TotpVerifyErrors, TotpVerifyResponses, TruncateChannelData, TruncateChannelErrors, TruncateChannelResponses, UnblockData, UnblockErrors, UnblockResponses, UnmuteData, UnmuteErrors, UnmuteResponses, UpdateAppData, UpdateAppErrors, UpdateAppResponses, UpdateAppSettingsData, UpdateAppSettingsErrors, UpdateAppSettingsResponses, UpdateChannelData, UpdateChannelErrors, UpdateChannelResponses, UpdateChannelTypeData, UpdateChannelTypeErrors, UpdateChannelTypeResponses, UpdateInstanceSettingsData, UpdateInstanceSettingsErrors, UpdateInstanceSettingsResponses, UpdateMessageData, UpdateMessageErrors, UpdateMessageResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses, UpdateWebhookData, UpdateWebhookErrors, UpdateWebhookResponses, UpgradeChannelPolicyData, UpgradeChannelPolicyErrors, UpgradeChannelPolicyResponses, UploadFileData, UploadFileErrors, UploadFileResponses, UpsertUsersData, UpsertUsersErrors, UpsertUsersResponses, UserDeleteData, UserDeleteErrors, UserDeleteResponses, UserDeleteVerifyData, UserDeleteVerifyErrors, UserDeleteVerifyResponses, ValidatePolicyData, ValidatePolicyErrors, ValidatePolicyResponses, VerifyRecordChannelData, VerifyRecordChannelErrors, VerifyRecordChannelResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -299,6 +299,66 @@ export const getAccount = <ThrowOnError extends boolean = false>(options?: Optio
         }],
     url: '/v1/account',
     ...options
+});
+
+/**
+ * Count the deliveries that QueueBox gave up on
+ */
+export const getDeadDeliveries = <ThrowOnError extends boolean = false>(options?: Options<GetDeadDeliveriesData, ThrowOnError>): RequestResult<GetDeadDeliveriesResponses, GetDeadDeliveriesErrors, ThrowOnError> => (options?.client ?? client).get<GetDeadDeliveriesResponses, GetDeadDeliveriesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }],
+    url: '/v1/admin/deliveries/dead',
+    ...options
+});
+
+/**
+ * Ask QueueBox to deliver dead or sent deliver rows to Parley again (an operator action)
+ */
+export const replayDeliveries = <ThrowOnError extends boolean = false>(options: Options<ReplayDeliveriesData, ThrowOnError>): RequestResult<ReplayDeliveriesResponses, ReplayDeliveriesErrors, ThrowOnError> => (options.client ?? client).post<ReplayDeliveriesResponses, ReplayDeliveriesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }],
+    url: '/v1/admin/deliveries/replay',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Read the instance settings
+ */
+export const getInstanceSettings = <ThrowOnError extends boolean = false>(options?: Options<GetInstanceSettingsData, ThrowOnError>): RequestResult<GetInstanceSettingsResponses, GetInstanceSettingsErrors, ThrowOnError> => (options?.client ?? client).get<GetInstanceSettingsResponses, GetInstanceSettingsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }],
+    url: '/v1/admin/settings',
+    ...options
+});
+
+/**
+ * Change instance settings; each change is versioned
+ */
+export const updateInstanceSettings = <ThrowOnError extends boolean = false>(options: Options<UpdateInstanceSettingsData, ThrowOnError>): RequestResult<UpdateInstanceSettingsResponses, UpdateInstanceSettingsErrors, ThrowOnError> => (options.client ?? client).patch<UpdateInstanceSettingsResponses, UpdateInstanceSettingsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }],
+    url: '/v1/admin/settings',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**
@@ -608,6 +668,78 @@ export const updateChannelType = <ThrowOnError extends boolean = false>(options:
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * Remove the before-send hook of a channel type
+ */
+export const deleteHook = <ThrowOnError extends boolean = false>(options: Options<DeleteHookData, ThrowOnError>): RequestResult<DeleteHookResponses, DeleteHookErrors, ThrowOnError> => (options.client ?? client).delete<DeleteHookResponses, DeleteHookErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/channel-types/{name}/hook',
+    ...options
+});
+
+/**
+ * Read the before-send hook of a channel type and its state
+ */
+export const getHook = <ThrowOnError extends boolean = false>(options: Options<GetHookData, ThrowOnError>): RequestResult<GetHookResponses, GetHookErrors, ThrowOnError> => (options.client ?? client).get<GetHookResponses, GetHookErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/channel-types/{name}/hook',
+    ...options
+});
+
+/**
+ * Set the before-send hook of a channel type
+ */
+export const putHook = <ThrowOnError extends boolean = false>(options: Options<PutHookData, ThrowOnError>): RequestResult<PutHookResponses, PutHookErrors, ThrowOnError> => (options.client ?? client).put<PutHookResponses, PutHookErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/channel-types/{name}/hook',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Send a sample message to the hook and report its answer
+ */
+export const testHook = <ThrowOnError extends boolean = false>(options: Options<TestHookData, ThrowOnError>): RequestResult<TestHookResponses, TestHookErrors, ThrowOnError> => (options.client ?? client).post<TestHookResponses, TestHookErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/channel-types/{name}/hook/test',
+    ...options
 });
 
 /**
@@ -1795,5 +1927,149 @@ export const revokeUserTokens = <ThrowOnError extends boolean = false>(options: 
         }
     ],
     url: '/v1/users/{user_id}/revoke-tokens',
+    ...options
+});
+
+/**
+ * List the webhooks of the app
+ */
+export const listWebhooks = <ThrowOnError extends boolean = false>(options?: Options<ListWebhooksData, ThrowOnError>): RequestResult<ListWebhooksResponses, ListWebhooksErrors, ThrowOnError> => (options?.client ?? client).get<ListWebhooksResponses, ListWebhooksErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/webhooks',
+    ...options
+});
+
+/**
+ * Add a webhook; the answer shows its secret once
+ */
+export const createWebhook = <ThrowOnError extends boolean = false>(options: Options<CreateWebhookData, ThrowOnError>): RequestResult<CreateWebhookResponses, CreateWebhookErrors, ThrowOnError> => (options.client ?? client).post<CreateWebhookResponses, CreateWebhookErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/webhooks',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a webhook; its pending deliveries deliver nothing
+ */
+export const deleteWebhook = <ThrowOnError extends boolean = false>(options: Options<DeleteWebhookData, ThrowOnError>): RequestResult<DeleteWebhookResponses, DeleteWebhookErrors, ThrowOnError> => (options.client ?? client).delete<DeleteWebhookResponses, DeleteWebhookErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/webhooks/{webhook_id}',
+    ...options
+});
+
+/**
+ * Read a webhook
+ */
+export const getWebhook = <ThrowOnError extends boolean = false>(options: Options<GetWebhookData, ThrowOnError>): RequestResult<GetWebhookResponses, GetWebhookErrors, ThrowOnError> => (options.client ?? client).get<GetWebhookResponses, GetWebhookErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/webhooks/{webhook_id}',
+    ...options
+});
+
+/**
+ * Change a webhook; status active resumes a paused webhook
+ */
+export const updateWebhook = <ThrowOnError extends boolean = false>(options: Options<UpdateWebhookData, ThrowOnError>): RequestResult<UpdateWebhookResponses, UpdateWebhookErrors, ThrowOnError> => (options.client ?? client).patch<UpdateWebhookResponses, UpdateWebhookErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/webhooks/{webhook_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List the delivery attempts of a webhook in the last 14 days
+ */
+export const listWebhookDeliveries = <ThrowOnError extends boolean = false>(options: Options<ListWebhookDeliveriesData, ThrowOnError>): RequestResult<ListWebhookDeliveriesResponses, ListWebhookDeliveriesErrors, ThrowOnError> => (options.client ?? client).get<ListWebhookDeliveriesResponses, ListWebhookDeliveriesErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/webhooks/{webhook_id}/deliveries',
+    ...options
+});
+
+/**
+ * Deliver an event of the deliveries log again
+ */
+export const resendWebhookDelivery = <ThrowOnError extends boolean = false>(options: Options<ResendWebhookDeliveryData, ThrowOnError>): RequestResult<ResendWebhookDeliveryResponses, ResendWebhookDeliveryErrors, ThrowOnError> => (options.client ?? client).post<ResendWebhookDeliveryResponses, ResendWebhookDeliveryErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/webhooks/{webhook_id}/deliveries/{delivery_id}/resend',
+    ...options
+});
+
+/**
+ * Send a signed webhook.test event now and report the result
+ */
+export const testWebhook = <ThrowOnError extends boolean = false>(options: Options<TestWebhookData, ThrowOnError>): RequestResult<TestWebhookResponses, TestWebhookErrors, ThrowOnError> => (options.client ?? client).post<TestWebhookResponses, TestWebhookErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/webhooks/{webhook_id}/test',
     ...options
 });

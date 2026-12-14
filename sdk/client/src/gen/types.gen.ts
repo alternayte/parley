@@ -108,6 +108,10 @@ export type BlocklistRef = {
     name: string;
 };
 
+export type Bridges = {
+    events: Array<string> | null;
+};
+
 export type ChainReport = {
     /**
      * A URL to the JSON Schema for this object.
@@ -226,7 +230,6 @@ export type Config = {
     readonly $schema?: string;
     allowed_mime_types: Array<string> | null;
     archive_after_days: number;
-    before_send_hook?: Hook;
     blocklists: Array<BlocklistRef> | null;
     client_can_create: boolean;
     distinct_allowed: boolean;
@@ -336,6 +339,17 @@ export type CreatedAppOutBody = {
     secret: string;
 };
 
+export type DeadDeliveries = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Dead deliver rows in the QueueBox outbox. More than 0 needs an operator: see the deliver endpoint logs, then replay.
+     */
+    dead: number;
+};
+
 export type Definition = {
     /**
      * per party, a pattern with {n}
@@ -375,6 +389,18 @@ export type Definition = {
 export type DeleteResponse = {
     confirmationRequired?: boolean;
     success: boolean;
+};
+
+export type Delivery = {
+    webhook_concurrency_per_app: number;
+};
+
+export type DeliveryLog = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    deliveries: Array<LogEntry> | null;
 };
 
 export type DevTokenInBody = {
@@ -581,8 +607,74 @@ export type HoldState = {
     held: boolean;
 };
 
-export type Hook = {
-    failure_mode: string;
+export type HookBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    enabled?: boolean;
+    /**
+     * Default reject for record and policy types, allow for others
+     */
+    failure_mode?: 'allow' | 'reject';
+    /**
+     * Make a new secret; the answer shows it once
+     */
+    rotate_secret?: boolean;
+    /**
+     * Default 1500
+     */
+    timeout_ms?: number;
+    /**
+     * An http or https URL. Required for a new hook.
+     */
+    url?: string;
+};
+
+export type HookTestResult = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * The answer of the hook
+     */
+    action?: 'allow' | 'reject' | 'rewrite' | '';
+    /**
+     * What went wrong, in one plain sentence
+     */
+    error?: string;
+    next_action?: string;
+    ok: boolean;
+    reason?: string;
+};
+
+export type HookView = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    channel_type: string;
+    enabled: boolean;
+    /**
+     * What happens to a send when the hook fails, times out or is paused
+     */
+    failure_mode: 'allow' | 'reject';
+    last_failure_at?: string;
+    paused_until?: string;
+    /**
+     * The last failure, in one plain sentence
+     */
+    recent_failure?: string;
+    /**
+     * Only when the secret is new. Store it: Parley shows it once.
+     */
+    secret?: string;
+    secret_last4: string;
+    /**
+     * paused: 20 failures in 1 minute stop calls for 5 minutes
+     */
+    state: 'active' | 'paused' | 'disabled';
     timeout_ms: number;
     url: string;
 };
@@ -606,6 +698,25 @@ export type Inbox = {
     unread_channels: number;
 };
 
+export type Ingest = {
+    apps: Array<string> | null;
+};
+
+export type InstanceSettings = {
+    bridges: Bridges;
+    delivery: Delivery;
+    ingest: Ingest;
+};
+
+export type InstanceSettingsView = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    revision: number;
+    settings: InstanceSettings;
+};
+
 export type Jwks = {
     audience?: string;
     enabled: boolean;
@@ -625,6 +736,20 @@ export type Limits = {
     sockets_per_user: number;
     uploads_per_minute: number;
     webhooks_per_app: number;
+};
+
+export type LogEntry = {
+    at: string;
+    attempt: number;
+    /**
+     * Stable across the retries of one delivery
+     */
+    delivery_id: string;
+    error?: string;
+    event_id?: number;
+    http_status?: number;
+    id: number;
+    status: 'delivered' | 'failed' | 'dead' | 'skipped';
 };
 
 export type MeOutBody = {
@@ -944,6 +1069,29 @@ export type RecoveryCodesResponse = {
     recoveryCodes: Array<string>;
 };
 
+export type ReplayBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Only rows created after this time
+     */
+    created_after?: string;
+    /**
+     * Only these outbox row IDs
+     */
+    ids?: Array<string> | null;
+};
+
+export type ReplayResult = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    moved: number;
+};
+
 export type RepliesOutBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -1204,6 +1352,23 @@ export type TemplatesOutBody = {
     templates: Array<PolicyTemplateSummary> | null;
 };
 
+export type TestResult = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * What went wrong, in one plain sentence
+     */
+    error?: string;
+    http_status?: number;
+    /**
+     * The one thing to do next
+     */
+    next_action?: string;
+    ok: boolean;
+};
+
 export type TokenOutBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -1377,6 +1542,60 @@ export type VersionsOutBody = {
     versions: Array<PolicyVersionSummary> | null;
 };
 
+export type WebhookList = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    webhooks: Array<WebhookView> | null;
+};
+
+export type WebhookSettings = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    disclosure?: 'full' | 'handles';
+    /**
+     * Event types or patterns such as message.*; empty or left out means every event
+     */
+    events?: Array<string> | null;
+    status?: 'active' | 'paused' | 'disabled';
+    /**
+     * An http or https URL. Required for a create.
+     */
+    url?: string;
+};
+
+export type WebhookView = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    consecutive_failures: number;
+    created_at: string;
+    /**
+     * handles renders every person at most as an alias
+     */
+    disclosure: 'full' | 'handles';
+    /**
+     * Event types or patterns such as message.*; empty means every event
+     */
+    events: Array<string> | null;
+    id: string;
+    paused_at?: string;
+    /**
+     * Only in the answer of a create. Store it: Parley shows it once.
+     */
+    secret?: string;
+    secret_last4: string;
+    /**
+     * paused: Parley stopped after too many failures. Set active to resume.
+     */
+    status: 'active' | 'paused' | 'disabled';
+    url: string;
+};
+
 export type AccountOutBodyWritable = {
     apps: Array<AppViewWritable> | null;
     email: string;
@@ -1494,7 +1713,6 @@ export type ChannelTypeViewWritable = {
 export type ConfigWritable = {
     allowed_mime_types: Array<string> | null;
     archive_after_days: number;
-    before_send_hook?: Hook;
     blocklists: Array<BlocklistRef> | null;
     client_can_create: boolean;
     distinct_allowed: boolean;
@@ -1578,6 +1796,17 @@ export type CreatedAppOutBodyWritable = {
      * The app secret. It is shown only once.
      */
     secret: string;
+};
+
+export type DeadDeliveriesWritable = {
+    /**
+     * Dead deliver rows in the QueueBox outbox. More than 0 needs an operator: see the deliver endpoint logs, then replay.
+     */
+    dead: number;
+};
+
+export type DeliveryLogWritable = {
+    deliveries: Array<LogEntry> | null;
 };
 
 export type DevTokenInBodyWritable = {
@@ -1710,6 +1939,66 @@ export type HoldStateWritable = {
     held: boolean;
 };
 
+export type HookBodyWritable = {
+    enabled?: boolean;
+    /**
+     * Default reject for record and policy types, allow for others
+     */
+    failure_mode?: 'allow' | 'reject';
+    /**
+     * Make a new secret; the answer shows it once
+     */
+    rotate_secret?: boolean;
+    /**
+     * Default 1500
+     */
+    timeout_ms?: number;
+    /**
+     * An http or https URL. Required for a new hook.
+     */
+    url?: string;
+};
+
+export type HookTestResultWritable = {
+    /**
+     * The answer of the hook
+     */
+    action?: 'allow' | 'reject' | 'rewrite' | '';
+    /**
+     * What went wrong, in one plain sentence
+     */
+    error?: string;
+    next_action?: string;
+    ok: boolean;
+    reason?: string;
+};
+
+export type HookViewWritable = {
+    channel_type: string;
+    enabled: boolean;
+    /**
+     * What happens to a send when the hook fails, times out or is paused
+     */
+    failure_mode: 'allow' | 'reject';
+    last_failure_at?: string;
+    paused_until?: string;
+    /**
+     * The last failure, in one plain sentence
+     */
+    recent_failure?: string;
+    /**
+     * Only when the secret is new. Store it: Parley shows it once.
+     */
+    secret?: string;
+    secret_last4: string;
+    /**
+     * paused: 20 failures in 1 minute stop calls for 5 minutes
+     */
+    state: 'active' | 'paused' | 'disabled';
+    timeout_ms: number;
+    url: string;
+};
+
 export type InboxWritable = {
     /**
      * The 20 channels with the newest messages that the caller can see
@@ -1723,6 +2012,11 @@ export type InboxWritable = {
      * Channels that are not muted and have unread messages
      */
     unread_channels: number;
+};
+
+export type InstanceSettingsViewWritable = {
+    revision: number;
+    settings: InstanceSettings;
 };
 
 export type MeOutBodyWritable = {
@@ -1885,6 +2179,21 @@ export type ReadOutBodyWritable = {
     total_unread_count: number;
 };
 
+export type ReplayBodyWritable = {
+    /**
+     * Only rows created after this time
+     */
+    created_after?: string;
+    /**
+     * Only these outbox row IDs
+     */
+    ids?: Array<string> | null;
+};
+
+export type ReplayResultWritable = {
+    moved: number;
+};
+
 export type RepliesOutBodyWritable = {
     messages: Array<MessageWritable> | null;
 };
@@ -2000,6 +2309,19 @@ export type TemplatesOutBodyWritable = {
     templates: Array<PolicyTemplateSummary> | null;
 };
 
+export type TestResultWritable = {
+    /**
+     * What went wrong, in one plain sentence
+     */
+    error?: string;
+    http_status?: number;
+    /**
+     * The one thing to do next
+     */
+    next_action?: string;
+    ok: boolean;
+};
+
 export type TokenOutBodyWritable = {
     expires_at: string;
     token: string;
@@ -2090,6 +2412,48 @@ export type ValidateOutBodyWritable = {
 
 export type VersionsOutBodyWritable = {
     versions: Array<PolicyVersionSummary> | null;
+};
+
+export type WebhookListWritable = {
+    webhooks: Array<WebhookViewWritable> | null;
+};
+
+export type WebhookSettingsWritable = {
+    disclosure?: 'full' | 'handles';
+    /**
+     * Event types or patterns such as message.*; empty or left out means every event
+     */
+    events?: Array<string> | null;
+    status?: 'active' | 'paused' | 'disabled';
+    /**
+     * An http or https URL. Required for a create.
+     */
+    url?: string;
+};
+
+export type WebhookViewWritable = {
+    consecutive_failures: number;
+    created_at: string;
+    /**
+     * handles renders every person at most as an alias
+     */
+    disclosure: 'full' | 'handles';
+    /**
+     * Event types or patterns such as message.*; empty means every event
+     */
+    events: Array<string> | null;
+    id: string;
+    paused_at?: string;
+    /**
+     * Only in the answer of a create. Store it: Parley shows it once.
+     */
+    secret?: string;
+    secret_last4: string;
+    /**
+     * paused: Parley stopped after too many failures. Set active to resume.
+     */
+    status: 'active' | 'paused' | 'disabled';
+    url: string;
 };
 
 export type EmailVerificationSendData = {
@@ -3021,6 +3385,111 @@ export type GetAccountResponses = {
 
 export type GetAccountResponse = GetAccountResponses[keyof GetAccountResponses];
 
+export type GetDeadDeliveriesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/deliveries/dead';
+};
+
+export type GetDeadDeliveriesErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetDeadDeliveriesError = GetDeadDeliveriesErrors[keyof GetDeadDeliveriesErrors];
+
+export type GetDeadDeliveriesResponses = {
+    /**
+     * OK
+     */
+    200: DeadDeliveries;
+};
+
+export type GetDeadDeliveriesResponse = GetDeadDeliveriesResponses[keyof GetDeadDeliveriesResponses];
+
+export type ReplayDeliveriesData = {
+    body: ReplayBodyWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/deliveries/replay';
+};
+
+export type ReplayDeliveriesErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ReplayDeliveriesError = ReplayDeliveriesErrors[keyof ReplayDeliveriesErrors];
+
+export type ReplayDeliveriesResponses = {
+    /**
+     * OK
+     */
+    200: ReplayResult;
+};
+
+export type ReplayDeliveriesResponse = ReplayDeliveriesResponses[keyof ReplayDeliveriesResponses];
+
+export type GetInstanceSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/settings';
+};
+
+export type GetInstanceSettingsErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetInstanceSettingsError = GetInstanceSettingsErrors[keyof GetInstanceSettingsErrors];
+
+export type GetInstanceSettingsResponses = {
+    /**
+     * OK
+     */
+    200: InstanceSettingsView;
+};
+
+export type GetInstanceSettingsResponse = GetInstanceSettingsResponses[keyof GetInstanceSettingsResponses];
+
+export type UpdateInstanceSettingsData = {
+    /**
+     * Top-level keys to change: bridges, ingest, delivery. Each value replaces the old one.
+     */
+    body: {
+        [key: string]: unknown;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/admin/settings';
+};
+
+export type UpdateInstanceSettingsErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type UpdateInstanceSettingsError = UpdateInstanceSettingsErrors[keyof UpdateInstanceSettingsErrors];
+
+export type UpdateInstanceSettingsResponses = {
+    /**
+     * OK
+     */
+    200: InstanceSettingsView;
+};
+
+export type UpdateInstanceSettingsResponse = UpdateInstanceSettingsResponses[keyof UpdateInstanceSettingsResponses];
+
 export type ListAppsData = {
     body?: never;
     path?: never;
@@ -3554,6 +4023,114 @@ export type UpdateChannelTypeResponses = {
 };
 
 export type UpdateChannelTypeResponse = UpdateChannelTypeResponses[keyof UpdateChannelTypeResponses];
+
+export type DeleteHookData = {
+    body?: never;
+    path: {
+        name: string;
+    };
+    query?: never;
+    url: '/v1/channel-types/{name}/hook';
+};
+
+export type DeleteHookErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type DeleteHookError = DeleteHookErrors[keyof DeleteHookErrors];
+
+export type DeleteHookResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteHookResponse = DeleteHookResponses[keyof DeleteHookResponses];
+
+export type GetHookData = {
+    body?: never;
+    path: {
+        name: string;
+    };
+    query?: never;
+    url: '/v1/channel-types/{name}/hook';
+};
+
+export type GetHookErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetHookError = GetHookErrors[keyof GetHookErrors];
+
+export type GetHookResponses = {
+    /**
+     * OK
+     */
+    200: HookView;
+};
+
+export type GetHookResponse = GetHookResponses[keyof GetHookResponses];
+
+export type PutHookData = {
+    body: HookBodyWritable;
+    path: {
+        name: string;
+    };
+    query?: never;
+    url: '/v1/channel-types/{name}/hook';
+};
+
+export type PutHookErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type PutHookError = PutHookErrors[keyof PutHookErrors];
+
+export type PutHookResponses = {
+    /**
+     * OK
+     */
+    200: HookView;
+};
+
+export type PutHookResponse = PutHookResponses[keyof PutHookResponses];
+
+export type TestHookData = {
+    body?: never;
+    path: {
+        name: string;
+    };
+    query?: never;
+    url: '/v1/channel-types/{name}/hook/test';
+};
+
+export type TestHookErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type TestHookError = TestHookErrors[keyof TestHookErrors];
+
+export type TestHookResponses = {
+    /**
+     * OK
+     */
+    200: HookTestResult;
+};
+
+export type TestHookResponse = TestHookResponses[keyof TestHookResponses];
 
 export type ListChannelsData = {
     body?: never;
@@ -5420,3 +5997,227 @@ export type RevokeUserTokensResponses = {
 };
 
 export type RevokeUserTokensResponse = RevokeUserTokensResponses[keyof RevokeUserTokensResponses];
+
+export type ListWebhooksData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/webhooks';
+};
+
+export type ListWebhooksErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ListWebhooksError = ListWebhooksErrors[keyof ListWebhooksErrors];
+
+export type ListWebhooksResponses = {
+    /**
+     * OK
+     */
+    200: WebhookList;
+};
+
+export type ListWebhooksResponse = ListWebhooksResponses[keyof ListWebhooksResponses];
+
+export type CreateWebhookData = {
+    body: WebhookSettingsWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/webhooks';
+};
+
+export type CreateWebhookErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type CreateWebhookError = CreateWebhookErrors[keyof CreateWebhookErrors];
+
+export type CreateWebhookResponses = {
+    /**
+     * Created
+     */
+    201: WebhookView;
+};
+
+export type CreateWebhookResponse = CreateWebhookResponses[keyof CreateWebhookResponses];
+
+export type DeleteWebhookData = {
+    body?: never;
+    path: {
+        webhook_id: string;
+    };
+    query?: never;
+    url: '/v1/webhooks/{webhook_id}';
+};
+
+export type DeleteWebhookErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type DeleteWebhookError = DeleteWebhookErrors[keyof DeleteWebhookErrors];
+
+export type DeleteWebhookResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteWebhookResponse = DeleteWebhookResponses[keyof DeleteWebhookResponses];
+
+export type GetWebhookData = {
+    body?: never;
+    path: {
+        webhook_id: string;
+    };
+    query?: never;
+    url: '/v1/webhooks/{webhook_id}';
+};
+
+export type GetWebhookErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetWebhookError = GetWebhookErrors[keyof GetWebhookErrors];
+
+export type GetWebhookResponses = {
+    /**
+     * OK
+     */
+    200: WebhookView;
+};
+
+export type GetWebhookResponse = GetWebhookResponses[keyof GetWebhookResponses];
+
+export type UpdateWebhookData = {
+    body: WebhookSettingsWritable;
+    path: {
+        webhook_id: string;
+    };
+    query?: never;
+    url: '/v1/webhooks/{webhook_id}';
+};
+
+export type UpdateWebhookErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type UpdateWebhookError = UpdateWebhookErrors[keyof UpdateWebhookErrors];
+
+export type UpdateWebhookResponses = {
+    /**
+     * OK
+     */
+    200: WebhookView;
+};
+
+export type UpdateWebhookResponse = UpdateWebhookResponses[keyof UpdateWebhookResponses];
+
+export type ListWebhookDeliveriesData = {
+    body?: never;
+    path: {
+        webhook_id: string;
+    };
+    query?: {
+        /**
+         * Only attempts with this result
+         */
+        status?: 'delivered' | 'failed' | 'dead' | 'skipped' | '';
+        /**
+         * An ID cursor: attempts older than this ID
+         */
+        before?: number;
+        /**
+         * At most 200; default 50
+         */
+        limit?: number;
+    };
+    url: '/v1/webhooks/{webhook_id}/deliveries';
+};
+
+export type ListWebhookDeliveriesErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ListWebhookDeliveriesError = ListWebhookDeliveriesErrors[keyof ListWebhookDeliveriesErrors];
+
+export type ListWebhookDeliveriesResponses = {
+    /**
+     * OK
+     */
+    200: DeliveryLog;
+};
+
+export type ListWebhookDeliveriesResponse = ListWebhookDeliveriesResponses[keyof ListWebhookDeliveriesResponses];
+
+export type ResendWebhookDeliveryData = {
+    body?: never;
+    path: {
+        webhook_id: string;
+        delivery_id: string;
+    };
+    query?: never;
+    url: '/v1/webhooks/{webhook_id}/deliveries/{delivery_id}/resend';
+};
+
+export type ResendWebhookDeliveryErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ResendWebhookDeliveryError = ResendWebhookDeliveryErrors[keyof ResendWebhookDeliveryErrors];
+
+export type ResendWebhookDeliveryResponses = {
+    /**
+     * Accepted
+     */
+    202: unknown;
+};
+
+export type TestWebhookData = {
+    body?: never;
+    path: {
+        webhook_id: string;
+    };
+    query?: never;
+    url: '/v1/webhooks/{webhook_id}/test';
+};
+
+export type TestWebhookErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type TestWebhookError = TestWebhookErrors[keyof TestWebhookErrors];
+
+export type TestWebhookResponses = {
+    /**
+     * OK
+     */
+    200: TestResult;
+};
+
+export type TestWebhookResponse = TestWebhookResponses[keyof TestWebhookResponses];

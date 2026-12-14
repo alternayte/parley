@@ -1,0 +1,40 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "attachments": {
+      "description": "External http(s) URLs",
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "cid": {
+      "type": "string"
+    },
+    "client_msg_id": {
+      "type": "string"
+    },
+    "custom": {},
+    "silent": {
+      "type": "boolean"
+    },
+    "text": {
+      "type": "string"
+    },
+    "user_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "cid",
+    "user_id",
+    "text"
+  ],
+  "type": "object"
+}

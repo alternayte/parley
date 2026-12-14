@@ -23,9 +23,6 @@
       "format": "int64",
       "type": "integer"
     },
-    "before_send_hook": {
-      "$ref": "#/components/schemas/Hook"
-    },
     "blocklists": {
       "items": {
         "$ref": "#/components/schemas/BlocklistRef"

@@ -17,8 +17,10 @@ import (
 	"github.com/alternayte/parley/internal/dashboard"
 	"github.com/alternayte/parley/internal/db"
 	"github.com/alternayte/parley/internal/db/dbtest"
+	"github.com/alternayte/parley/internal/delivery"
 	"github.com/alternayte/parley/internal/disclosure"
 	"github.com/alternayte/parley/internal/files"
+	"github.com/alternayte/parley/internal/hooks"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
 	"github.com/alternayte/parley/internal/privacy"
@@ -136,6 +138,17 @@ func TestSCN_CORE_011_RowLevelSecurityIsolatesApps(t *testing.T) {
 				return err
 			}
 			if _, err := records.AnchorHead(ctx, a.ID(), string(rc.Channel.CID()), ed25519.NewKeyFromSeed(make([]byte, ed25519.SeedSize))); err != nil {
+				return err
+			}
+			hookURL := "https://hooks.acme.test/x"
+			if _, _, err := delivery.CreateWebhook(ctx, f.Keys, a.ID(), delivery.WebhookInput{URL: &hookURL}, "test"); err != nil {
+				return err
+			}
+			if _, _, err := hooks.Put(ctx, f.Keys, a.ID(), "messaging", false, hooks.Input{URL: &hookURL}, "test"); err != nil {
+				return err
+			}
+			if _, err := drel.MustFromContext(ctx).Exec(ctx, `INSERT INTO deliveries_log (app_id, delivery_id, kind, target, status, attempt)
+				VALUES ($1, $2, 'webhook', 'webhook:x', 'delivered', 0)`, a.ID(), uuid.New()); err != nil {
 				return err
 			}
 			if _, err := export.Create(ctx, f.Keys, a.ID(), rc.Channel, true, "", true, "server"); err != nil {

@@ -21,8 +21,10 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/alternayte/parley/internal/auth"
+	"github.com/alternayte/parley/internal/db/dbtest"
 	"github.com/alternayte/parley/internal/disclosure"
 	"github.com/alternayte/parley/internal/events"
+	"github.com/alternayte/parley/internal/fakes/receiver"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/testkit"
 )
@@ -207,7 +209,10 @@ var leakEvents = map[string]string{
 	string(events.MemberRemoved): "removeChannelMember", string(events.MemberUpdated): "setChannelMemberRole",
 	string(events.UserPresenceChanged): "connect and disconnect", string(events.UserUpdated): "updateUser",
 	string(events.UserBanned): "no emitter before moderation", string(events.UserUnbanned): "no emitter before moderation",
-	string(events.UserDeleted): "webhook and bridge only (S5)", string(events.NotificationNew): "no emitter before S6",
+	string(events.UserDeleted): "webhook and bridge only: handles webhooks never get user events", string(events.NotificationNew): "no emitter before S6",
+	string(events.FlagNew): "webhook and bridge only: the handles webhook capture", string(events.ReportNew): "webhook and bridge only: the handles webhook capture",
+	string(events.NotificationPushRequested): "full webhooks and bridges only (§13.4)", string(events.NotificationEmailRequested): "full webhooks and bridges only (§13.4)",
+	string(events.ChannelLegalHoldChanged): "webhook and bridge only: the handles webhook capture", string(events.WebhookTest): "test call: no person in it",
 	string(events.NotificationRead): "no emitter before S6", string(events.NotificationDeleted): "no emitter before S6",
 	"typing.start": "socket", "typing.stop": "socket", "connection.ok": "socket", "seq.skip": "restricted messages",
 }
@@ -632,9 +637,10 @@ func (ls *leakSuite) captureExport(t *testing.T, lc *leakChannel, v *leakViewer)
 	}
 }
 
-// The suite also captures exports as each member (SCN-SEC-005).
+// The suite also captures exports as each member (SCN-SEC-005) and every payload of a handles webhook (§24.5 step 3).
 func TestSCN_SEC_001_SCN_SEC_005_LeakSuite(t *testing.T) {
 	ls := newLeakSuite(t)
+	ls.captureHandlesWebhook(t)
 	for _, lc := range ls.channels {
 		t.Run(lc.preset, func(t *testing.T) {
 			t.Parallel()
@@ -672,6 +678,39 @@ func TestSCN_SEC_001_SCN_SEC_005_LeakSuite(t *testing.T) {
 			lc.drain(t)
 		})
 	}
+}
+
+// captureHandlesWebhook adds a webhook with disclosure handles for every event, delivered through QueueBox, and
+// checks after the crawl that no payload holds the canary of any member: a handles webhook sees every person at
+// most as an alias (REQ-INT-007, SI-02).
+func (ls *leakSuite) captureHandlesWebhook(t *testing.T) {
+	rcv := receiver.New()
+	_, port := testkit.ListenAll(t, ls.N.S.Deliverer)
+	testkit.StartQueueBox(t, ls.DBT, testkit.HostURL(port), testDeliverToken, nil)
+	createHook(t, ls.Server, rcv.URL()+"/handles", map[string]any{"disclosure": "handles"})
+	t.Cleanup(func() {
+		defer rcv.Close()
+		conn := dbtest.Conn(t, ls.DBT.AdminDSN)
+		waitUntil(t, 3*time.Minute, func() bool {
+			var pending int
+			_ = conn.QueryRow(context.Background(), `SELECT count(*) FROM queuebox.outbox WHERE topic LIKE 'deliver.%' AND state IN ('pending', 'processing')`).Scan(&pending)
+			return pending == 0
+		}, "the handles webhook deliveries do not finish")
+		got := rcv.Requests("/handles")
+		if len(got) < 100 {
+			t.Fatalf("the handles webhook got %d calls; the crawl makes hundreds of events", len(got))
+		}
+		for _, q := range got {
+			for _, lc := range ls.channels {
+				for _, m := range lc.members {
+					if strings.Contains(string(q.Body), m.tok) {
+						t.Errorf("a handles webhook payload holds the canary of %s (%s): %.400s", m.id, lc.preset, q.Body)
+					}
+				}
+			}
+		}
+		t.Logf("handles webhook capture: %d payloads checked", len(got))
+	})
 }
 
 // bind points the clients of a channel's members at a subtest, so that their failures end that subtest.

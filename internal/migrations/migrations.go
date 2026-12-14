@@ -11,10 +11,13 @@ import (
 	channeltypes "github.com/alternayte/parley/internal/channeltypes/migrations"
 	authdash "github.com/alternayte/parley/internal/dashboard"
 	dashboard "github.com/alternayte/parley/internal/dashboard/migrations"
+	delivery "github.com/alternayte/parley/internal/delivery/migrations"
 	disclosure "github.com/alternayte/parley/internal/disclosure/migrations"
 	enrichment "github.com/alternayte/parley/internal/enrichment/migrations"
 	events "github.com/alternayte/parley/internal/events/migrations"
 	files "github.com/alternayte/parley/internal/files/migrations"
+	hooks "github.com/alternayte/parley/internal/hooks/migrations"
+	ingest "github.com/alternayte/parley/internal/ingest/migrations"
 	jobs "github.com/alternayte/parley/internal/jobs/migrations"
 	messages "github.com/alternayte/parley/internal/messages/migrations"
 	privacy "github.com/alternayte/parley/internal/privacy/migrations"
@@ -38,6 +41,9 @@ func Sets() []fs.FS {
 		privacy.FS,
 		enrichment.FS,
 		jobs.FS,
+		delivery.FS,
+		hooks.FS,
+		ingest.FS,
 		dashboard.FS,
 	}
 }

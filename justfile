@@ -76,7 +76,7 @@ forbid:
 test:
     mkdir -p {{reports}}
     rm -rf {{reports}}/test-logs
-    PARLEY_TEST_LOG_DIR={{justfile_directory()}}/{{reports}}/test-logs go test -race -count=1 ./... 2>&1 | tee {{reports}}/test.txt
+    PARLEY_TEST_LOG_DIR={{justfile_directory()}}/{{reports}}/test-logs go test -race -count=1 -timeout 40m ./... 2>&1 | tee {{reports}}/test.txt
     bun run --cwd sdk/client build
     bun run --cwd sdk/react test 2>&1 | tee -a {{reports}}/test.txt
 

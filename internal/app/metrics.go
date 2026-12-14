@@ -24,6 +24,7 @@ type Metrics struct {
 	HookFailures    prometheus.Counter
 	ScrubResults    *prometheus.CounterVec
 	JobRuns         *prometheus.CounterVec
+	DeadDeliveries  prometheus.Gauge
 	requests        *prometheus.HistogramVec
 	connectionCount func() float64
 }
@@ -52,8 +53,10 @@ func NewMetrics() *Metrics {
 	m.JobRuns = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "parley_job_runs_total", Help: "Job runs."}, []string{"job", "result"})
 	m.requests = prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: "parley_http_request_seconds", Help: "HTTP requests."},
 		[]string{"method", "route", "status"})
+	m.DeadDeliveries = prometheus.NewGauge(prometheus.GaugeOpts{Name: "parley_dead_deliveries",
+		Help: "Dead deliver rows in the QueueBox outbox (§12.1)."})
 	m.reg.MustRegister(m.Connections, m.EventsSent, m.SendLatency, m.FanoutLag, m.ResolverTime, m.OutboxRows,
-		m.DeliverResults, m.HookLatency, m.HookFailures, m.ScrubResults, m.JobRuns, m.requests)
+		m.DeliverResults, m.HookLatency, m.HookFailures, m.ScrubResults, m.JobRuns, m.DeadDeliveries, m.requests)
 	for _, k := range []string{"webhook", "push", "email"} {
 		m.DeliverResults.WithLabelValues(k, "ok")
 		m.ScrubResults.WithLabelValues(k, "ok")
@@ -61,6 +64,19 @@ func NewMetrics() *Metrics {
 	m.OutboxRows.WithLabelValues("deliver.webhook")
 	m.JobRuns.WithLabelValues("partitions", "ok")
 	return m
+}
+
+// hookCall records one before-send hook call.
+func (m *Metrics) hookCall(d time.Duration, failed bool) {
+	m.HookLatency.Observe(d.Seconds())
+	if failed {
+		m.HookFailures.Inc()
+	}
+}
+
+// deliverResult counts one result of the deliver endpoint.
+func (m *Metrics) deliverResult(kind, result string) {
+	m.DeliverResults.WithLabelValues(kind, result).Inc()
 }
 
 // Handler serves /metrics.

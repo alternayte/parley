@@ -1,0 +1,18 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "cid": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "reason_code": {
+      "type": "string"
+    },
+    "user_id": {
+      "type": "string"
+    }
+  },
+  "type": "object"
+}

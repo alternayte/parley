@@ -206,7 +206,7 @@ func (s *Server) messageRoutes(api huma.API) {
 				sent, err := messages.Send(ctx, s.Keys, c.App.ID(), c.Messages(), messages.SendInput{CID: in.cid(), UserID: ids.UserID(b.UserID),
 					Text: b.Text, Custom: b.Custom, Mentions: mentions, ParentID: parent, ShowInChannel: b.ShowInChannel, QuotedID: quoted,
 					Silent: b.Silent, System: b.System, ClientMsgID: b.ClientMsgID, Attachments: b.Attachments, Audience: b.Audience,
-					ConfirmNameGuard: b.ConfirmNameGuard})
+					ConfirmNameGuard: b.ConfirmNameGuard, Hook: s.beforeSend(c.App.ID())})
 				if err != nil {
 					if err == channels.ErrNotMember {
 						return channels.ErrNotFound

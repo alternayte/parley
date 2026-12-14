@@ -1,0 +1,17 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "attachments": {
+      "items": {},
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "custom": {},
+    "text": {
+      "type": "string"
+    }
+  },
+  "type": "object"
+}

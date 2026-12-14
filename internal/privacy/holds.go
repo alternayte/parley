@@ -3,6 +3,7 @@ package privacy
 import (
 	"context"
 	"crypto/ed25519"
+	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
@@ -10,6 +11,7 @@ import (
 	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/audit"
 	"github.com/alternayte/parley/internal/channels"
+	"github.com/alternayte/parley/internal/events"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/records"
 	"github.com/alternayte/parley/internal/users"
@@ -72,6 +74,11 @@ func SetChannelHold(ctx context.Context, keys *apps.Keyring, anchor ed25519.Priv
 	action := "channel.legal_hold_set"
 	if !on {
 		action = "channel.legal_hold_released"
+	}
+	// Webhooks and bridges learn of the change; members do not (D-158).
+	if _, err := events.Append(ctx, events.Event{AppID: appID, CID: string(cid), Kind: events.ChannelLegalHoldChanged,
+		Refs: map[string]string{"held": strconv.FormatBool(on)}, MembersVersion: ch.MembersVersion}); err != nil {
+		return false, err
 	}
 	return true, audit.App(ctx, appID, actor, action, string(cid), details)
 }

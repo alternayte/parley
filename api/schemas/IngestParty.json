@@ -1,0 +1,20 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "cid": {
+      "type": "string"
+    },
+    "party": {
+      "type": "string"
+    },
+    "user_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "cid",
+    "user_id",
+    "party"
+  ],
+  "type": "object"
+}

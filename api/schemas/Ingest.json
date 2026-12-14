@@ -1,0 +1,18 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "apps": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "apps"
+  ],
+  "type": "object"
+}

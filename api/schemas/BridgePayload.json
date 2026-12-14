@@ -1,0 +1,68 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "app_id": {
+      "type": "string"
+    },
+    "channel": {
+      "$ref": "#/components/schemas/Channel"
+    },
+    "cid": {
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "event_id": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "last_read_seq": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "member": {
+      "$ref": "#/components/schemas/Member"
+    },
+    "message": {
+      "$ref": "#/components/schemas/Message"
+    },
+    "online": {
+      "description": "user.presence.changed: the new state",
+      "type": "boolean"
+    },
+    "parent_id": {
+      "description": "typing in a thread: the parent message",
+      "type": "string"
+    },
+    "reaction": {
+      "$ref": "#/components/schemas/Reaction"
+    },
+    "read_count": {
+      "description": "message.read in a policy channel with receipts count: the members who read up to last_read_seq",
+      "format": "int64",
+      "type": "integer"
+    },
+    "reason": {
+      "description": "channel.stage_changed: stage, signed or upgraded",
+      "type": "string"
+    },
+    "seq": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "type": {
+      "type": "string"
+    },
+    "user": {
+      "$ref": "#/components/schemas/Participant"
+    }
+  },
+  "required": [
+    "event_id",
+    "app_id",
+    "type"
+  ],
+  "type": "object"
+}

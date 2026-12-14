@@ -1,0 +1,41 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/HookTestResult.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "action": {
+      "description": "The answer of the hook",
+      "enum": [
+        "allow",
+        "reject",
+        "rewrite",
+        ""
+      ],
+      "type": "string"
+    },
+    "error": {
+      "description": "What went wrong, in one plain sentence",
+      "type": "string"
+    },
+    "next_action": {
+      "type": "string"
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "reason": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "ok"
+  ],
+  "type": "object"
+}

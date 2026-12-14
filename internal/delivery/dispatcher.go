@@ -1,4 +1,4 @@
-// Package delivery holds the dispatcher (D-24) and, in later slices, the outbox writer and the deliver endpoint.
+// Package delivery holds the dispatcher (D-24), the outbox writer, the internal deliver endpoint and webhooks.
 package delivery
 
 import (
@@ -34,7 +34,7 @@ const (
 	BatchTime   = 200 * time.Millisecond
 )
 
-// Dispatcher turns events into counter updates (and, later, outbox rows) exactly once.
+// Dispatcher turns events into counter updates and outbox rows exactly once.
 type Dispatcher struct {
 	DB   *db.DB
 	Keys *apps.Keyring
@@ -111,11 +111,18 @@ func (d *Dispatcher) Batch(ctx context.Context, partition int) (int, error) {
 		}
 		start := time.Now()
 		written := 0
+		hooks := map[uuid.UUID][]target{}
+		var inst apps.InstanceSettings
+		if len(rows) > 0 {
+			if inst, _, err = apps.LoadInstanceSettings(ctx); err != nil {
+				return err
+			}
+		}
 		for i, r := range rows {
 			if err := events.SetApp(ctx, r.AppID.String()); err != nil {
 				return err
 			}
-			n, err := d.apply(ctx, r)
+			n, err := d.apply(ctx, hooks, inst.Bridges.Events, r)
 			if err != nil {
 				return fmt.Errorf("event %d (%s): %w", r.ID, r.Kind, err)
 			}
@@ -136,12 +143,20 @@ func (d *Dispatcher) Batch(ctx context.Context, partition int) (int, error) {
 }
 
 // apply runs the effects of one event and returns the number of rows it wrote.
-func (d *Dispatcher) apply(ctx context.Context, r events.Row) (int, error) {
-	switch r.Kind {
-	case events.MessageNew:
-		return d.applyMessageNew(ctx, r)
+func (d *Dispatcher) apply(ctx context.Context, hooks map[uuid.UUID][]target, bridges []string, r events.Row) (int, error) {
+	n := 0
+	if r.Kind == events.MessageNew {
+		var err error
+		if n, err = d.applyMessageNew(ctx, r); err != nil {
+			return n, err
+		}
 	}
-	return 0, nil
+	w, err := queueWebhooks(ctx, hooks, r)
+	if err != nil {
+		return n + w, err
+	}
+	b, err := queueBridge(ctx, d.Keys, bridges, r)
+	return n + w + b, err
 }
 
 // applyMessageNew updates unread counters and last-visible positions (D-09) of the members who can see the

@@ -310,3 +310,10 @@ func RolesOnly(t testing.TB) *Database {
 	}
 	return d
 }
+
+// HostPort returns the host-side port of the PostgreSQL container, for companions that run in containers of their
+// own and reach it through host.docker.internal.
+func (d *Database) HostPort(t testing.TB) string {
+	t.Helper()
+	return get(t).port
+}

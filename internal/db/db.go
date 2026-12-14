@@ -45,6 +45,20 @@ func WithSchema(dsn string) (string, error) {
 	return u.String(), nil
 }
 
+// WithSearchPath returns the DSN with search_path set to schema first and the Parley schema second, for a library
+// that names its tables without a schema.
+func WithSearchPath(dsn, schema string) (string, error) {
+	dsn, err := WithSchema(dsn)
+	if err != nil {
+		return "", err
+	}
+	u, _ := url.Parse(dsn)
+	q := u.Query()
+	q.Set("search_path", schema+","+Schema)
+	u.RawQuery = q.Encode()
+	return u.String(), nil
+}
+
 // Open opens an engine on dsn with search_path set to the Parley schema.
 func Open(ctx context.Context, dsn string, opts ...drel.Option) (*DB, error) {
 	dsn, err := WithSchema(dsn)

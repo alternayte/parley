@@ -1,0 +1,35 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "app_id": {
+      "type": "string"
+    },
+    "data": {},
+    "id": {
+      "description": "\u003capp_id\u003e:\u003ckey\u003e; the idempotency key of the command",
+      "type": "string"
+    },
+    "type": {
+      "enum": [
+        "user.upsert",
+        "user.deactivate",
+        "channel.upsert",
+        "member.add",
+        "member.remove",
+        "member.set_party",
+        "channel.stage",
+        "message.send",
+        "legal_hold.set",
+        "legal_hold.release"
+      ],
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "app_id",
+    "type",
+    "data"
+  ],
+  "type": "object"
+}
