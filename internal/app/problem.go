@@ -315,6 +315,12 @@ func toProblem(err error) error {
 		return NewProblem("not_found", err.Error(), "")
 	case errors.Is(err, delivery.ErrInvalidWebhook):
 		return NewProblem("validation_failed", err.Error(), "")
+	case errors.Is(err, delivery.ErrEmailNotSet):
+		return NewProblem("not_found", err.Error(), "")
+	case errors.Is(err, delivery.ErrInvalidEmail):
+		return NewProblem("validation_failed", err.Error(), "")
+	case errors.Is(err, delivery.ErrBadUnsubscribe):
+		return NewProblem("validation_failed", err.Error(), "token")
 	case errors.Is(err, delivery.ErrProviderNotFound):
 		return NewProblem("not_found", err.Error(), "provider_id")
 	case errors.Is(err, delivery.ErrInvalidProvider):

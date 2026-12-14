@@ -176,6 +176,14 @@ func TestSCN_CORE_011_RowLevelSecurityIsolatesApps(t *testing.T) {
 				VALUES ($1, $2, 'messaging:rls', now())`, a.ID(), string(user)); err != nil {
 				return err
 			}
+			if _, err := drel.MustFromContext(ctx).Exec(ctx, `INSERT INTO digest_state (app_id, user_id, pending_since)
+				VALUES ($1, $2, now())`, a.ID(), string(user)); err != nil {
+				return err
+			}
+			host, from, appID := "smtp.acme.test", "chat@acme.test", a.ID()
+			if _, err := delivery.PutEmail(ctx, f.Keys, &appID, delivery.EmailInput{Host: &host, From: &from}, nil, "test"); err != nil {
+				return err
+			}
 			if err := notifications.SetPrefs(ctx, a.ID(), user, []notifications.Pref{{Category: "rls", InApp: true}}); err != nil {
 				return err
 			}
@@ -288,4 +296,43 @@ func TestSCN_CORE_011_RowLevelSecurityIsolatesApps(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+}
+
+// A nested call with another scope joins the outer transaction for its own work only: after it, the outer
+// transaction sees its own app's rows again and no other app's rows (D-204).
+func TestNestedScopeComesBack(t *testing.T) {
+	t.Parallel()
+	f := testkit.NewFixture(t)
+	ctx := context.Background()
+	count := func(ctx context.Context) int {
+		var n int
+		if err := drel.MustFromContext(ctx).QueryRow(ctx, `SELECT count(*) FROM users`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	err := f.DB.InApp(ctx, f.Acme.ID(), func(ctx context.Context) error {
+		before := count(ctx)
+		if before == 0 {
+			t.Fatal("acme has no users")
+		}
+		if err := f.DB.InInstance(ctx, func(ctx context.Context) error {
+			if n := count(ctx); n != 0 {
+				t.Errorf("the nested instance scope sees %d user rows", n)
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+		if err := f.DB.InApp(ctx, f.Other.ID(), func(context.Context) error { return nil }); err != nil {
+			return err
+		}
+		if after := count(ctx); after != before {
+			t.Errorf("after nested calls the outer transaction sees %d user rows, want %d", after, before)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 }

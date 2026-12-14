@@ -27,10 +27,21 @@ type Event struct {
 	NotificationID string        `json:"notification_id,omitempty" doc:"notification.read and notification.deleted: the notification"`
 	All            bool          `json:"all,omitempty" doc:"notification.read: every notification of the user is read"`
 	// Delegate mode (§13.4): only full webhooks and bridges get these events.
-	Recipient    string       `json:"recipient,omitempty" parley:"recipient" doc:"notification.push_requested: the user to notify"`
-	Push         *PushContent `json:"push,omitempty" doc:"notification.push_requested: the rendered title, body and data; left out for a badge update"`
-	Badge        *int         `json:"badge,omitempty" doc:"notification.push_requested: the badge number for the recipient"`
-	CauseEventID int64        `json:"cause_event_id,omitempty" doc:"notification.push_requested: the event that caused it"`
+	Recipient    string        `json:"recipient,omitempty" parley:"recipient" doc:"notification.push_requested: the user to notify"`
+	Push         *PushContent  `json:"push,omitempty" doc:"notification.push_requested: the rendered title, body and data; left out for a badge update"`
+	Badge        *int          `json:"badge,omitempty" doc:"notification.push_requested: the badge number for the recipient"`
+	CauseEventID int64         `json:"cause_event_id,omitempty" doc:"notification.push_requested: the event that caused it"`
+	Email        *EmailContent `json:"email,omitempty" doc:"notification.email_requested: the rendered digest"`
+}
+
+// EmailContent is a digest for delegate mode (§13.4): what a built-in digest would send, without an unsubscribe
+// link; the customer's system adds its own.
+type EmailContent struct {
+	DigestID string        `json:"digest_id"`
+	Subject  string        `json:"subject"`
+	Text     string        `json:"text"`
+	HTML     string        `json:"html"`
+	Digest   DigestContent `json:"digest"`
 }
 
 // Reaction is one reaction in a reaction.new or reaction.deleted event.

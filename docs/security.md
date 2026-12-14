@@ -32,7 +32,7 @@ A test fails when a table in schema `parley` has no forced policy and is not in 
 
 ## Secrets
 
-App secrets and data keys are encrypted with AES-256-GCM. A master key wraps one data key for each app. Webhook and hook secrets, push provider credentials, VAPID private keys and device tokens are encrypted with the data key of their app. API responses show only the last four characters of a secret, and never show push credentials. `parley secrets rotate-master` wraps all data keys again under a new master key.
+App secrets and data keys are encrypted with AES-256-GCM. A master key wraps one data key for each app. Webhook and hook secrets, push provider credentials, VAPID private keys, device tokens and SMTP settings are encrypted with the data key of their app. API responses show only the last four characters of a secret, and never show push credentials. `parley secrets rotate-master` wraps all data keys again under a new master key.
 
 ## Backups
 
@@ -74,7 +74,7 @@ Parley limits requests without credentials by the client address. By default the
 
 ## Outbound connections
 
-Webhooks, the before-send hook, URL previews, JWKS fetches and Web Push go through the outbound guard. A browser names the Web Push endpoint, so the guard checks it like a webhook URL. The guard refuses cloud metadata addresses always, and loopback, private, link-local and CGNAT addresses unless `PARLEY_ALLOW_PRIVATE_NETWORKS` is `true`. It resolves a host name once and connects to the checked address, so a second DNS answer cannot change the target.
+Webhooks, the before-send hook, URL previews, JWKS fetches, Web Push and the SMTP override of an app go through the outbound guard. A browser names the Web Push endpoint and an app admin names its SMTP host, so the guard checks them like a webhook URL. The instance SMTP settings use the extra CA without the address check. The guard refuses cloud metadata addresses always, and loopback, private, link-local and CGNAT addresses unless `PARLEY_ALLOW_PRIVATE_NETWORKS` is `true`. It resolves a host name once and connects to the checked address, so a second DNS answer cannot change the target.
 
 `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` send these calls through a proxy. The guard then resolves and checks the target host before each request, redirects included, and connects to the proxy without a check. The proxy resolves the host name again. Configure the proxy to refuse private and metadata addresses as well.
 

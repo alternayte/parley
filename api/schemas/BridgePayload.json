@@ -28,6 +28,10 @@
       "format": "date-time",
       "type": "string"
     },
+    "email": {
+      "$ref": "#/components/schemas/EmailContent",
+      "description": "notification.email_requested: the rendered digest"
+    },
     "event_id": {
       "format": "int64",
       "type": "integer"

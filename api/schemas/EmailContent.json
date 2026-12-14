@@ -1,0 +1,28 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "digest": {
+      "$ref": "#/components/schemas/DigestContent"
+    },
+    "digest_id": {
+      "type": "string"
+    },
+    "html": {
+      "type": "string"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "text": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "digest_id",
+    "subject",
+    "text",
+    "html",
+    "digest"
+  ],
+  "type": "object"
+}

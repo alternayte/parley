@@ -78,6 +78,11 @@ func (d *DB) OnEventCommit(fn func()) { d.wake.Store(&fn) }
 
 type eventMarkKey struct{}
 
+// scopeKey holds the scope of the transaction in a context.
+type scopeKey struct{}
+
+type txScope struct{ app, reader string }
+
 // MarkEventWritten records that the transaction in ctx appended an event_log row.
 func MarkEventWritten(ctx context.Context) {
 	if m, ok := ctx.Value(eventMarkKey{}).(*atomic.Bool); ok {
@@ -110,24 +115,35 @@ func (d *DB) run(ctx context.Context, app string, reader bool, fn func(ctx conte
 	if reader {
 		readerVal = "on"
 	}
-	set := func(ctx context.Context) error {
+	setScope := func(ctx context.Context, sc txScope) error {
 		_, err := drel.MustFromContext(ctx).Exec(ctx,
-			`select set_config('parley.app_id', $1, true), set_config('parley.instance_reader', $2, true)`, app, readerVal)
+			`select set_config('parley.app_id', $1, true), set_config('parley.instance_reader', $2, true)`, sc.app, sc.reader)
 		if err != nil {
 			return fmt.Errorf("set transaction scope: %w", err)
 		}
 		return nil
 	}
+	scope := txScope{app, readerVal}
 	if _, ok := drel.FromContext(ctx); ok {
-		if err := set(ctx); err != nil {
+		// A nested call joins the outer transaction. Its scope holds for fn only: the outer scope comes back after
+		// it, so the rest of the outer transaction keeps its row-level security.
+		outer, known := ctx.Value(scopeKey{}).(txScope)
+		if err := setScope(ctx, scope); err != nil {
 			return err
 		}
-		return fn(ctx)
+		err := fn(context.WithValue(ctx, scopeKey{}, scope))
+		if known && outer != scope {
+			if rerr := setScope(ctx, outer); rerr != nil && err == nil {
+				err = rerr
+			}
+		}
+		return err
 	}
 	mark := &atomic.Bool{}
 	ctx = context.WithValue(ctx, eventMarkKey{}, mark)
+	ctx = context.WithValue(ctx, scopeKey{}, scope)
 	err := d.WithTx(ctx, func(ctx context.Context) error {
-		if err := set(ctx); err != nil {
+		if err := setScope(ctx, scope); err != nil {
 			return err
 		}
 		return fn(ctx)

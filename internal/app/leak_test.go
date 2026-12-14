@@ -763,6 +763,7 @@ func TestSCN_SEC_001_SCN_SEC_005_SCN_SEC_006_LeakSuite(t *testing.T) {
 	ls := newLeakSuite(t, fk.tune, func(s *app.Server) { s.Dispatcher.PushWindow = time.Nanosecond })
 	ls.captureHandlesWebhook(t)
 	ls.capturePush(t, fk)
+	ls.captureEmail(t)
 	for _, lc := range ls.channels {
 		t.Run(lc.preset, func(t *testing.T) {
 			t.Parallel()
@@ -795,6 +796,7 @@ func TestSCN_SEC_001_SCN_SEC_005_SCN_SEC_006_LeakSuite(t *testing.T) {
 			lc.drain(t)
 			ls.crawl(t, lc, true)
 			lc.drain(t)
+			ls.sendDigests(t)
 			server.do("POST", lc.path()+"/truncate", map[string]any{})
 			server.do("DELETE", lc.path(), nil)
 			lc.drain(t)
@@ -833,6 +835,71 @@ func (ls *leakSuite) captureHandlesWebhook(t *testing.T) {
 		}
 		t.Logf("handles webhook capture: %d payloads checked", len(got))
 	})
+}
+
+// captureEmail sets the instance SMTP settings to Mailpit and checks after the run that no digest to an offline
+// member holds a canary that the member saw below full when it was rendered, or restricted content outside the
+// member's audience; in a channel with the default content mode a digest shows no message text (SCN-SEC-006).
+func (ls *leakSuite) captureEmail(t *testing.T) *testkit.Mailpit {
+	mp := testkit.StartMailpit(t)
+	admin := dashboardClient(t, ls.N, "ops@example.com", true)
+	admin.must(http.StatusOK, "PUT", "/v1/admin/email-settings", map[string]any{"host": mp.SMTPHost, "port": mp.SMTPPort,
+		"tls": "none", "from": "Acme <chat@acme.test>"})
+	owners := map[string]*leakChannel{}
+	for _, lc := range ls.channels {
+		for _, m := range lc.members {
+			owners[m.tok+"@acme.test"] = lc
+		}
+	}
+	t.Cleanup(func() {
+		got := mp.Messages(t, "")
+		hidden := 0
+		for _, m := range got {
+			if len(m.To) != 1 || owners[m.To[0]] == nil {
+				t.Errorf("a digest went to %v, no leak member", m.To)
+				continue
+			}
+			lc := owners[m.To[0]]
+			viewer := ids.UserID("u_" + strings.TrimSuffix(m.To[0], "@acme.test"))
+			raw := mp.Raw(t, m.ID)
+			for _, f := range lc.pushForbidden(viewer, m.Created) {
+				for part, body := range map[string]string{"text": m.Text, "html": m.HTML, "source": raw} {
+					if strings.Contains(body, f) {
+						t.Errorf("%s: the digest to %s (%s) holds %s in its %s: %.400s", lc.preset, viewer, lc.partyOf(viewer), f, part, m.Text)
+					}
+				}
+			}
+			if lc.hiddenPush {
+				hidden++
+				if strings.Contains(m.Text, "note n") || strings.Contains(m.Text, "reply r") {
+					t.Errorf("%s: a digest in hidden mode shows message text: %s", lc.preset, m.Text)
+				}
+			}
+		}
+		if len(got) < len(ls.channels) || hidden == 0 {
+			t.Fatalf("the email capture got %d digests (%d in hidden mode) for %d channels", len(got), hidden, len(ls.channels))
+		}
+		t.Logf("email capture: %d digests checked, %d in hidden mode", len(got), hidden)
+	})
+	return mp
+}
+
+// sendDigests makes every pending digest due, queues the digests and waits until QueueBox delivered them.
+func (ls *leakSuite) sendDigests(t *testing.T) {
+	conn := dbtest.Conn(t, ls.DBT.AdminDSN)
+	ctx := context.Background()
+	if _, err := conn.Exec(ctx, `UPDATE parley.digest_state SET pending_since = pending_since - interval '2 hours'
+		WHERE pending_since IS NOT NULL`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ls.N.S.SendDigests(ctx, ls.Acme.ID()); err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(t, time.Minute, func() bool {
+		var n int
+		_ = conn.QueryRow(ctx, `SELECT count(*) FROM queuebox.outbox WHERE topic = 'deliver.email' AND state IN ('pending', 'processing')`).Scan(&n)
+		return n == 0
+	}, "the digests are not delivered")
 }
 
 // pushToken is the FCM token of a member's device: the capture finds the member from it.

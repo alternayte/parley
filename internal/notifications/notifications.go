@@ -399,6 +399,7 @@ func Remove(ctx context.Context, appID uuid.UUID, user ids.UserID) error {
 	for _, q := range []string{
 		`DELETE FROM notifications WHERE app_id = $1 AND user_id = $2`,
 		`DELETE FROM notification_prefs WHERE app_id = $1 AND user_id = $2`,
+		`DELETE FROM digest_state WHERE app_id = $1 AND user_id = $2`,
 		`UPDATE notifications SET actor_user_id = NULL WHERE app_id = $1 AND actor_user_id = $2`,
 	} {
 		if _, err := tx.Exec(ctx, q, appID, string(user)); err != nil {
@@ -414,6 +415,7 @@ func Anonymize(ctx context.Context, appID uuid.UUID, user, tombstone ids.UserID)
 	for _, q := range []string{
 		`UPDATE notifications SET user_id = $3 WHERE app_id = $1 AND user_id = $2`,
 		`UPDATE notification_prefs SET user_id = $3 WHERE app_id = $1 AND user_id = $2`,
+		`DELETE FROM digest_state WHERE app_id = $1 AND user_id = $2 AND $3 <> ''`,
 		`UPDATE notifications SET actor_user_id = $3 WHERE app_id = $1 AND actor_user_id = $2`,
 	} {
 		if _, err := tx.Exec(ctx, q, appID, string(user), string(tombstone)); err != nil {

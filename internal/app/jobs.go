@@ -28,6 +28,7 @@ const (
 	jobAppShred   int64 = 7283420008
 	jobDeliveries int64 = 7283420009
 	jobNotifyTTL  int64 = 7283420010
+	jobDigests    int64 = 7283420011
 )
 
 // runJobs runs the periodic jobs of the worker role: an advisory lock keeps two nodes from running a job at the same
@@ -109,6 +110,10 @@ func runJobs(ctx context.Context, s *Server) error {
 					return err
 				}
 			}
+		})
+		s.appJob(ctx, jobDigests, time.Minute, "email_digests", func(ctx context.Context, app uuid.UUID) error {
+			_, err := s.SendDigests(ctx, app)
+			return err
 		})
 		// Every worker node exports the dead deliver rows (§12.1); the count is one indexed read.
 		if err := s.DB.InInstance(ctx, func(ctx context.Context) error {
@@ -196,4 +201,36 @@ func (s *Server) job(ctx context.Context, key int64, every time.Duration, name s
 		s.Log.Error("job failed", "job", name, "error", err)
 	}
 	s.Metrics.JobRuns.WithLabelValues(name, result).Inc()
+}
+
+// SendDigests queues the email digests that are due in an app (§13.3), 500 per transaction, and returns how many.
+// The delay is the app's override, else the instance settings, else 30 minutes.
+func (s *Server) SendDigests(ctx context.Context, app uuid.UUID) (int, error) {
+	var delay time.Duration
+	if err := s.DB.InInstance(ctx, func(ctx context.Context) error {
+		var err error
+		delay, _, err = delivery.DigestDelay(ctx, s.Keys, nil)
+		return err
+	}, drel.WithReadOnly()); err != nil {
+		return 0, err
+	}
+	total := 0
+	for {
+		var n int
+		err := s.DB.InApp(ctx, app, func(ctx context.Context) error {
+			own, ok, err := delivery.DigestDelay(ctx, s.Keys, &app)
+			if err != nil {
+				return err
+			}
+			if ok {
+				delay = own
+			}
+			n, err = delivery.QueueDigests(ctx, app, delay, 500)
+			return err
+		})
+		total += n
+		if err != nil || n < 500 {
+			return total, err
+		}
+	}
 }

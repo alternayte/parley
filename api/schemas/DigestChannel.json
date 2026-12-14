@@ -1,0 +1,32 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "cid": {
+      "type": "string"
+    },
+    "lines": {
+      "description": "Up to 3 of the newest unread messages; none in content mode hidden",
+      "items": {
+        "$ref": "#/components/schemas/DigestLine"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "name": {
+      "type": "string"
+    },
+    "unread": {
+      "format": "int64",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "cid",
+    "name",
+    "unread",
+    "lines"
+  ],
+  "type": "object"
+}

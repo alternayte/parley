@@ -95,30 +95,9 @@ func Push(ctx context.Context, keys *apps.Keyring, r events.Row, recipient ids.U
 	if !set.Visible(v, blocks, m) {
 		return PushContent{}, false, nil
 	}
-	msg := set.Message(v, m)
-	sender := ""
-	if msg.User != nil {
-		sender = msg.User.Name()
-	}
-	text := ""
-	if msg.Text != nil {
-		text = *msg.Text
-	}
-	if text == "" && len(msg.Attachments) > 0 {
-		text = "Sent a file"
-	}
 	channel := ch.Name
 	mode := ct.Config.PushContentMode
-	if mode == "" {
-		mode = "hidden"
-	}
-	switch mode {
-	case "full":
-	case "sender_only":
-		text = pushNewMessage
-	default:
-		sender, text = "", ""
-	}
+	sender, text := contentOf(set.Message(v, m), mode)
 	if channel == "" {
 		channel = sender
 		if channel == "" {
@@ -153,4 +132,26 @@ func Badge(ctx context.Context, appID uuid.UUID, user ids.UserID) (int, error) {
 		return 0, err
 	}
 	return min(total+unread, 999), nil
+}
+
+// contentOf returns the sender and text of a message that a push or a digest may show in a content mode: full shows
+// both, sender_only shows the sender with "New message", hidden (the default) shows neither (§13.2).
+func contentOf(msg Message, mode string) (sender, text string) {
+	if msg.User != nil {
+		sender = msg.User.Name()
+	}
+	if msg.Text != nil {
+		text = *msg.Text
+	}
+	if text == "" && len(msg.Attachments) > 0 {
+		text = "Sent a file"
+	}
+	switch mode {
+	case "full":
+		return sender, text
+	case "sender_only":
+		return sender, pushNewMessage
+	default:
+		return "", ""
+	}
 }

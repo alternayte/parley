@@ -420,6 +420,10 @@
             "format": "date-time",
             "type": "string"
           },
+          "email": {
+            "$ref": "#/components/schemas/EmailContent",
+            "description": "notification.email_requested: the rendered digest"
+          },
           "event_id": {
             "format": "int64",
             "type": "integer"
@@ -1907,6 +1911,72 @@
         ],
         "type": "object"
       },
+      "DigestChannel": {
+        "additionalProperties": false,
+        "properties": {
+          "cid": {
+            "type": "string"
+          },
+          "lines": {
+            "description": "Up to 3 of the newest unread messages; none in content mode hidden",
+            "items": {
+              "$ref": "#/components/schemas/DigestLine"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unread": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cid",
+          "name",
+          "unread",
+          "lines"
+        ],
+        "type": "object"
+      },
+      "DigestContent": {
+        "additionalProperties": false,
+        "properties": {
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/DigestChannel"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "unread": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unread",
+          "channels"
+        ],
+        "type": "object"
+      },
+      "DigestLine": {
+        "additionalProperties": false,
+        "properties": {
+          "sender": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
       "EditInBody": {
         "additionalProperties": false,
         "properties": {
@@ -1935,6 +2005,181 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "EmailContent": {
+        "additionalProperties": false,
+        "properties": {
+          "digest": {
+            "$ref": "#/components/schemas/DigestContent"
+          },
+          "digest_id": {
+            "type": "string"
+          },
+          "html": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "digest_id",
+          "subject",
+          "text",
+          "html",
+          "digest"
+        ],
+        "type": "object"
+      },
+      "EmailSettingsBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/EmailSettingsBody.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "digest_delay_min": {
+            "description": "Minutes that a message waits unread before a digest; default 30",
+            "format": "int64",
+            "maximum": 1440,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "from": {
+            "description": "The sender, such as Acme \u003cchat@acme.test\u003e. Required the first time.",
+            "maxLength": 320,
+            "type": "string"
+          },
+          "host": {
+            "description": "The SMTP server. Required the first time.",
+            "maxLength": 253,
+            "type": "string"
+          },
+          "password": {
+            "description": "Write only",
+            "maxLength": 1024,
+            "type": "string"
+          },
+          "port": {
+            "description": "Default 587 for starttls, 465 for tls, 25 for none",
+            "format": "int64",
+            "maximum": 65535,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "tls": {
+            "description": "Default starttls",
+            "enum": [
+              "starttls",
+              "tls",
+              "none"
+            ],
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 255,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "EmailSettingsView": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/EmailSettingsView.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "digest_delay_min": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "from": {
+            "type": "string"
+          },
+          "host": {
+            "type": "string"
+          },
+          "password_set": {
+            "type": "boolean"
+          },
+          "port": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "scope": {
+            "enum": [
+              "instance",
+              "app"
+            ],
+            "type": "string"
+          },
+          "test_result": {
+            "description": "ok, or the error of the last test",
+            "type": "string"
+          },
+          "tested_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "tls": {
+            "enum": [
+              "starttls",
+              "tls",
+              "none"
+            ],
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "host",
+          "port",
+          "password_set",
+          "tls",
+          "from",
+          "digest_delay_min",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "EmailTestInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/EmailTestInBody.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "to": {
+            "description": "The address that gets the test email",
+            "format": "email",
+            "maxLength": 320,
+            "type": "string"
+          }
+        },
+        "required": [
+          "to"
+        ],
         "type": "object"
       },
       "ErasureList": {
@@ -2076,6 +2321,10 @@
           "created_at": {
             "format": "date-time",
             "type": "string"
+          },
+          "email": {
+            "$ref": "#/components/schemas/EmailContent",
+            "description": "notification.email_requested: the rendered digest"
           },
           "last_read_seq": {
             "format": "int64",
@@ -6053,6 +6302,10 @@
             "format": "date-time",
             "type": "string"
           },
+          "email": {
+            "$ref": "#/components/schemas/EmailContent",
+            "description": "notification.email_requested: the rendered digest"
+          },
           "event_id": {
             "format": "int64",
             "type": "integer"
@@ -8080,6 +8333,165 @@
         "summary": "Ask QueueBox to deliver dead or sent deliver rows to Parley again (an operator action)",
         "tags": [
           "Webhooks"
+        ],
+        "x-parley-caller": "instance_admin"
+      }
+    },
+    "/v1/admin/email-settings": {
+      "delete": {
+        "operationId": "deleteInstanceEmailSettings",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Delete the instance SMTP settings",
+        "tags": [
+          "Email"
+        ],
+        "x-parley-caller": "instance_admin"
+      },
+      "get": {
+        "operationId": "getInstanceEmailSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailSettingsView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Read the instance SMTP settings without the password",
+        "tags": [
+          "Email"
+        ],
+        "x-parley-caller": "instance_admin"
+      },
+      "put": {
+        "description": "Fields that the body leaves out keep their value. A change clears the last test result.",
+        "operationId": "setInstanceEmailSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailSettingsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailSettingsView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Set the instance SMTP settings",
+        "tags": [
+          "Email"
+        ],
+        "x-parley-caller": "instance_admin"
+      }
+    },
+    "/v1/admin/email-settings/test": {
+      "post": {
+        "description": "The answer has the result and one next action.",
+        "operationId": "testInstanceEmailSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailTestInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderTest"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Send a test email with the instance SMTP settings",
+        "tags": [
+          "Email"
         ],
         "x-parley-caller": "instance_admin"
       }
@@ -11785,6 +12197,224 @@
           "Notifications"
         ],
         "x-parley-caller": "user"
+      }
+    },
+    "/v1/email-settings": {
+      "delete": {
+        "operationId": "deleteEmailSettings",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Delete the app's SMTP override",
+        "tags": [
+          "Email"
+        ],
+        "x-parley-caller": "server"
+      },
+      "get": {
+        "operationId": "getEmailSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailSettingsView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Read the app's SMTP override without the password",
+        "tags": [
+          "Email"
+        ],
+        "x-parley-caller": "server"
+      },
+      "put": {
+        "description": "Fields that the body leaves out keep their value. A change clears the last test result. The host must pass the outbound guard: no private, loopback or metadata address.",
+        "operationId": "setEmailSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailSettingsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailSettingsView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Set the app's SMTP override",
+        "tags": [
+          "Email"
+        ],
+        "x-parley-caller": "server"
+      }
+    },
+    "/v1/email-settings/test": {
+      "post": {
+        "description": "The answer has the result and one next action.",
+        "operationId": "testEmailSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailTestInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderTest"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Send a test email with the app's SMTP override",
+        "tags": [
+          "Email"
+        ],
+        "x-parley-caller": "server"
+      }
+    },
+    "/v1/email/unsubscribe": {
+      "post": {
+        "description": "Mail clients send this POST from the List-Unsubscribe header. The token in the link names the app and the user.",
+        "operationId": "unsubscribeEmail",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 2048,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [],
+        "summary": "Turn email digests off with the signed link of a digest (RFC 8058 one-click)",
+        "tags": [
+          "Email"
+        ],
+        "x-parley-caller": "public"
       }
     },
     "/v1/erasure-requests": {

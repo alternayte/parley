@@ -1,0 +1,57 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/EmailSettingsBody.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "digest_delay_min": {
+      "description": "Minutes that a message waits unread before a digest; default 30",
+      "format": "int64",
+      "maximum": 1440,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "from": {
+      "description": "The sender, such as Acme \u003cchat@acme.test\u003e. Required the first time.",
+      "maxLength": 320,
+      "type": "string"
+    },
+    "host": {
+      "description": "The SMTP server. Required the first time.",
+      "maxLength": 253,
+      "type": "string"
+    },
+    "password": {
+      "description": "Write only",
+      "maxLength": 1024,
+      "type": "string"
+    },
+    "port": {
+      "description": "Default 587 for starttls, 465 for tls, 25 for none",
+      "format": "int64",
+      "maximum": 65535,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "tls": {
+      "description": "Default starttls",
+      "enum": [
+        "starttls",
+        "tls",
+        "none"
+      ],
+      "type": "string"
+    },
+    "username": {
+      "maxLength": 255,
+      "type": "string"
+    }
+  },
+  "type": "object"
+}

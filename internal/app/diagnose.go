@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
@@ -13,6 +14,7 @@ import (
 	"github.com/alternayte/drel"
 	"github.com/google/uuid"
 
+	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/db"
 	"github.com/alternayte/parley/internal/delivery"
 	"github.com/alternayte/parley/internal/events"
@@ -44,6 +46,10 @@ type DiagnoseInput struct {
 	StoreErr    error
 	QueueBoxURL string
 	HTTP        *http.Client
+	// Keys opens the instance SMTP settings; nil when the master key did not load.
+	Keys *apps.Keyring
+	// RootCAs are the roots of the SMTP check (system roots and PARLEY_EXTRA_CA_FILE).
+	RootCAs *x509.CertPool
 }
 
 // Diagnose runs every check of §17 and reports pass or fail with a reason for each.
@@ -102,6 +108,13 @@ func Diagnose(ctx context.Context, in DiagnoseInput) *Diagnosis {
 			return nil
 		}))
 		add("dispatch_cursors", checkCursors(ctx, d))
+		if in.Keys == nil {
+			add("smtp", errors.New("the master key is needed to read the SMTP settings"))
+		} else {
+			add("smtp", delivery.CheckEmail(ctx, in.Keys, func(ctx context.Context, fn func(context.Context) error) error {
+				return d.InInstance(ctx, fn)
+			}, delivery.Mailer{RootCAs: in.RootCAs}))
+		}
 	}
 
 	add("queuebox", checkQueueBoxHealth(ctx, in.HTTP, in.QueueBoxURL))

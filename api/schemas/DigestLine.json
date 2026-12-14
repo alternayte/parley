@@ -1,0 +1,15 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "sender": {
+      "type": "string"
+    },
+    "text": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "text"
+  ],
+  "type": "object"
+}

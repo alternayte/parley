@@ -146,6 +146,26 @@ const (
 	DeviceViewKindWebpush DeviceViewKind = "webpush"
 )
 
+// Defines values for EmailSettingsBodyTls.
+const (
+	EmailSettingsBodyTlsNone     EmailSettingsBodyTls = "none"
+	EmailSettingsBodyTlsStarttls EmailSettingsBodyTls = "starttls"
+	EmailSettingsBodyTlsTls      EmailSettingsBodyTls = "tls"
+)
+
+// Defines values for EmailSettingsViewScope.
+const (
+	EmailSettingsViewScopeApp      EmailSettingsViewScope = "app"
+	EmailSettingsViewScopeInstance EmailSettingsViewScope = "instance"
+)
+
+// Defines values for EmailSettingsViewTls.
+const (
+	EmailSettingsViewTlsNone     EmailSettingsViewTls = "none"
+	EmailSettingsViewTlsStarttls EmailSettingsViewTls = "starttls"
+	EmailSettingsViewTlsTls      EmailSettingsViewTls = "tls"
+)
+
 // Defines values for ErasureViewMode.
 const (
 	ErasureViewModeAnonymize ErasureViewMode = "anonymize"
@@ -678,6 +698,7 @@ type BridgePayload struct {
 	Channel      *Channel      `json:"channel,omitempty"`
 	Cid          *string       `json:"cid,omitempty"`
 	CreatedAt    *time.Time    `json:"created_at,omitempty"`
+	Email        *EmailContent `json:"email,omitempty"`
 	EventId      int64         `json:"event_id"`
 	LastReadSeq  *int64        `json:"last_read_seq,omitempty"`
 	Member       *Member       `json:"member,omitempty"`
@@ -1194,6 +1215,28 @@ type Diagnosis struct {
 	Version        string  `json:"version"`
 }
 
+// DigestChannel defines model for DigestChannel.
+type DigestChannel struct {
+	Cid string `json:"cid"`
+
+	// Lines Up to 3 of the newest unread messages; none in content mode hidden
+	Lines  *[]DigestLine `json:"lines"`
+	Name   string        `json:"name"`
+	Unread int64         `json:"unread"`
+}
+
+// DigestContent defines model for DigestContent.
+type DigestContent struct {
+	Channels *[]DigestChannel `json:"channels"`
+	Unread   int64            `json:"unread"`
+}
+
+// DigestLine defines model for DigestLine.
+type DigestLine struct {
+	Sender *string `json:"sender,omitempty"`
+	Text   string  `json:"text"`
+}
+
 // EditInBody defines model for EditInBody.
 type EditInBody struct {
 	// Schema A URL to the JSON Schema for this object.
@@ -1206,6 +1249,77 @@ type EditInBody struct {
 	ConfirmNameGuard *bool       `json:"confirm_name_guard,omitempty"`
 	Custom           interface{} `json:"custom,omitempty"`
 	Text             *string     `json:"text,omitempty"`
+}
+
+// EmailContent defines model for EmailContent.
+type EmailContent struct {
+	Digest   DigestContent `json:"digest"`
+	DigestId string        `json:"digest_id"`
+	Html     string        `json:"html"`
+	Subject  string        `json:"subject"`
+	Text     string        `json:"text"`
+}
+
+// EmailSettingsBody defines model for EmailSettingsBody.
+type EmailSettingsBody struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string `json:"$schema,omitempty"`
+
+	// DigestDelayMin Minutes that a message waits unread before a digest; default 30
+	DigestDelayMin *int64 `json:"digest_delay_min,omitempty"`
+
+	// From The sender, such as Acme <chat@acme.test>. Required the first time.
+	From *string `json:"from,omitempty"`
+
+	// Host The SMTP server. Required the first time.
+	Host *string `json:"host,omitempty"`
+
+	// Password Write only
+	Password *string `json:"password,omitempty"`
+
+	// Port Default 587 for starttls, 465 for tls, 25 for none
+	Port *int64 `json:"port,omitempty"`
+
+	// Tls Default starttls
+	Tls      *EmailSettingsBodyTls `json:"tls,omitempty"`
+	Username *string               `json:"username,omitempty"`
+}
+
+// EmailSettingsBodyTls Default starttls
+type EmailSettingsBodyTls string
+
+// EmailSettingsView defines model for EmailSettingsView.
+type EmailSettingsView struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema         *string                `json:"$schema,omitempty"`
+	DigestDelayMin int64                  `json:"digest_delay_min"`
+	From           string                 `json:"from"`
+	Host           string                 `json:"host"`
+	PasswordSet    bool                   `json:"password_set"`
+	Port           int64                  `json:"port"`
+	Scope          EmailSettingsViewScope `json:"scope"`
+
+	// TestResult ok, or the error of the last test
+	TestResult *string              `json:"test_result,omitempty"`
+	TestedAt   *time.Time           `json:"tested_at,omitempty"`
+	Tls        EmailSettingsViewTls `json:"tls"`
+	UpdatedAt  time.Time            `json:"updated_at"`
+	Username   *string              `json:"username,omitempty"`
+}
+
+// EmailSettingsViewScope defines model for EmailSettingsView.Scope.
+type EmailSettingsViewScope string
+
+// EmailSettingsViewTls defines model for EmailSettingsView.Tls.
+type EmailSettingsViewTls string
+
+// EmailTestInBody defines model for EmailTestInBody.
+type EmailTestInBody struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string `json:"$schema,omitempty"`
+
+	// To The address that gets the test email
+	To openapi_types.Email `json:"to"`
 }
 
 // ErasureList defines model for ErasureList.
@@ -1269,6 +1383,7 @@ type Event struct {
 	Channel      *Channel      `json:"channel,omitempty"`
 	Cid          *string       `json:"cid,omitempty"`
 	CreatedAt    *time.Time    `json:"created_at,omitempty"`
+	Email        *EmailContent `json:"email,omitempty"`
 	LastReadSeq  *int64        `json:"last_read_seq,omitempty"`
 	Member       *Member       `json:"member,omitempty"`
 	Message      *Message      `json:"message,omitempty"`
@@ -2763,6 +2878,7 @@ type WebhookPayload struct {
 	Channel      *Channel      `json:"channel,omitempty"`
 	Cid          *string       `json:"cid,omitempty"`
 	CreatedAt    *time.Time    `json:"created_at,omitempty"`
+	Email        *EmailContent `json:"email,omitempty"`
 	EventId      int64         `json:"event_id"`
 	LastReadSeq  *int64        `json:"last_read_seq,omitempty"`
 	Member       *Member       `json:"member,omitempty"`
@@ -3028,6 +3144,11 @@ type UploadFileParams struct {
 	UserId *string `form:"user_id,omitempty" json:"user_id,omitempty"`
 }
 
+// UnsubscribeEmailParams defines parameters for UnsubscribeEmail.
+type UnsubscribeEmailParams struct {
+	Token string `form:"token" json:"token"`
+}
+
 // DownloadExportParams defines parameters for DownloadExport.
 type DownloadExportParams struct {
 	Expires *int64  `form:"expires,omitempty" json:"expires,omitempty"`
@@ -3184,6 +3305,12 @@ type UserDeleteVerifyJSONRequestBody UserDeleteVerifyJSONBody
 // ReplayDeliveriesJSONRequestBody defines body for ReplayDeliveries for application/json ContentType.
 type ReplayDeliveriesJSONRequestBody = ReplayBody
 
+// SetInstanceEmailSettingsJSONRequestBody defines body for SetInstanceEmailSettings for application/json ContentType.
+type SetInstanceEmailSettingsJSONRequestBody = EmailSettingsBody
+
+// TestInstanceEmailSettingsJSONRequestBody defines body for TestInstanceEmailSettings for application/json ContentType.
+type TestInstanceEmailSettingsJSONRequestBody = EmailTestInBody
+
 // UpdateInstanceSettingsJSONRequestBody defines body for UpdateInstanceSettings for application/json ContentType.
 type UpdateInstanceSettingsJSONRequestBody UpdateInstanceSettingsJSONBody
 
@@ -3270,6 +3397,12 @@ type PollDeviceLoginJSONRequestBody = DeviceTokenInBody
 
 // RegisterDeviceJSONRequestBody defines body for RegisterDevice for application/json ContentType.
 type RegisterDeviceJSONRequestBody = DeviceRegistration
+
+// SetEmailSettingsJSONRequestBody defines body for SetEmailSettings for application/json ContentType.
+type SetEmailSettingsJSONRequestBody = EmailSettingsBody
+
+// TestEmailSettingsJSONRequestBody defines body for TestEmailSettings for application/json ContentType.
+type TestEmailSettingsJSONRequestBody = EmailTestInBody
 
 // UpdateMessageJSONRequestBody defines body for UpdateMessage for application/json ContentType.
 type UpdateMessageJSONRequestBody = EditInBody
@@ -3543,6 +3676,22 @@ type ClientInterface interface {
 
 	ReplayDeliveries(ctx context.Context, body ReplayDeliveriesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DeleteInstanceEmailSettings request
+	DeleteInstanceEmailSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetInstanceEmailSettings request
+	GetInstanceEmailSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetInstanceEmailSettingsWithBody request with any body
+	SetInstanceEmailSettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	SetInstanceEmailSettings(ctx context.Context, body SetInstanceEmailSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TestInstanceEmailSettingsWithBody request with any body
+	TestInstanceEmailSettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	TestInstanceEmailSettings(ctx context.Context, body TestInstanceEmailSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetInstanceSettings request
 	GetInstanceSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -3789,6 +3938,25 @@ type ClientInterface interface {
 
 	// RemoveDevice request
 	RemoveDevice(ctx context.Context, deviceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteEmailSettings request
+	DeleteEmailSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetEmailSettings request
+	GetEmailSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetEmailSettingsWithBody request with any body
+	SetEmailSettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	SetEmailSettings(ctx context.Context, body SetEmailSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TestEmailSettingsWithBody request with any body
+	TestEmailSettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	TestEmailSettings(ctx context.Context, body TestEmailSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UnsubscribeEmail request
+	UnsubscribeEmail(ctx context.Context, params *UnsubscribeEmailParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListErasureRequests request
 	ListErasureRequests(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4622,6 +4790,78 @@ func (c *Client) ReplayDeliveriesWithBody(ctx context.Context, contentType strin
 
 func (c *Client) ReplayDeliveries(ctx context.Context, body ReplayDeliveriesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReplayDeliveriesRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeleteInstanceEmailSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteInstanceEmailSettingsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetInstanceEmailSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetInstanceEmailSettingsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SetInstanceEmailSettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetInstanceEmailSettingsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SetInstanceEmailSettings(ctx context.Context, body SetInstanceEmailSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetInstanceEmailSettingsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) TestInstanceEmailSettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTestInstanceEmailSettingsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) TestInstanceEmailSettings(ctx context.Context, body TestInstanceEmailSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTestInstanceEmailSettingsRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -5726,6 +5966,90 @@ func (c *Client) RegisterDevice(ctx context.Context, body RegisterDeviceJSONRequ
 
 func (c *Client) RemoveDevice(ctx context.Context, deviceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRemoveDeviceRequest(c.Server, deviceId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeleteEmailSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteEmailSettingsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetEmailSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetEmailSettingsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SetEmailSettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetEmailSettingsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SetEmailSettings(ctx context.Context, body SetEmailSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetEmailSettingsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) TestEmailSettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTestEmailSettingsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) TestEmailSettings(ctx context.Context, body TestEmailSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTestEmailSettingsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) UnsubscribeEmail(ctx context.Context, params *UnsubscribeEmailParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUnsubscribeEmailRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -7857,6 +8181,140 @@ func NewReplayDeliveriesRequestWithBody(server string, contentType string, body 
 	}
 
 	operationPath := fmt.Sprintf("/v1/admin/deliveries/replay")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteInstanceEmailSettingsRequest generates requests for DeleteInstanceEmailSettings
+func NewDeleteInstanceEmailSettingsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/admin/email-settings")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetInstanceEmailSettingsRequest generates requests for GetInstanceEmailSettings
+func NewGetInstanceEmailSettingsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/admin/email-settings")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetInstanceEmailSettingsRequest calls the generic SetInstanceEmailSettings builder with application/json body
+func NewSetInstanceEmailSettingsRequest(server string, body SetInstanceEmailSettingsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetInstanceEmailSettingsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSetInstanceEmailSettingsRequestWithBody generates requests for SetInstanceEmailSettings with any type of body
+func NewSetInstanceEmailSettingsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/admin/email-settings")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PUT", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewTestInstanceEmailSettingsRequest calls the generic TestInstanceEmailSettings builder with application/json body
+func NewTestInstanceEmailSettingsRequest(server string, body TestInstanceEmailSettingsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewTestInstanceEmailSettingsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewTestInstanceEmailSettingsRequestWithBody generates requests for TestInstanceEmailSettings with any type of body
+func NewTestInstanceEmailSettingsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/admin/email-settings/test")
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -10829,6 +11287,185 @@ func NewRemoveDeviceRequest(server string, deviceId openapi_types.UUID) (*http.R
 	}
 
 	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteEmailSettingsRequest generates requests for DeleteEmailSettings
+func NewDeleteEmailSettingsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/email-settings")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetEmailSettingsRequest generates requests for GetEmailSettings
+func NewGetEmailSettingsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/email-settings")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetEmailSettingsRequest calls the generic SetEmailSettings builder with application/json body
+func NewSetEmailSettingsRequest(server string, body SetEmailSettingsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetEmailSettingsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSetEmailSettingsRequestWithBody generates requests for SetEmailSettings with any type of body
+func NewSetEmailSettingsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/email-settings")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PUT", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewTestEmailSettingsRequest calls the generic TestEmailSettings builder with application/json body
+func NewTestEmailSettingsRequest(server string, body TestEmailSettingsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewTestEmailSettingsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewTestEmailSettingsRequestWithBody generates requests for TestEmailSettings with any type of body
+func NewTestEmailSettingsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/email-settings/test")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewUnsubscribeEmailRequest generates requests for UnsubscribeEmail
+func NewUnsubscribeEmailRequest(server string, params *UnsubscribeEmailParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/email/unsubscribe")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if queryFrag, err := runtime.StyleParamWithLocation("form", false, "token", runtime.ParamLocationQuery, params.Token); err != nil {
+			return nil, err
+		} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+			return nil, err
+		} else {
+			for k, v := range parsed {
+				for _, v2 := range v {
+					queryValues.Add(k, v2)
+				}
+			}
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -13834,6 +14471,22 @@ type ClientWithResponsesInterface interface {
 
 	ReplayDeliveriesWithResponse(ctx context.Context, body ReplayDeliveriesJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplayDeliveriesResponse, error)
 
+	// DeleteInstanceEmailSettingsWithResponse request
+	DeleteInstanceEmailSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DeleteInstanceEmailSettingsResponse, error)
+
+	// GetInstanceEmailSettingsWithResponse request
+	GetInstanceEmailSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInstanceEmailSettingsResponse, error)
+
+	// SetInstanceEmailSettingsWithBodyWithResponse request with any body
+	SetInstanceEmailSettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetInstanceEmailSettingsResponse, error)
+
+	SetInstanceEmailSettingsWithResponse(ctx context.Context, body SetInstanceEmailSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetInstanceEmailSettingsResponse, error)
+
+	// TestInstanceEmailSettingsWithBodyWithResponse request with any body
+	TestInstanceEmailSettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TestInstanceEmailSettingsResponse, error)
+
+	TestInstanceEmailSettingsWithResponse(ctx context.Context, body TestInstanceEmailSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*TestInstanceEmailSettingsResponse, error)
+
 	// GetInstanceSettingsWithResponse request
 	GetInstanceSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInstanceSettingsResponse, error)
 
@@ -14080,6 +14733,25 @@ type ClientWithResponsesInterface interface {
 
 	// RemoveDeviceWithResponse request
 	RemoveDeviceWithResponse(ctx context.Context, deviceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*RemoveDeviceResponse, error)
+
+	// DeleteEmailSettingsWithResponse request
+	DeleteEmailSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DeleteEmailSettingsResponse, error)
+
+	// GetEmailSettingsWithResponse request
+	GetEmailSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetEmailSettingsResponse, error)
+
+	// SetEmailSettingsWithBodyWithResponse request with any body
+	SetEmailSettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetEmailSettingsResponse, error)
+
+	SetEmailSettingsWithResponse(ctx context.Context, body SetEmailSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetEmailSettingsResponse, error)
+
+	// TestEmailSettingsWithBodyWithResponse request with any body
+	TestEmailSettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TestEmailSettingsResponse, error)
+
+	TestEmailSettingsWithResponse(ctx context.Context, body TestEmailSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*TestEmailSettingsResponse, error)
+
+	// UnsubscribeEmailWithResponse request
+	UnsubscribeEmailWithResponse(ctx context.Context, params *UnsubscribeEmailParams, reqEditors ...RequestEditorFn) (*UnsubscribeEmailResponse, error)
 
 	// ListErasureRequestsWithResponse request
 	ListErasureRequestsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListErasureRequestsResponse, error)
@@ -15051,6 +15723,97 @@ func (r ReplayDeliveriesResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r ReplayDeliveriesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type DeleteInstanceEmailSettingsResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteInstanceEmailSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteInstanceEmailSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetInstanceEmailSettingsResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *EmailSettingsView
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r GetInstanceEmailSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetInstanceEmailSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type SetInstanceEmailSettingsResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *EmailSettingsView
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r SetInstanceEmailSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetInstanceEmailSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type TestInstanceEmailSettingsResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *ProviderTest
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r TestInstanceEmailSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TestInstanceEmailSettingsResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -16487,6 +17250,119 @@ func (r RemoveDeviceResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r RemoveDeviceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type DeleteEmailSettingsResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteEmailSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteEmailSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetEmailSettingsResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *EmailSettingsView
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r GetEmailSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetEmailSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type SetEmailSettingsResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *EmailSettingsView
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r SetEmailSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetEmailSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type TestEmailSettingsResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *ProviderTest
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r TestEmailSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TestEmailSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type UnsubscribeEmailResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r UnsubscribeEmailResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UnsubscribeEmailResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -18405,6 +19281,58 @@ func (c *ClientWithResponses) ReplayDeliveriesWithResponse(ctx context.Context, 
 	return ParseReplayDeliveriesResponse(rsp)
 }
 
+// DeleteInstanceEmailSettingsWithResponse request returning *DeleteInstanceEmailSettingsResponse
+func (c *ClientWithResponses) DeleteInstanceEmailSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DeleteInstanceEmailSettingsResponse, error) {
+	rsp, err := c.DeleteInstanceEmailSettings(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteInstanceEmailSettingsResponse(rsp)
+}
+
+// GetInstanceEmailSettingsWithResponse request returning *GetInstanceEmailSettingsResponse
+func (c *ClientWithResponses) GetInstanceEmailSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInstanceEmailSettingsResponse, error) {
+	rsp, err := c.GetInstanceEmailSettings(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetInstanceEmailSettingsResponse(rsp)
+}
+
+// SetInstanceEmailSettingsWithBodyWithResponse request with arbitrary body returning *SetInstanceEmailSettingsResponse
+func (c *ClientWithResponses) SetInstanceEmailSettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetInstanceEmailSettingsResponse, error) {
+	rsp, err := c.SetInstanceEmailSettingsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetInstanceEmailSettingsResponse(rsp)
+}
+
+func (c *ClientWithResponses) SetInstanceEmailSettingsWithResponse(ctx context.Context, body SetInstanceEmailSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetInstanceEmailSettingsResponse, error) {
+	rsp, err := c.SetInstanceEmailSettings(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetInstanceEmailSettingsResponse(rsp)
+}
+
+// TestInstanceEmailSettingsWithBodyWithResponse request with arbitrary body returning *TestInstanceEmailSettingsResponse
+func (c *ClientWithResponses) TestInstanceEmailSettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TestInstanceEmailSettingsResponse, error) {
+	rsp, err := c.TestInstanceEmailSettingsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTestInstanceEmailSettingsResponse(rsp)
+}
+
+func (c *ClientWithResponses) TestInstanceEmailSettingsWithResponse(ctx context.Context, body TestInstanceEmailSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*TestInstanceEmailSettingsResponse, error) {
+	rsp, err := c.TestInstanceEmailSettings(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTestInstanceEmailSettingsResponse(rsp)
+}
+
 // GetInstanceSettingsWithResponse request returning *GetInstanceSettingsResponse
 func (c *ClientWithResponses) GetInstanceSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInstanceSettingsResponse, error) {
 	rsp, err := c.GetInstanceSettings(ctx, reqEditors...)
@@ -19202,6 +20130,67 @@ func (c *ClientWithResponses) RemoveDeviceWithResponse(ctx context.Context, devi
 		return nil, err
 	}
 	return ParseRemoveDeviceResponse(rsp)
+}
+
+// DeleteEmailSettingsWithResponse request returning *DeleteEmailSettingsResponse
+func (c *ClientWithResponses) DeleteEmailSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DeleteEmailSettingsResponse, error) {
+	rsp, err := c.DeleteEmailSettings(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteEmailSettingsResponse(rsp)
+}
+
+// GetEmailSettingsWithResponse request returning *GetEmailSettingsResponse
+func (c *ClientWithResponses) GetEmailSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetEmailSettingsResponse, error) {
+	rsp, err := c.GetEmailSettings(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetEmailSettingsResponse(rsp)
+}
+
+// SetEmailSettingsWithBodyWithResponse request with arbitrary body returning *SetEmailSettingsResponse
+func (c *ClientWithResponses) SetEmailSettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetEmailSettingsResponse, error) {
+	rsp, err := c.SetEmailSettingsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetEmailSettingsResponse(rsp)
+}
+
+func (c *ClientWithResponses) SetEmailSettingsWithResponse(ctx context.Context, body SetEmailSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetEmailSettingsResponse, error) {
+	rsp, err := c.SetEmailSettings(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetEmailSettingsResponse(rsp)
+}
+
+// TestEmailSettingsWithBodyWithResponse request with arbitrary body returning *TestEmailSettingsResponse
+func (c *ClientWithResponses) TestEmailSettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TestEmailSettingsResponse, error) {
+	rsp, err := c.TestEmailSettingsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTestEmailSettingsResponse(rsp)
+}
+
+func (c *ClientWithResponses) TestEmailSettingsWithResponse(ctx context.Context, body TestEmailSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*TestEmailSettingsResponse, error) {
+	rsp, err := c.TestEmailSettings(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTestEmailSettingsResponse(rsp)
+}
+
+// UnsubscribeEmailWithResponse request returning *UnsubscribeEmailResponse
+func (c *ClientWithResponses) UnsubscribeEmailWithResponse(ctx context.Context, params *UnsubscribeEmailParams, reqEditors ...RequestEditorFn) (*UnsubscribeEmailResponse, error) {
+	rsp, err := c.UnsubscribeEmail(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUnsubscribeEmailResponse(rsp)
 }
 
 // ListErasureRequestsWithResponse request returning *ListErasureRequestsResponse
@@ -21271,6 +22260,131 @@ func ParseReplayDeliveriesResponse(rsp *http.Response) (*ReplayDeliveriesRespons
 	return response, nil
 }
 
+// ParseDeleteInstanceEmailSettingsResponse parses an HTTP response from a DeleteInstanceEmailSettingsWithResponse call
+func ParseDeleteInstanceEmailSettingsResponse(rsp *http.Response) (*DeleteInstanceEmailSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteInstanceEmailSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetInstanceEmailSettingsResponse parses an HTTP response from a GetInstanceEmailSettingsWithResponse call
+func ParseGetInstanceEmailSettingsResponse(rsp *http.Response) (*GetInstanceEmailSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetInstanceEmailSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest EmailSettingsView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetInstanceEmailSettingsResponse parses an HTTP response from a SetInstanceEmailSettingsWithResponse call
+func ParseSetInstanceEmailSettingsResponse(rsp *http.Response) (*SetInstanceEmailSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetInstanceEmailSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest EmailSettingsView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTestInstanceEmailSettingsResponse parses an HTTP response from a TestInstanceEmailSettingsWithResponse call
+func ParseTestInstanceEmailSettingsResponse(rsp *http.Response) (*TestInstanceEmailSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TestInstanceEmailSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProviderTest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetInstanceSettingsResponse parses an HTTP response from a GetInstanceSettingsWithResponse call
 func ParseGetInstanceSettingsResponse(rsp *http.Response) (*GetInstanceSettingsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -23230,6 +24344,157 @@ func ParseRemoveDeviceResponse(rsp *http.Response) (*RemoveDeviceResponse, error
 	}
 
 	response := &RemoveDeviceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteEmailSettingsResponse parses an HTTP response from a DeleteEmailSettingsWithResponse call
+func ParseDeleteEmailSettingsResponse(rsp *http.Response) (*DeleteEmailSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteEmailSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetEmailSettingsResponse parses an HTTP response from a GetEmailSettingsWithResponse call
+func ParseGetEmailSettingsResponse(rsp *http.Response) (*GetEmailSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetEmailSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest EmailSettingsView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetEmailSettingsResponse parses an HTTP response from a SetEmailSettingsWithResponse call
+func ParseSetEmailSettingsResponse(rsp *http.Response) (*SetEmailSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetEmailSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest EmailSettingsView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTestEmailSettingsResponse parses an HTTP response from a TestEmailSettingsWithResponse call
+func ParseTestEmailSettingsResponse(rsp *http.Response) (*TestEmailSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TestEmailSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProviderTest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUnsubscribeEmailResponse parses an HTTP response from a UnsubscribeEmailWithResponse call
+func ParseUnsubscribeEmailResponse(rsp *http.Response) (*UnsubscribeEmailResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UnsubscribeEmailResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

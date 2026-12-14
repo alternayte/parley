@@ -25,6 +25,10 @@
       "format": "date-time",
       "type": "string"
     },
+    "email": {
+      "$ref": "#/components/schemas/EmailContent",
+      "description": "notification.email_requested: the rendered digest"
+    },
     "last_read_seq": {
       "format": "int64",
       "type": "integer"

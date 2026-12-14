@@ -1,0 +1,23 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "channels": {
+      "items": {
+        "$ref": "#/components/schemas/DigestChannel"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "unread": {
+      "format": "int64",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "unread",
+    "channels"
+  ],
+  "type": "object"
+}

@@ -1,0 +1,72 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/EmailSettingsView.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "digest_delay_min": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "from": {
+      "type": "string"
+    },
+    "host": {
+      "type": "string"
+    },
+    "password_set": {
+      "type": "boolean"
+    },
+    "port": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "scope": {
+      "enum": [
+        "instance",
+        "app"
+      ],
+      "type": "string"
+    },
+    "test_result": {
+      "description": "ok, or the error of the last test",
+      "type": "string"
+    },
+    "tested_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "tls": {
+      "enum": [
+        "starttls",
+        "tls",
+        "none"
+      ],
+      "type": "string"
+    },
+    "updated_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "username": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "scope",
+    "host",
+    "port",
+    "password_set",
+    "tls",
+    "from",
+    "digest_delay_min",
+    "updated_at"
+  ],
+  "type": "object"
+}

@@ -165,6 +165,10 @@ export type BridgePayload = {
     channel?: Channel;
     cid?: string;
     created_at?: string;
+    /**
+     * notification.email_requested: the rendered digest
+     */
+    email?: EmailContent;
     event_id: number;
     last_read_seq?: number;
     member?: Member;
@@ -746,6 +750,26 @@ export type Diagnosis = {
     version: string;
 };
 
+export type DigestChannel = {
+    cid: string;
+    /**
+     * Up to 3 of the newest unread messages; none in content mode hidden
+     */
+    lines: Array<DigestLine> | null;
+    name: string;
+    unread: number;
+};
+
+export type DigestContent = {
+    channels: Array<DigestChannel> | null;
+    unread: number;
+};
+
+export type DigestLine = {
+    sender?: string;
+    text: string;
+};
+
 export type EditInBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -761,6 +785,78 @@ export type EditInBody = {
     confirm_name_guard?: boolean;
     custom?: unknown;
     text?: string;
+};
+
+export type EmailContent = {
+    digest: DigestContent;
+    digest_id: string;
+    html: string;
+    subject: string;
+    text: string;
+};
+
+export type EmailSettingsBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Minutes that a message waits unread before a digest; default 30
+     */
+    digest_delay_min?: number;
+    /**
+     * The sender, such as Acme <chat@acme.test>. Required the first time.
+     */
+    from?: string;
+    /**
+     * The SMTP server. Required the first time.
+     */
+    host?: string;
+    /**
+     * Write only
+     */
+    password?: string;
+    /**
+     * Default 587 for starttls, 465 for tls, 25 for none
+     */
+    port?: number;
+    /**
+     * Default starttls
+     */
+    tls?: 'starttls' | 'tls' | 'none';
+    username?: string;
+};
+
+export type EmailSettingsView = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    digest_delay_min: number;
+    from: string;
+    host: string;
+    password_set: boolean;
+    port: number;
+    scope: 'instance' | 'app';
+    /**
+     * ok, or the error of the last test
+     */
+    test_result?: string;
+    tested_at?: string;
+    tls: 'starttls' | 'tls' | 'none';
+    updated_at: string;
+    username?: string;
+};
+
+export type EmailTestInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * The address that gets the test email
+     */
+    to: string;
 };
 
 export type ErasureList = {
@@ -827,6 +923,10 @@ export type Event = {
     channel?: Channel;
     cid?: string;
     created_at?: string;
+    /**
+     * notification.email_requested: the rendered digest
+     */
+    email?: EmailContent;
     last_read_seq?: number;
     member?: Member;
     message?: Message;
@@ -2362,6 +2462,10 @@ export type WebhookPayload = {
     channel?: Channel;
     cid?: string;
     created_at?: string;
+    /**
+     * notification.email_requested: the rendered digest
+     */
+    email?: EmailContent;
     event_id: number;
     last_read_seq?: number;
     member?: Member;
@@ -2518,6 +2622,10 @@ export type BridgePayloadWritable = {
     channel?: ChannelWritable;
     cid?: string;
     created_at?: string;
+    /**
+     * notification.email_requested: the rendered digest
+     */
+    email?: EmailContent;
     event_id: number;
     last_read_seq?: number;
     member?: MemberWritable;
@@ -2895,6 +3003,58 @@ export type EditInBodyWritable = {
     text?: string;
 };
 
+export type EmailSettingsBodyWritable = {
+    /**
+     * Minutes that a message waits unread before a digest; default 30
+     */
+    digest_delay_min?: number;
+    /**
+     * The sender, such as Acme <chat@acme.test>. Required the first time.
+     */
+    from?: string;
+    /**
+     * The SMTP server. Required the first time.
+     */
+    host?: string;
+    /**
+     * Write only
+     */
+    password?: string;
+    /**
+     * Default 587 for starttls, 465 for tls, 25 for none
+     */
+    port?: number;
+    /**
+     * Default starttls
+     */
+    tls?: 'starttls' | 'tls' | 'none';
+    username?: string;
+};
+
+export type EmailSettingsViewWritable = {
+    digest_delay_min: number;
+    from: string;
+    host: string;
+    password_set: boolean;
+    port: number;
+    scope: 'instance' | 'app';
+    /**
+     * ok, or the error of the last test
+     */
+    test_result?: string;
+    tested_at?: string;
+    tls: 'starttls' | 'tls' | 'none';
+    updated_at: string;
+    username?: string;
+};
+
+export type EmailTestInBodyWritable = {
+    /**
+     * The address that gets the test email
+     */
+    to: string;
+};
+
 export type ErasureListWritable = {
     requests: Array<ErasureViewWritable> | null;
 };
@@ -2929,6 +3089,10 @@ export type EventWritable = {
     channel?: ChannelWritable;
     cid?: string;
     created_at?: string;
+    /**
+     * notification.email_requested: the rendered digest
+     */
+    email?: EmailContent;
     last_read_seq?: number;
     member?: MemberWritable;
     message?: MessageWritable;
@@ -3759,6 +3923,10 @@ export type WebhookPayloadWritable = {
     channel?: ChannelWritable;
     cid?: string;
     created_at?: string;
+    /**
+     * notification.email_requested: the rendered digest
+     */
+    email?: EmailContent;
     event_id: number;
     last_read_seq?: number;
     member?: MemberWritable;
@@ -4818,6 +4986,106 @@ export type ReplayDeliveriesResponses = {
 };
 
 export type ReplayDeliveriesResponse = ReplayDeliveriesResponses[keyof ReplayDeliveriesResponses];
+
+export type DeleteInstanceEmailSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/email-settings';
+};
+
+export type DeleteInstanceEmailSettingsErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type DeleteInstanceEmailSettingsError = DeleteInstanceEmailSettingsErrors[keyof DeleteInstanceEmailSettingsErrors];
+
+export type DeleteInstanceEmailSettingsResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteInstanceEmailSettingsResponse = DeleteInstanceEmailSettingsResponses[keyof DeleteInstanceEmailSettingsResponses];
+
+export type GetInstanceEmailSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/email-settings';
+};
+
+export type GetInstanceEmailSettingsErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetInstanceEmailSettingsError = GetInstanceEmailSettingsErrors[keyof GetInstanceEmailSettingsErrors];
+
+export type GetInstanceEmailSettingsResponses = {
+    /**
+     * OK
+     */
+    200: EmailSettingsView;
+};
+
+export type GetInstanceEmailSettingsResponse = GetInstanceEmailSettingsResponses[keyof GetInstanceEmailSettingsResponses];
+
+export type SetInstanceEmailSettingsData = {
+    body: EmailSettingsBodyWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/email-settings';
+};
+
+export type SetInstanceEmailSettingsErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type SetInstanceEmailSettingsError = SetInstanceEmailSettingsErrors[keyof SetInstanceEmailSettingsErrors];
+
+export type SetInstanceEmailSettingsResponses = {
+    /**
+     * OK
+     */
+    200: EmailSettingsView;
+};
+
+export type SetInstanceEmailSettingsResponse = SetInstanceEmailSettingsResponses[keyof SetInstanceEmailSettingsResponses];
+
+export type TestInstanceEmailSettingsData = {
+    body: EmailTestInBodyWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/email-settings/test';
+};
+
+export type TestInstanceEmailSettingsErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type TestInstanceEmailSettingsError = TestInstanceEmailSettingsErrors[keyof TestInstanceEmailSettingsErrors];
+
+export type TestInstanceEmailSettingsResponses = {
+    /**
+     * OK
+     */
+    200: ProviderTest;
+};
+
+export type TestInstanceEmailSettingsResponse = TestInstanceEmailSettingsResponses[keyof TestInstanceEmailSettingsResponses];
 
 export type GetInstanceSettingsData = {
     body?: never;
@@ -6587,6 +6855,133 @@ export type RemoveDeviceResponses = {
 };
 
 export type RemoveDeviceResponse = RemoveDeviceResponses[keyof RemoveDeviceResponses];
+
+export type DeleteEmailSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/email-settings';
+};
+
+export type DeleteEmailSettingsErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type DeleteEmailSettingsError = DeleteEmailSettingsErrors[keyof DeleteEmailSettingsErrors];
+
+export type DeleteEmailSettingsResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteEmailSettingsResponse = DeleteEmailSettingsResponses[keyof DeleteEmailSettingsResponses];
+
+export type GetEmailSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/email-settings';
+};
+
+export type GetEmailSettingsErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetEmailSettingsError = GetEmailSettingsErrors[keyof GetEmailSettingsErrors];
+
+export type GetEmailSettingsResponses = {
+    /**
+     * OK
+     */
+    200: EmailSettingsView;
+};
+
+export type GetEmailSettingsResponse = GetEmailSettingsResponses[keyof GetEmailSettingsResponses];
+
+export type SetEmailSettingsData = {
+    body: EmailSettingsBodyWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/email-settings';
+};
+
+export type SetEmailSettingsErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type SetEmailSettingsError = SetEmailSettingsErrors[keyof SetEmailSettingsErrors];
+
+export type SetEmailSettingsResponses = {
+    /**
+     * OK
+     */
+    200: EmailSettingsView;
+};
+
+export type SetEmailSettingsResponse = SetEmailSettingsResponses[keyof SetEmailSettingsResponses];
+
+export type TestEmailSettingsData = {
+    body: EmailTestInBodyWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/email-settings/test';
+};
+
+export type TestEmailSettingsErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type TestEmailSettingsError = TestEmailSettingsErrors[keyof TestEmailSettingsErrors];
+
+export type TestEmailSettingsResponses = {
+    /**
+     * OK
+     */
+    200: ProviderTest;
+};
+
+export type TestEmailSettingsResponse = TestEmailSettingsResponses[keyof TestEmailSettingsResponses];
+
+export type UnsubscribeEmailData = {
+    body?: never;
+    path?: never;
+    query: {
+        token: string;
+    };
+    url: '/v1/email/unsubscribe';
+};
+
+export type UnsubscribeEmailErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type UnsubscribeEmailError = UnsubscribeEmailErrors[keyof UnsubscribeEmailErrors];
+
+export type UnsubscribeEmailResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type UnsubscribeEmailResponse = UnsubscribeEmailResponses[keyof UnsubscribeEmailResponses];
 
 export type ListErasureRequestsData = {
     body?: never;

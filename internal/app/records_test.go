@@ -22,6 +22,7 @@ import (
 
 	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/dashboard"
+	"github.com/alternayte/parley/internal/db/dbtest"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/privacy"
 	"github.com/alternayte/parley/internal/records"
@@ -581,7 +582,9 @@ var afterErasure = map[string]bool{"event_log": true, "audit_log": true, "idempo
 
 func TestSCN_OPS_006_PrivacyOperations(t *testing.T) {
 	t.Parallel()
-	rf := newReviewFixture(t)
+	fk := newPushFakes(t)
+	rf := newReviewFixture(t, fk.tune)
+	fk.providers(t, rf.Server)
 	srv := rf.Server
 	app := rf.Acme.ID()
 	srv.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": "messaging", "id": "pv", "members": []map[string]any{
@@ -599,6 +602,20 @@ func TestSCN_OPS_006_PrivacyOperations(t *testing.T) {
 	srv.must(http.StatusOK, "PUT", "/v1/users/"+string(ben)+"/contacts", map[string]any{"user_ids": []string{string(ana)}})
 	rf.user(t, ana).must(http.StatusNoContent, "POST", "/v1/blocks", map[string]any{"user_id": string(rex)})
 	rf.user(t, ana).must(http.StatusNoContent, "POST", "/v1/mutes", map[string]any{"user_id": string(ben)})
+	// S6: a notification, a device and a push row that waits in the outbox (QueueBox is not running yet).
+	srv.must(http.StatusCreated, "POST", "/v1/notifications", map[string]any{"user_ids": []string{string(ben)}, "category": "orders", "title": "Shipped"})
+	benC.must(http.StatusCreated, "POST", "/v1/devices", map[string]any{"kind": "fcm", "token": "fcm-ben-ops"})
+	rexC.must(http.StatusOK, "POST", "/v1/channels/messaging/pv/messages", map[string]any{"text": "for ben's phone"})
+	outbox := dbtest.Conn(t, rf.DBT.AdminDSN)
+	pushRows := func(state string) int {
+		var n int
+		if err := outbox.QueryRow(context.Background(), `SELECT count(*) FROM queuebox.outbox WHERE topic = 'deliver.push'
+			AND key = $1 AND state = $2`, "push:"+app.String()+":"+string(ben), state).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	waitUntil(t, 10*time.Second, func() bool { return pushRows("pending") >= 2 }, "ben's push rows wait in the outbox")
 
 	// The export before the delete holds all of ben's data.
 	_, files := exportFiles(t, srv, "/v1/users/"+string(ben)+"/export", nil)
@@ -627,6 +644,13 @@ func TestSCN_OPS_006_PrivacyOperations(t *testing.T) {
 		t.Error("ben's upload object remains")
 	}
 	checkProblem(t, srv.do("GET", "/v1/messages/"+benMsg, nil), http.StatusNotFound, "not_found")
+	// The pending push rows deliver nothing once QueueBox runs.
+	_, port := testkit.ListenAll(t, rf.N.S.Deliverer)
+	testkit.StartQueueBox(t, rf.DBT, testkit.HostURL(port), testDeliverToken, nil)
+	waitUntil(t, time.Minute, func() bool { return pushRows("pending") == 0 }, "QueueBox handles ben's push rows")
+	if d := fk.FCM.Deliveries(); len(d) != 0 {
+		t.Fatalf("a push reached the deleted user's device: %+v", d)
+	}
 
 	if er := srv.must(http.StatusOK, "DELETE", "/v1/users/"+string(rex)+"?mode=anonymize", nil).JSON(t); er["status"] != "done" {
 		t.Fatalf("anonymize %v", er)

@@ -316,6 +316,8 @@ func eventsFor(ctx context.Context, keys *apps.Keyring, r events.Row, viewers []
 			}
 		case events.NotificationPushRequested:
 			return pushRequested(ctx, keys, r, base, viewers, put)
+		case events.NotificationEmailRequested:
+			return emailRequested(ctx, keys, r, base, viewers, put)
 		case events.UserUpdated, events.UserDeleted, events.UserPresenceChanged:
 			profiles, err := channels.Profiles(ctx, r.AppID, []ids.UserID{ids.UserID(r.UserID)})
 			if err != nil {
@@ -401,6 +403,31 @@ func pushRequested(ctx context.Context, keys *apps.Keyring, r events.Row, base E
 		return err
 	}
 	e.Badge = &badge
+	for _, v := range viewers {
+		if v.Server {
+			if err := put(v, e); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// emailRequested renders a delegate digest (§13.4) for full backends only, through the resolver for the recipient
+// at send time. Nothing renders when nothing is unread now.
+func emailRequested(ctx context.Context, keys *apps.Keyring, r events.Row, base Event, viewers []Viewer, put func(Viewer, Event) error) error {
+	recipient := ids.UserID(r.Refs["recipient"])
+	d, err := Digest(ctx, keys, r.AppID, recipient)
+	if err != nil || len(d.Channels) == 0 {
+		return err
+	}
+	subject, text, html, err := DigestMessage(d, "")
+	if err != nil {
+		return err
+	}
+	e := base
+	e.Recipient = string(recipient)
+	e.Email = &EmailContent{DigestID: r.Refs["digest_id"], Subject: subject, Text: text, HTML: html, Digest: d}
 	for _, v := range viewers {
 		if v.Server {
 			if err := put(v, e); err != nil {

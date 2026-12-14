@@ -124,13 +124,10 @@ func requestPush(ctx context.Context, mode string, r events.Row, user ids.UserID
 
 // pushForMessage writes the pushes of a new message (§13.2): to members who can see it, are offline, have not muted
 // the channel or the sender, and whose notify level matches. A member in the throttle window gets a badge update.
+// The same members are marked due an email digest.
 func pushForMessage(ctx context.Context, keys *apps.Keyring, r events.Row, msg *messages.Message, sender ids.UserID, skip []string, window time.Duration) (int, error) {
 	if msg.Silent {
 		return 0, nil
-	}
-	mode, err := pushMode(ctx, r.AppID)
-	if err != nil || mode == ModeOff {
-		return 0, err
 	}
 	cands, err := channels.PushCandidates(ctx, r.AppID, ids.CID(r.CID), sender, msg.Audience, skip)
 	if err != nil {
@@ -163,9 +160,27 @@ func pushForMessage(ctx context.Context, keys *apps.Keyring, r events.Row, msg *
 			})
 		}
 	}
-	if list, err = pushTargets(ctx, r.AppID, list, notifications.CategoryMessages); err != nil {
+	if len(list) == 0 {
+		return 0, nil
+	}
+	conn, err := users.Connected(ctx, r.AppID, list)
+	if err != nil {
 		return 0, err
 	}
+	list = slices.DeleteFunc(list, func(u ids.UserID) bool { return conn[u] })
+	// The offline recipients are due an email digest unless a socket of theirs opens first (§13.3).
+	if err := notifications.MarkPending(ctx, r.AppID, list, r.CreatedAt); err != nil {
+		return 0, err
+	}
+	mode, err := pushMode(ctx, r.AppID)
+	if err != nil || mode == ModeOff || len(list) == 0 {
+		return 0, err
+	}
+	off, err := notifications.Off(ctx, r.AppID, list, notifications.CategoryMessages, "push")
+	if err != nil {
+		return 0, err
+	}
+	list = slices.DeleteFunc(list, func(u ids.UserID) bool { return off[u] })
 	if mode == ModeBuiltin {
 		if list, err = withDevices(ctx, r.AppID, list); err != nil {
 			return 0, err
@@ -209,4 +224,13 @@ func pushForNotification(ctx context.Context, r events.Row) (int, error) {
 		return 0, err
 	}
 	return 1, requestPush(ctx, mode, r, n.UserID, false)
+}
+
+// ForgetUser removes the push throttle rows of a user (§16): they name the user and serve no purpose after an
+// erasure. Pending push rows find no user at send time and deliver nothing.
+func ForgetUser(ctx context.Context, appID uuid.UUID, user ids.UserID) error {
+	if _, err := drel.MustFromContext(ctx).Exec(ctx, `DELETE FROM push_state WHERE app_id = $1 AND user_id = $2`, appID, string(user)); err != nil {
+		return fmt.Errorf("forget push state: %w", err)
+	}
+	return nil
 }

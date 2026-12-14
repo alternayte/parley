@@ -20,6 +20,7 @@ import (
 	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/audit"
 	"github.com/alternayte/parley/internal/channels"
+	"github.com/alternayte/parley/internal/delivery"
 	"github.com/alternayte/parley/internal/events"
 	"github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/ids"
@@ -117,6 +118,9 @@ func DeleteUser(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, user i
 			if err := channels.RemoveUser(ctx, appID, user); err != nil {
 				return nil, nil, err
 			}
+			if err := delivery.ForgetUser(ctx, appID, user); err != nil {
+				return nil, nil, err
+			}
 			if err := notifications.Remove(ctx, appID, user); err != nil {
 				return nil, nil, err
 			}
@@ -135,6 +139,9 @@ func DeleteUser(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, user i
 				return nil, nil, err
 			}
 			if err := channels.AnonymizeUser(ctx, appID, user, tomb); err != nil {
+				return nil, nil, err
+			}
+			if err := delivery.ForgetUser(ctx, appID, user); err != nil {
 				return nil, nil, err
 			}
 			if err := notifications.Anonymize(ctx, appID, user, tomb); err != nil {

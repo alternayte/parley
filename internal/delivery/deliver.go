@@ -56,6 +56,8 @@ type Deliverer struct {
 	Log   *slog.Logger
 	// PerApp is the number of customer calls in flight per app on this node (default 4).
 	PerApp int
+	// PublicURL is the address of the API that links in emails use (PARLEY_PUBLIC_URL).
+	PublicURL string
 	// Schedule replaces RetrySchedule (tests).
 	Schedule []time.Duration
 	// Wait is the delay of a follow-up row when the app is at its limit (default 2 s).
@@ -141,6 +143,14 @@ func (d *Deliverer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		err = d.webhook(r.Context(), rowID, j)
+	case TopicEmail:
+		var j EmailJob
+		if err := json.Unmarshal(body, &j); err != nil || j.AppID == uuid.Nil || j.UserID == "" {
+			d.Log.Error("deliver: bad email payload", "row", rowID)
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		err = d.email(r.Context(), rowID, j)
 	case TopicPush:
 		var j PushJob
 		if err := json.Unmarshal(body, &j); err != nil || j.AppID == uuid.Nil || j.UserID == "" {

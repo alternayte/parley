@@ -135,7 +135,7 @@ func New(ctx context.Context, cfg Config, log *slog.Logger) (*Server, error) {
 	s.Listener.OnRelay = s.Hub.HandleRelay
 	s.Dispatcher = &delivery.Dispatcher{DB: d, Keys: s.Keys, Log: log, Wake: s.Listener.Subscribe()}
 	s.Deliverer = &delivery.Deliverer{DB: d, Keys: s.Keys, Guard: guard(),
-		Token: cfg.DeliverToken, Log: log, Results: s.Metrics.deliverResult,
+		Token: cfg.DeliverToken, Log: log, Results: s.Metrics.deliverResult, PublicURL: cfg.PublicURL,
 		Push: delivery.PushEnv{APNsURL: cfg.APNsURL, FCMURL: cfg.FCMURL, FCMTokenURL: cfg.FCMTokenURL,
 			Client: providerClient(roots, proxy), WebPushClient: guard().Client(10*time.Second, 0)}}
 	s.Hooks = &hooks.Caller{DB: d, Keys: s.Keys, Guard: guard(), Log: log,
@@ -221,6 +221,8 @@ func (s *Server) build() {
 			documentPayloads(api)
 		})
 		r.With(s.identify).Handle("/mcp", s.mcpHandler())
+		r.Get("/email/unsubscribe", s.unsubscribePageHandler)
+		r.Post("/email/unsubscribe", s.unsubscribePageHandler)
 		r.Handle("/*", s.dashboardHandler())
 		s.router = r
 	})

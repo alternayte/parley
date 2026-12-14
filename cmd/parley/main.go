@@ -34,6 +34,7 @@ import (
 	"github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/migrations"
+	"github.com/alternayte/parley/internal/outbound"
 	"github.com/alternayte/parley/internal/records"
 	"github.com/alternayte/parley/internal/records/export"
 )
@@ -264,7 +265,16 @@ func doctor(ctx context.Context, args []string) error {
 		return err
 	}
 	in := app.DiagnoseInput{QueueBoxURL: cfg.QueueBoxURL}
-	_, in.MasterKey = apps.LoadMasterKey(cfg.MasterKey, cfg.MasterKeyFile)
+	master, err := apps.LoadMasterKey(cfg.MasterKey, cfg.MasterKeyFile)
+	in.MasterKey = err
+	if err == nil {
+		if in.Keys, err = apps.NewKeyring(master); err != nil {
+			in.MasterKey = err
+		}
+	}
+	if in.RootCAs, err = outbound.RootPool(cfg.ExtraCAFile); err != nil {
+		return err
+	}
 	if cfg.DatabaseURL != "" {
 		if in.DB, in.DBErr = db.Open(ctx, cfg.DatabaseURL); in.DB != nil {
 			defer in.DB.Close()

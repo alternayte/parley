@@ -91,7 +91,13 @@ func TestSCN_CORE_010_SecretsEncryptedAndMasterRotation(t *testing.T) {
 		if _, err := users.RegisterDevice(ctx, svc.Keys, appID, "u1", users.DeviceFCM, device, ""); err != nil {
 			return err
 		}
-		plain = append(plain, ps.WebPush.PrivateKey, device)
+		smtpPass := "cnry-smtp-pass-41c9"
+		host, from, user := "smtp.acme.test", "chat@acme.test", "mailer"
+		if _, err := delivery.PutEmail(ctx, svc.Keys, &appID, delivery.EmailInput{Host: &host, From: &from, Username: &user, Password: &smtpPass}, nil, "admin@test"); err != nil {
+			return err
+		}
+		testkit.Secret("smtp password", smtpPass)
+		plain = append(plain, ps.WebPush.PrivateKey, device, smtpPass)
 		testkit.Secret("vapid private key", ps.WebPush.PrivateKey)
 		testkit.Secret("device token", device)
 		return nil
@@ -103,7 +109,7 @@ func TestSCN_CORE_010_SecretsEncryptedAndMasterRotation(t *testing.T) {
 	// The database holds only ciphertext: no column of any row holds a secret.
 	admin := dbtest.Conn(t, d.AdminDSN)
 	for _, table := range []string{"app_secrets", "data_keys", "apps", "settings_history", "webhooks", "hooks", "audit_log",
-		"push_providers", "devices"} {
+		"push_providers", "devices", "email_settings"} {
 		var dump string
 		if err := admin.QueryRow(ctx, `SELECT coalesce(string_agg(t::text, ' '), '') FROM parley.`+table+` t`).Scan(&dump); err != nil {
 			t.Fatal(err)
@@ -173,6 +179,9 @@ func TestSCN_CORE_010_SecretsEncryptedAndMasterRotation(t *testing.T) {
 		}
 		if ds, err := users.Devices(ctx, newKR, appID, "u1"); err != nil || len(ds) != 1 || ds[0].Token != plain[5] {
 			return fmt.Errorf("the device token after rotation: %v", err)
+		}
+		if es, err := delivery.GetEmail(ctx, newKR, &appID); err != nil || es.SMTP.Password != plain[6] {
+			return fmt.Errorf("the SMTP password after rotation: %v", err)
 		}
 		return nil
 	})

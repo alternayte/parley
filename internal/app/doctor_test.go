@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -26,9 +27,9 @@ func TestSCN_CORE_004_Doctor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	in := app.DiagnoseInput{DB: f.DB, Store: store, QueueBoxURL: qb.AdminURL, HTTP: &http.Client{Timeout: 2 * time.Second}}
+	in := app.DiagnoseInput{DB: f.DB, Store: store, QueueBoxURL: qb.AdminURL, HTTP: &http.Client{Timeout: 2 * time.Second}, Keys: f.Keys}
 	names := []string{"master_key", "database", "database_roles", "row_level_security", "migrations", "queuebox_schema",
-		"event_tailer", "dispatch_cursors", "queuebox", "object_store"}
+		"event_tailer", "dispatch_cursors", "queuebox", "object_store", "smtp"}
 	byName := func(d *app.Diagnosis) map[string]app.Check {
 		m := map[string]app.Check{}
 		for _, c := range d.Checks {
@@ -50,13 +51,26 @@ func TestSCN_CORE_004_Doctor(t *testing.T) {
 		}
 	})
 
-	t.Run("QueueBox down fails its check with a reason and the others pass", func(t *testing.T) {
+	t.Run("QueueBox down and SMTP on a closed port fail their checks with reasons and the others pass", func(t *testing.T) {
 		qb.Stop(t)
 		defer qb.Start(t)
+		host, from, tlsMode, port := "127.0.0.1", "chat@acme.test", "none", closedPort(t)
+		if err := f.DB.InInstance(ctx, func(ctx context.Context) error {
+			_, err := delivery.PutEmail(ctx, f.Keys, nil, delivery.EmailInput{Host: &host, Port: &port, TLS: &tlsMode, From: &from}, nil, "test")
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			_ = f.DB.InInstance(ctx, func(ctx context.Context) error { return delivery.DeleteEmail(ctx, nil, "test") })
+		}()
 		d := app.Diagnose(ctx, in)
 		got := byName(d)
 		if d.Pass || got["queuebox"].Pass || !strings.Contains(got["queuebox"].Reason, "not reachable") {
 			t.Fatalf("queuebox check %+v", got["queuebox"])
+		}
+		if got["smtp"].Pass || !strings.Contains(got["smtp"].Reason, strconv.Itoa(port)) || !strings.Contains(got["smtp"].Reason, "Check the SMTP host and port") {
+			t.Fatalf("smtp check %+v", got["smtp"])
 		}
 		for _, n := range []string{"database", "object_store", "master_key", "migrations"} {
 			if !got[n].Pass {

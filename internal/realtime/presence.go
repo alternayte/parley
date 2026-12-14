@@ -7,6 +7,7 @@ import (
 
 	"github.com/alternayte/drel"
 
+	"github.com/alternayte/parley/internal/notifications"
 	"github.com/alternayte/parley/internal/users"
 )
 
@@ -95,7 +96,11 @@ func (h *Hub) flushPresence(ctx context.Context) {
 	for k := range dirty {
 		n := h.localCount(k)
 		err := h.DB.InApp(ctx, k.app, func(ctx context.Context) error {
-			return users.SetSockets(ctx, k.app, k.user, h.NodeID, n)
+			if err := users.SetSockets(ctx, k.app, k.user, h.NodeID, n); err != nil || n == 0 {
+				return err
+			}
+			// An open socket shows the user what is unread: no email digest for it (§13.3).
+			return notifications.ClearPending(ctx, k.app, k.user)
 		})
 		if err != nil && ctx.Err() == nil {
 			h.log().Warn("presence write failed", "error", err)
