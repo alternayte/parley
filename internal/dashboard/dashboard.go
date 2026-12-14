@@ -26,6 +26,7 @@ import (
 	"github.com/alternayte/auth-all/ratelimit"
 	"github.com/alternayte/auth-all/ratelimit/storelimit"
 	"github.com/alternayte/auth-all/schema"
+	"github.com/alternayte/auth-all/store"
 	"github.com/alternayte/auth-all/store/postgres"
 	"github.com/alternayte/drel"
 	"github.com/google/uuid"
@@ -356,4 +357,16 @@ func (c *LinkCapture) Send(_ context.Context, m email.Message) error {
 	default:
 	}
 	return nil
+}
+
+// TOTPEnabled reports whether an account has a confirmed second factor.
+func (a *Accounts) TOTPEnabled(ctx context.Context, accountID uuid.UUID) (bool, error) {
+	t, err := a.Auth.Store().TOTP().Get(ctx, accountID.String())
+	if errors.Is(err, store.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return t.ConfirmedAt != nil, nil
 }

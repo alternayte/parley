@@ -1,0 +1,104 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/Message.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "attachments": {},
+    "cid": {
+      "type": "string"
+    },
+    "client_msg_id": {
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "custom": {},
+    "deleted_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "id": {
+      "type": "string"
+    },
+    "mentioned_users": {
+      "items": {
+        "$ref": "#/components/schemas/Participant"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "parent_id": {
+      "type": "string"
+    },
+    "quoted_message_id": {
+      "type": "string"
+    },
+    "reply_count": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "revision": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "seq": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "show_in_channel": {
+      "type": "boolean"
+    },
+    "silent": {
+      "type": "boolean"
+    },
+    "text": {
+      "type": "string"
+    },
+    "thread_participants": {
+      "items": {
+        "$ref": "#/components/schemas/Participant"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "type": {
+      "type": "string"
+    },
+    "updated_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "user": {
+      "$ref": "#/components/schemas/Participant"
+    }
+  },
+  "required": [
+    "id",
+    "cid",
+    "seq",
+    "type",
+    "text",
+    "mentioned_users",
+    "attachments",
+    "custom",
+    "revision",
+    "reply_count",
+    "thread_participants",
+    "created_at",
+    "updated_at"
+  ],
+  "type": "object"
+}

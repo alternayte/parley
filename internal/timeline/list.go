@@ -47,8 +47,8 @@ type Filter struct {
 	Cursor            string
 }
 
-// Item is one channel list entry as the viewer sees it.
-type Item struct {
+// ChannelItem is one channel list entry as the viewer sees it.
+type ChannelItem struct {
 	Channel        render.Channel     `json:"channel"`
 	Membership     *render.Membership `json:"membership,omitempty"`
 	LastMessage    *render.Message    `json:"last_message,omitempty"`
@@ -58,15 +58,15 @@ type Item struct {
 	UnreadMentions int                `json:"unread_mentions"`
 }
 
-func (Item) parleyPayload() {}
+func (ChannelItem) parleyPayload() {}
 
-// Page is a channel list page.
-type Page struct {
-	Items      []Item `json:"channels"`
-	NextCursor string `json:"next_cursor,omitempty"`
+// ChannelPage is a channel list page.
+type ChannelPage struct {
+	Items      []ChannelItem `json:"channels"`
+	NextCursor string        `json:"next_cursor,omitempty"`
 }
 
-func (Page) parleyPayload() {}
+func (ChannelPage) parleyPayload() {}
 
 type cursor struct {
 	Key string `json:"k"`
@@ -88,7 +88,7 @@ func decodeCursor(s string) (cursor, error) {
 }
 
 // List returns the channels of a viewer (a member list), or of the app for a server viewer without a user.
-func List(ctx context.Context, appID uuid.UUID, v render.Viewer, f Filter) (*Page, error) {
+func List(ctx context.Context, appID uuid.UUID, v render.Viewer, f Filter) (*ChannelPage, error) {
 	if f.Limit == 0 {
 		f.Limit = 20
 	}
@@ -179,14 +179,14 @@ func List(ctx context.Context, appID uuid.UUID, v render.Viewer, f Filter) (*Pag
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	page := &Page{Items: []Item{}}
+	page := &ChannelPage{Items: []ChannelItem{}}
 	if len(hits) > f.Limit {
 		hits = hits[:f.Limit]
 		last := hits[len(hits)-1]
 		page.NextCursor = encodeCursor(last.key, last.cid)
 	}
 	for _, h := range hits {
-		item, err := ChannelItem(ctx, appID, v, ids.CID(h.cid), 100)
+		item, err := LoadChannelItem(ctx, appID, v, ids.CID(h.cid), 100)
 		if err != nil {
 			return nil, err
 		}
@@ -195,8 +195,8 @@ func List(ctx context.Context, appID uuid.UUID, v render.Viewer, f Filter) (*Pag
 	return page, nil
 }
 
-// ChannelItem renders one channel with the viewer's membership, its last visible message and members.
-func ChannelItem(ctx context.Context, appID uuid.UUID, v render.Viewer, cid ids.CID, memberLimit int) (*Item, error) {
+// LoadChannelItem renders one channel with the viewer's membership, its last visible message and members.
+func LoadChannelItem(ctx context.Context, appID uuid.UUID, v render.Viewer, cid ids.CID, memberLimit int) (*ChannelItem, error) {
 	ch, err := channels.Get(ctx, appID, cid)
 	if err != nil {
 		return nil, err
@@ -218,7 +218,7 @@ func ChannelItem(ctx context.Context, appID uuid.UUID, v render.Viewer, cid ids.
 	if err != nil {
 		return nil, err
 	}
-	item := &Item{Channel: set.Channel(v, ch), Members: set.Members(v, ms)}
+	item := &ChannelItem{Channel: set.Channel(v, ch), Members: set.Members(v, ms)}
 	if last != nil {
 		lm := set.Message(v, last)
 		item.LastMessage = &lm

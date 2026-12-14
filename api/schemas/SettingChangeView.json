@@ -1,0 +1,30 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "changed_by": {
+      "type": "string"
+    },
+    "key": {
+      "type": "string"
+    },
+    "new": {},
+    "old": {},
+    "revision": {
+      "format": "int64",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "key",
+    "old",
+    "new",
+    "revision",
+    "changed_by",
+    "at"
+  ],
+  "type": "object"
+}

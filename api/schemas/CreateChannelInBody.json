@@ -1,0 +1,50 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/CreateChannelInBody.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "created_by": {
+      "description": "With a server token: the user who creates the channel",
+      "type": "string"
+    },
+    "custom": {},
+    "id": {
+      "description": "Leave out for a distinct channel of the members",
+      "pattern": "^[a-zA-Z0-9_-]{0,64}$",
+      "type": "string"
+    },
+    "image": {
+      "maxLength": 2048,
+      "type": "string"
+    },
+    "members": {
+      "items": {
+        "$ref": "#/components/schemas/MemberIn"
+      },
+      "maxItems": 5000,
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "name": {
+      "maxLength": 255,
+      "type": "string"
+    },
+    "type": {
+      "pattern": "^[a-z0-9_-]{1,64}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "type"
+  ],
+  "type": "object"
+}

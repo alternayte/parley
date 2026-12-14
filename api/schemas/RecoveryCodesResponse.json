@@ -1,0 +1,14 @@
+{
+  "properties": {
+    "recoveryCodes": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "recoveryCodes"
+  ],
+  "type": "object"
+}

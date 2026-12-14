@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"reflect"
 	"strings"
 	"sync"
 	"time"
@@ -25,6 +26,7 @@ import (
 	"github.com/alternayte/parley/internal/db"
 	"github.com/alternayte/parley/internal/delivery"
 	"github.com/alternayte/parley/internal/realtime"
+	"github.com/alternayte/parley/internal/render"
 )
 
 // Version is set at build time.
@@ -117,7 +119,7 @@ func (s *Server) build() {
 	s.once.Do(func() {
 		installHumaErrors()
 		r := chi.NewRouter()
-		r.Use(middleware.RequestID, middleware.RealIP, s.recoverer, s.Metrics.middleware)
+		r.Use(middleware.RequestID, middleware.RealIP, s.recoverer, s.Metrics.middleware, preflight)
 		r.Get("/healthz", s.healthz)
 		r.Get("/readyz", s.readyz)
 		r.Handle("/metrics", s.Metrics.Handler())
@@ -129,7 +131,7 @@ func (s *Server) build() {
 			r.Handle("/v1/connect", s.Hub)
 		}
 		r.Group(func(r chi.Router) {
-			r.Use(preflight, s.identify)
+			r.Use(s.identify)
 			api := humachi.New(r, HumaConfig())
 			if err := humaauth.Register(api, s.Accounts.Auth); err != nil {
 				panic(fmt.Sprintf("register auth routes: %v", err))
@@ -137,6 +139,7 @@ func (s *Server) build() {
 			delete(api.OpenAPI().Paths, dashboard.BasePath+"/sign-up/email")
 			s.API = api
 			s.routes(api)
+			documentSocket(api)
 		})
 		r.Handle("/*", s.dashboardHandler())
 		s.router = r
@@ -242,4 +245,29 @@ func (s *Server) Run(ctx context.Context) error {
 		return werr
 	}
 	return err
+}
+
+// documentSocket adds GET /v1/connect and the frame schemas to the OpenAPI document (Appendix C).
+func documentSocket(api huma.API) {
+	reg := api.OpenAPI().Components.Schemas
+	frames := &huma.Schema{OneOf: []*huma.Schema{
+		reg.Schema(reflect.TypeFor[realtime.ConnectionOK](), true, "ConnectionOK"),
+		reg.Schema(reflect.TypeFor[render.Event](), true, "Event"),
+		reg.Schema(reflect.TypeFor[render.SeqSkip](), true, "SeqSkip"),
+	}}
+	api.OpenAPI().AddOperation(&huma.Operation{
+		OperationID: "connect",
+		Method:      http.MethodGet,
+		Path:        "/v1/connect",
+		Tags:        []string{"Realtime"},
+		Summary:     "Open the realtime WebSocket",
+		Description: "Upgrade to a WebSocket with subprotocol parley.v1. Send an auth frame {type, api_key, token} within 5 s. " +
+			"The server answers connection.ok, then sends events. Close codes: 1012 restart, 4000 bad request, 4001 authentication, " +
+			"4003 forbidden, 4008 frame rate, 4009 too many sockets, 4010 slow consumer.",
+		Security: []map[string][]string{},
+		Responses: map[string]*huma.Response{
+			"101": {Description: "Switching protocols. Frames are JSON text: ConnectionOK, Event and SeqSkip.",
+				Content: map[string]*huma.MediaType{"application/json": {Schema: frames}}},
+		},
+	})
 }

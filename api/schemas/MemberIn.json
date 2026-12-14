@@ -1,0 +1,23 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "channel_role": {
+      "enum": [
+        "member",
+        "moderator",
+        "owner",
+        ""
+      ],
+      "type": "string"
+    },
+    "user_id": {
+      "maxLength": 255,
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": [
+    "user_id"
+  ],
+  "type": "object"
+}

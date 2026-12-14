@@ -1,0 +1,44 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "mutes": {
+      "type": "boolean"
+    },
+    "presence": {
+      "type": "boolean"
+    },
+    "reactions": {
+      "type": "boolean"
+    },
+    "read_receipts": {
+      "type": "boolean"
+    },
+    "search": {
+      "type": "boolean"
+    },
+    "threads": {
+      "type": "boolean"
+    },
+    "typing": {
+      "type": "boolean"
+    },
+    "uploads": {
+      "type": "boolean"
+    },
+    "url_enrichment": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "reactions",
+    "threads",
+    "uploads",
+    "typing",
+    "read_receipts",
+    "presence",
+    "search",
+    "url_enrichment",
+    "mutes"
+  ],
+  "type": "object"
+}

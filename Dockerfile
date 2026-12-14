@@ -1,11 +1,11 @@
-# syntax=docker/dockerfile:1.7
 # One image for the API, the socket endpoint, the dashboard, the worker and the operator commands (REQ-CORE-001).
 
-FROM oven/bun:1.3-debian AS web
+FROM oven/bun:1.4-debian AS web
 WORKDIR /src
 COPY package.json bun.lock ./
 COPY web/dashboard/package.json web/dashboard/
 COPY sdk/client/package.json sdk/client/
+COPY examples/plain-html/package.json examples/plain-html/
 RUN bun install --frozen-lockfile
 COPY api/openapi.json api/
 COPY sdk/client sdk/client

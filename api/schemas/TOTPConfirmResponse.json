@@ -1,0 +1,18 @@
+{
+  "properties": {
+    "recoveryCodes": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "success": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "success",
+    "recoveryCodes"
+  ],
+  "type": "object"
+}

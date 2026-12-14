@@ -1,0 +1,15 @@
+{
+  "properties": {
+    "secret": {
+      "type": "string"
+    },
+    "uri": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "secret",
+    "uri"
+  ],
+  "type": "object"
+}

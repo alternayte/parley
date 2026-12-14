@@ -1,0 +1,15 @@
+{
+  "properties": {
+    "session": {
+      "$ref": "#/components/schemas/Session"
+    },
+    "user": {
+      "$ref": "#/components/schemas/User"
+    }
+  },
+  "required": [
+    "user",
+    "session"
+  ],
+  "type": "object"
+}

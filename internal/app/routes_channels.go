@@ -38,7 +38,7 @@ type listChannelsIn struct {
 	Cursor            string    `query:"cursor"`
 }
 
-type channelListOut struct{ Body timeline.Page }
+type channelListOut struct{ Body timeline.ChannelPage }
 
 type memberIn struct {
 	UserID      string `json:"user_id" minLength:"1" maxLength:"255"`
@@ -57,7 +57,7 @@ type createChannelIn struct {
 	}
 }
 
-type channelItemOut struct{ Body timeline.Item }
+type channelItemOut struct{ Body timeline.ChannelItem }
 
 type updateChannelIn struct {
 	ChannelPath
@@ -131,7 +131,7 @@ func unreadTotal(ctx context.Context, c *Caller) (int, int, error) {
 }
 
 func (s *Server) channelItem(ctx context.Context, c *Caller, cid ids.CID) (*channelItemOut, error) {
-	item, err := timeline.ChannelItem(ctx, c.App.ID(), c.Viewer(), cid, 100)
+	item, err := timeline.LoadChannelItem(ctx, c.App.ID(), c.Viewer(), cid, 100)
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +159,7 @@ func (s *Server) channelRoutes(api huma.API) {
 					return nil, NewProblem("validation_failed", "custom must be a JSON object", "custom")
 				}
 			}
-			var page *timeline.Page
+			var page *timeline.ChannelPage
 			err := s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
 				var err error
 				page, err = timeline.List(ctx, c.App.ID(), c.Viewer(), f)

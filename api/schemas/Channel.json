@@ -1,0 +1,56 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "cid": {
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "created_by": {
+      "$ref": "#/components/schemas/Participant"
+    },
+    "custom": {},
+    "frozen": {
+      "type": "boolean"
+    },
+    "id": {
+      "type": "string"
+    },
+    "image": {
+      "type": "string"
+    },
+    "last_seq": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "member_count": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "name": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string"
+    },
+    "updated_at": {
+      "format": "date-time",
+      "type": "string"
+    }
+  },
+  "required": [
+    "cid",
+    "type",
+    "id",
+    "name",
+    "custom",
+    "member_count",
+    "frozen",
+    "last_seq",
+    "created_at",
+    "updated_at"
+  ],
+  "type": "object"
+}

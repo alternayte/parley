@@ -1,0 +1,26 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/SetRoleInBody.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "channel_role": {
+      "enum": [
+        "member",
+        "moderator",
+        "owner"
+      ],
+      "type": "string"
+    }
+  },
+  "required": [
+    "channel_role"
+  ],
+  "type": "object"
+}

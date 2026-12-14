@@ -1,0 +1,15 @@
+{
+  "properties": {
+    "ceremony": {
+      "type": "string"
+    },
+    "options": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "ceremony",
+    "options"
+  ],
+  "type": "object"
+}

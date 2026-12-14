@@ -1,0 +1,29 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/AddMembersInBody.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "members": {
+      "items": {
+        "$ref": "#/components/schemas/MemberIn"
+      },
+      "maxItems": 100,
+      "minItems": 1,
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "members"
+  ],
+  "type": "object"
+}

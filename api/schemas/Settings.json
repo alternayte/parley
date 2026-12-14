@@ -1,0 +1,51 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "allowed_origins": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "client_channel_creation": {
+      "type": "string"
+    },
+    "email_mode": {
+      "type": "string"
+    },
+    "jwks": {
+      "$ref": "#/components/schemas/JWKS"
+    },
+    "limits": {
+      "$ref": "#/components/schemas/Limits"
+    },
+    "max_user_token_ttl_s": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "on_user_delete": {
+      "type": "string"
+    },
+    "push_mode": {
+      "type": "string"
+    },
+    "require_token_expiry": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "require_token_expiry",
+    "max_user_token_ttl_s",
+    "allowed_origins",
+    "on_user_delete",
+    "push_mode",
+    "email_mode",
+    "client_channel_creation",
+    "jwks",
+    "limits"
+  ],
+  "type": "object"
+}

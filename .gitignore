@@ -2,7 +2,7 @@
 /tmp/
 /bin/
 node_modules/
-dist/
+sdk/client/dist/
 .DS_Store
 *.test
 coverage.out

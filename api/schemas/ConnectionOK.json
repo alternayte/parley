@@ -1,0 +1,34 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "connection_id": {
+      "type": "string"
+    },
+    "cursor": {
+      "type": "string"
+    },
+    "heartbeat_s": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "server_time": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "type": {
+      "type": "string"
+    },
+    "user": {
+      "$ref": "#/components/schemas/Participant"
+    }
+  },
+  "required": [
+    "type",
+    "connection_id",
+    "user",
+    "server_time",
+    "heartbeat_s",
+    "cursor"
+  ],
+  "type": "object"
+}

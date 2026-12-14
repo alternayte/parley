@@ -1,0 +1,21 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/ReadInBody.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "seq": {
+      "description": "Read up to this seq. Leave out to read to the latest message.",
+      "format": "int64",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "type": "object"
+}

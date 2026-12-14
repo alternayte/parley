@@ -1,0 +1,21 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "channel_role": {
+      "type": "string"
+    },
+    "joined_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "user": {
+      "$ref": "#/components/schemas/Participant"
+    }
+  },
+  "required": [
+    "user",
+    "channel_role",
+    "joined_at"
+  ],
+  "type": "object"
+}

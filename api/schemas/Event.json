@@ -1,0 +1,40 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "channel": {
+      "$ref": "#/components/schemas/Channel"
+    },
+    "cid": {
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "last_read_seq": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "member": {
+      "$ref": "#/components/schemas/Member"
+    },
+    "message": {
+      "$ref": "#/components/schemas/Message"
+    },
+    "seq": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "type": {
+      "type": "string"
+    },
+    "user": {
+      "$ref": "#/components/schemas/Participant"
+    }
+  },
+  "required": [
+    "type",
+    "created_at"
+  ],
+  "type": "object"
+}

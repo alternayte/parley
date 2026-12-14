@@ -1,0 +1,25 @@
+{
+  "name": "@parley/dashboard",
+  "private": true,
+  "version": "0.0.1",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "gen": "openapi-ts -i ../../api/openapi.json -o src/api -p @hey-api/client-fetch -p @hey-api/sdk -p @hey-api/typescript",
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json && vite build && touch ../../internal/app/ui/dist/.keep",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "qrcode": "1.5.4"
+  },
+  "devDependencies": {
+    "@types/qrcode": "1.5.6",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "vite": "8.4.2"
+  }
+}

@@ -1,0 +1,122 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/Config.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "allowed_mime_types": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "archive_after_days": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "before_send_hook": {
+      "$ref": "#/components/schemas/Hook"
+    },
+    "blocklists": {
+      "items": {
+        "$ref": "#/components/schemas/BlocklistRef"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "client_can_create": {
+      "type": "boolean"
+    },
+    "distinct_allowed": {
+      "type": "boolean"
+    },
+    "features": {
+      "$ref": "#/components/schemas/Features"
+    },
+    "grants": {
+      "additionalProperties": {
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "type": "object"
+    },
+    "max_file_size": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "max_members": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "max_message_length": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "push_content_mode": {
+      "type": "string"
+    },
+    "push_template": {
+      "type": "string"
+    },
+    "record_retention_days": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "retention_days": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "scrub_images": {
+      "type": "boolean"
+    },
+    "slow_mode_default_s": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "unscrubbed_types": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "features",
+    "max_members",
+    "max_message_length",
+    "max_file_size",
+    "allowed_mime_types",
+    "unscrubbed_types",
+    "scrub_images",
+    "retention_days",
+    "record_retention_days",
+    "archive_after_days",
+    "grants",
+    "client_can_create",
+    "distinct_allowed",
+    "push_template",
+    "push_content_mode",
+    "blocklists",
+    "slow_mode_default_s"
+  ],
+  "type": "object"
+}

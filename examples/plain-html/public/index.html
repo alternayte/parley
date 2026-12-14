@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Parley: plain HTML example</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main id="signin" class="card">
+    <h1>Parley example</h1>
+    <form id="signin-form">
+      <label>Server
+        <select name="server">
+          <option value="http://localhost:8080">Node 1 (localhost:8080)</option>
+          <option value="http://localhost:8090">Node 2 (localhost:8090)</option>
+        </select>
+      </label>
+      <label>User ID <input name="user_id" required pattern="[A-Za-z0-9_.@-]{1,64}" autocomplete="off" placeholder="ana"></label>
+      <label>Display name <input name="name" autocomplete="off" placeholder="Ana"></label>
+      <button type="submit">Sign in</button>
+      <p class="error" id="signin-error" role="alert"></p>
+    </form>
+  </main>
+
+  <div id="app" hidden>
+    <aside>
+      <header>
+        <strong id="me"></strong>
+        <span class="badge" id="total" title="Unread messages"></span>
+        <span class="state" id="state"></span>
+      </header>
+      <form id="dm-form" class="inline">
+        <input name="other" required placeholder="User ID for a 1:1" autocomplete="off">
+        <button type="submit">Open 1:1</button>
+      </form>
+      <form id="group-form" class="inline">
+        <input name="id" required pattern="[A-Za-z0-9_-]{1,64}" placeholder="group-id" autocomplete="off">
+        <input name="members" required placeholder="ben, mia" autocomplete="off">
+        <button type="submit">Create group</button>
+      </form>
+      <ul id="channels"></ul>
+    </aside>
+    <section id="conversation">
+      <header><h2 id="title">Pick a channel</h2></header>
+      <button id="older" type="button" hidden>Load older messages</button>
+      <ol id="messages" aria-live="polite"></ol>
+      <form id="composer" hidden>
+        <input name="text" required maxlength="5000" autocomplete="off" placeholder="Write a message">
+        <button type="submit">Send</button>
+      </form>
+      <p class="error" id="app-error" role="alert"></p>
+    </section>
+  </div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

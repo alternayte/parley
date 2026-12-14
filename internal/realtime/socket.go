@@ -71,7 +71,8 @@ type clientFrame struct {
 	Client json.RawMessage `json:"client"`
 }
 
-type connectionOK struct {
+// ConnectionOK is the first server frame of an authenticated socket.
+type ConnectionOK struct {
 	Type         string                    `json:"type"`
 	ConnectionID string                    `json:"connection_id"`
 	User         disclosure.ParticipantRef `json:"user"`
@@ -80,7 +81,7 @@ type connectionOK struct {
 	Cursor       string                    `json:"cursor"`
 }
 
-func (connectionOK) parleyPayload() {}
+func (ConnectionOK) parleyPayload() {}
 
 func newID() string {
 	b := make([]byte, 12)
@@ -161,7 +162,7 @@ func (s *Socket) serve(parent context.Context, origin string) {
 
 	go s.writer(ctx)
 
-	ok := connectionOK{Type: "connection.ok", ConnectionID: s.id, User: disclosure.ResolveApp(channels.Profile(p.User)),
+	ok := ConnectionOK{Type: "connection.ok", ConnectionID: s.id, User: disclosure.ResolveApp(channels.Profile(p.User)),
 		ServerTime: time.Now().UTC(), HeartbeatS: HeartbeatS}
 	if s.hub.Tailer != nil {
 		ok.Cursor = s.hub.Tailer.Cursor().Encode()

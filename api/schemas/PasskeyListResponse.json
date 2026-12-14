@@ -1,0 +1,14 @@
+{
+  "properties": {
+    "passkeys": {
+      "items": {
+        "$ref": "#/components/schemas/Passkey"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "passkeys"
+  ],
+  "type": "object"
+}

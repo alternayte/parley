@@ -1,0 +1,21 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "failure_mode": {
+      "type": "string"
+    },
+    "timeout_ms": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "url": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "url",
+    "timeout_ms",
+    "failure_mode"
+  ],
+  "type": "object"
+}

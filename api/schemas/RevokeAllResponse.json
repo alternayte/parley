@@ -1,0 +1,11 @@
+{
+  "properties": {
+    "revoked": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "revoked"
+  ],
+  "type": "object"
+}

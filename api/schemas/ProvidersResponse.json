@@ -1,0 +1,35 @@
+{
+  "properties": {
+    "hasPassword": {
+      "type": "boolean"
+    },
+    "providers": {
+      "items": {
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "linkedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "accountId",
+          "linkedAt"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "providers",
+    "hasPassword"
+  ],
+  "type": "object"
+}

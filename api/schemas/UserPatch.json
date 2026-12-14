@@ -1,0 +1,44 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/UserPatch.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "custom": {
+      "description": "A JSON object of at most 5 KB"
+    },
+    "email": {
+      "type": "string"
+    },
+    "image": {
+      "maxLength": 2048,
+      "type": "string"
+    },
+    "invisible": {
+      "type": "boolean"
+    },
+    "locale": {
+      "maxLength": 35,
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 255,
+      "type": "string"
+    },
+    "role": {
+      "enum": [
+        "user",
+        "moderator",
+        "admin"
+      ],
+      "type": "string"
+    }
+  },
+  "type": "object"
+}

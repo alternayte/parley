@@ -1,0 +1,24 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "audience": {
+      "type": "string"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "issuer": {
+      "type": "string"
+    },
+    "url": {
+      "type": "string"
+    },
+    "user_id_claim": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "enabled"
+  ],
+  "type": "object"
+}

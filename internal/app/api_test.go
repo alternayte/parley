@@ -446,3 +446,20 @@ func TestAdminResetPasswordLink(t *testing.T) {
 	c.must(http.StatusOK, "POST", "/auth/password/reset", map[string]string{"token": u.Query().Get("token"), "password": "a brand new long password"})
 	c.must(http.StatusOK, "POST", "/auth/sign-in/email", map[string]string{"email": "ops@example.test", "password": "a brand new long password"})
 }
+
+func TestCORSPreflight(t *testing.T) {
+	f := testkit.NewFixture(t)
+	n := startNode(t, f.Env, "api", nil)
+	req, _ := http.NewRequest(http.MethodOptions, n.URL+"/v1/me", nil)
+	req.Header.Set("Origin", "http://localhost:5173")
+	req.Header.Set("Access-Control-Request-Method", "GET")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusNoContent || res.Header.Get("Access-Control-Allow-Origin") != "http://localhost:5173" ||
+		!strings.Contains(res.Header.Get("Access-Control-Allow-Headers"), "Parley-Api-Key") {
+		t.Fatalf("preflight: %d %v", res.StatusCode, res.Header)
+	}
+}

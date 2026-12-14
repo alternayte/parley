@@ -93,7 +93,7 @@ func (r ParticipantRef) Level() Level { return r.level }
 // IsZero reports whether r was never resolved.
 func (r ParticipantRef) IsZero() bool { return r.level == "" }
 
-type participantJSON struct {
+type Participant struct {
 	ID     string          `json:"id"`
 	Name   string          `json:"name"`
 	Image  string          `json:"image,omitempty"`
@@ -105,12 +105,12 @@ type participantJSON struct {
 
 // MarshalJSON writes the rendered fields.
 func (r ParticipantRef) MarshalJSON() ([]byte, error) {
-	return json.Marshal(participantJSON{ID: r.id, Name: r.name, Image: r.image, Role: r.role, Party: r.party, Level: r.level, Custom: r.custom})
+	return json.Marshal(Participant{ID: r.id, Name: r.name, Image: r.image, Role: r.role, Party: r.party, Level: r.level, Custom: r.custom})
 }
 
 // Schema describes ParticipantRef in the OpenAPI document.
 func (ParticipantRef) Schema(reg huma.Registry) *huma.Schema {
-	s := reg.Schema(reflect.TypeFor[participantJSON](), true, "ParticipantRef")
+	s := reg.Schema(reflect.TypeFor[Participant](), true, "ParticipantRef")
 	return s
 }
 

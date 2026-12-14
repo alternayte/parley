@@ -1,0 +1,14 @@
+{
+  "properties": {
+    "sessions": {
+      "items": {
+        "$ref": "#/components/schemas/SessionEntry"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "sessions"
+  ],
+  "type": "object"
+}

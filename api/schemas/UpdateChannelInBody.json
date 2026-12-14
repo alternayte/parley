@@ -1,0 +1,27 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/UpdateChannelInBody.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "custom": {},
+    "frozen": {
+      "type": "boolean"
+    },
+    "image": {
+      "maxLength": 2048,
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 255,
+      "type": "string"
+    }
+  },
+  "type": "object"
+}

@@ -91,6 +91,7 @@ type accountOut struct {
 		ID            string    `json:"id"`
 		Email         string    `json:"email"`
 		InstanceAdmin bool      `json:"instance_admin"`
+		TOTPEnabled   bool      `json:"totp_enabled"`
 		Apps          []AppView `json:"apps"`
 	}
 }
@@ -206,6 +207,10 @@ func (s *Server) adminRoutes(api huma.API) {
 		func(ctx context.Context, c *Caller, _ *struct{}) (*accountOut, error) {
 			out := &accountOut{}
 			out.Body.ID, out.Body.Email, out.Body.InstanceAdmin = c.AccountID.String(), c.Email, c.InstanceAdmin
+			var err error
+			if out.Body.TOTPEnabled, err = s.Accounts.TOTPEnabled(ctx, c.AccountID); err != nil {
+				return nil, err
+			}
 			list, err := s.visibleApps(ctx, c)
 			out.Body.Apps = list
 			return out, err

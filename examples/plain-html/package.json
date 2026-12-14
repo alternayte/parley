@@ -1,0 +1,13 @@
+{
+  "name": "@parley/example-plain-html",
+  "private": true,
+  "version": "0.0.1",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "start": "bun run --cwd ../../sdk/client build && bun serve.ts"
+  },
+  "dependencies": {
+    "@parley/client": "workspace:*"
+  }
+}

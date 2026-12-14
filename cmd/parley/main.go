@@ -170,6 +170,10 @@ func openapi(ctx context.Context, args []string) error {
 		_, err = os.Stdout.Write(append(doc, '\n'))
 		return err
 	}
+	// The schema folder is generated output: clear it so a renamed type leaves no stale file.
+	if err := os.RemoveAll(filepath.Join(*out, "schemas")); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(filepath.Join(*out, "schemas"), 0o755); err != nil {
 		return err
 	}

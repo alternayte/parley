@@ -1,0 +1,21 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "cid": {
+      "type": "string"
+    },
+    "seq": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "type": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "type",
+    "cid",
+    "seq"
+  ],
+  "type": "object"
+}

@@ -1,0 +1,43 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "custom": {
+      "description": "A JSON object of at most 5 KB"
+    },
+    "email": {
+      "type": "string"
+    },
+    "id": {
+      "maxLength": 255,
+      "minLength": 1,
+      "type": "string"
+    },
+    "image": {
+      "maxLength": 2048,
+      "type": "string"
+    },
+    "invisible": {
+      "type": "boolean"
+    },
+    "locale": {
+      "maxLength": 35,
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 255,
+      "type": "string"
+    },
+    "role": {
+      "enum": [
+        "user",
+        "moderator",
+        "admin"
+      ],
+      "type": "string"
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "type": "object"
+}

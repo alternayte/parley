@@ -1,0 +1,24 @@
+{
+  "properties": {
+    "emailVerificationRequired": {
+      "type": "boolean"
+    },
+    "mfaRequired": {
+      "type": "boolean"
+    },
+    "mfaToken": {
+      "type": "string"
+    },
+    "session": {
+      "$ref": "#/components/schemas/Session"
+    },
+    "user": {
+      "$ref": "#/components/schemas/User"
+    }
+  },
+  "required": [
+    "user",
+    "session"
+  ],
+  "type": "object"
+}

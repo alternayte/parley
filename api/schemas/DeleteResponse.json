@@ -1,0 +1,14 @@
+{
+  "properties": {
+    "confirmationRequired": {
+      "type": "boolean"
+    },
+    "success": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "success"
+  ],
+  "type": "object"
+}
