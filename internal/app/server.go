@@ -108,7 +108,7 @@ func New(ctx context.Context, cfg Config, log *slog.Logger) (*Server, error) {
 	}
 	s := &Server{Config: cfg, Log: log, DB: d, Keys: keys, Accounts: accounts, Metrics: NewMetrics(), Limits: auth.NewLimiter(), Store: store, Tools: files.DefaultTools(), Anchor: anchor}
 	s.Apps = &apps.Service{DB: d, Keys: keys}
-	s.Auth = &auth.Authenticator{DB: d, Apps: s.Apps}
+	s.Auth = &auth.Authenticator{DB: d, Apps: s.Apps, JWKS: &auth.JWKS{Guard: &outbound.Guard{AllowPrivate: cfg.AllowPrivateNets}}}
 	s.Listener = &realtime.Listener{DSN: dsn, Log: log}
 	s.Waker = &realtime.Waker{DSN: dsn, Log: log}
 	d.OnEventCommit(s.Waker.Poke)

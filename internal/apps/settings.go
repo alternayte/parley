@@ -17,10 +17,10 @@ type Limits struct {
 // JWKS holds the JWKS token mode of an app (§6.2).
 type JWKS struct {
 	Enabled     bool   `json:"enabled"`
-	URL         string `json:"url,omitempty"`
-	Issuer      string `json:"issuer,omitempty"`
-	Audience    string `json:"audience,omitempty"`
-	UserIDClaim string `json:"user_id_claim,omitempty"`
+	URL         string `json:"url,omitempty" doc:"The JWKS document of the identity provider"`
+	Issuer      string `json:"issuer,omitempty" doc:"The iss claim that user tokens must carry"`
+	Audience    string `json:"audience,omitempty" doc:"The aud claim that user tokens must carry"`
+	UserIDClaim string `json:"user_id_claim,omitempty" doc:"The claim that holds the user ID; default sub"`
 }
 
 // Settings are the versioned settings of an app (§6.1).

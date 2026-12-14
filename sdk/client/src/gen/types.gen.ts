@@ -718,11 +718,48 @@ export type InstanceSettingsView = {
 };
 
 export type Jwks = {
+    /**
+     * The aud claim that user tokens must carry
+     */
     audience?: string;
     enabled: boolean;
+    /**
+     * The iss claim that user tokens must carry
+     */
     issuer?: string;
+    /**
+     * The JWKS document of the identity provider
+     */
     url?: string;
+    /**
+     * The claim that holds the user ID; default sub
+     */
     user_id_claim?: string;
+};
+
+export type JwksTestResult = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    detail: string;
+    /**
+     * The kid of each usable key
+     */
+    kids: Array<string> | null;
+    next_action?: string;
+    ok: boolean;
+};
+
+export type JwksTestInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * The URL to test; default the app's jwks.url
+     */
+    url?: string;
 };
 
 export type Limits = {
@@ -2017,6 +2054,23 @@ export type InboxWritable = {
 export type InstanceSettingsViewWritable = {
     revision: number;
     settings: InstanceSettings;
+};
+
+export type JwksTestResultWritable = {
+    detail: string;
+    /**
+     * The kid of each usable key
+     */
+    kids: Array<string> | null;
+    next_action?: string;
+    ok: boolean;
+};
+
+export type JwksTestInBodyWritable = {
+    /**
+     * The URL to test; default the app's jwks.url
+     */
+    url?: string;
 };
 
 export type MeOutBodyWritable = {
@@ -3629,6 +3683,36 @@ export type CreateDevUserTokenResponses = {
 };
 
 export type CreateDevUserTokenResponse = CreateDevUserTokenResponses[keyof CreateDevUserTokenResponses];
+
+export type TestAppJwksData = {
+    body: JwksTestInBodyWritable;
+    path: {
+        /**
+         * App ID
+         */
+        app_id: string;
+    };
+    query?: never;
+    url: '/v1/apps/{app_id}/jwks/test';
+};
+
+export type TestAppJwksErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type TestAppJwksError = TestAppJwksErrors[keyof TestAppJwksErrors];
+
+export type TestAppJwksResponses = {
+    /**
+     * OK
+     */
+    200: JwksTestResult;
+};
+
+export type TestAppJwksResponse = TestAppJwksResponses[keyof TestAppJwksResponses];
 
 export type RevokeAppTokensData = {
     body?: never;

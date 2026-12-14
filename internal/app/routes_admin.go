@@ -3,7 +3,10 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -14,6 +17,7 @@ import (
 	"github.com/alternayte/parley/internal/channeltypes"
 	"github.com/alternayte/parley/internal/dashboard"
 	"github.com/alternayte/parley/internal/ids"
+	"github.com/alternayte/parley/internal/outbound"
 )
 
 // AppView is an app as the dashboard sees it. The secret value appears only on creation and rotation.
@@ -361,6 +365,37 @@ func (s *Server) adminRoutes(api huma.API) {
 			}
 			return &emptyOut{}, s.Apps.RevokeTokens(ctx, a.ID(), c.Actor())
 		})
+	handle(s, api, needAccount, huma.Operation{OperationID: "testAppJWKS", Method: http.MethodPost, Path: "/v1/apps/{app_id}/jwks/test",
+		Tags: tags, Summary: "Fetch a JWKS document through the outbound guard and report its keys"},
+		func(ctx context.Context, c *Caller, in *jwksTestIn) (*jwksTestOut, error) {
+			a, _, err := s.appAccess(ctx, c, in.AppIDPath, dashboard.RoleAppAdmin)
+			if err != nil {
+				return nil, err
+			}
+			url := in.Body.URL
+			if url == "" {
+				url = a.Settings.JWKS.URL
+			}
+			out := &jwksTestOut{}
+			out.Body.Kids = []string{}
+			if err := outbound.CheckURL(url); err != nil {
+				out.Body.Detail = "jwks.url: " + err.Error()
+				out.Body.NextAction = "Set jwks.url to the https URL of your identity provider's JWKS document."
+				return out, nil
+			}
+			keys, err := s.Auth.JWKS.Fetch(ctx, url)
+			if err != nil {
+				out.Body.Detail = err.Error()
+				out.Body.NextAction = jwksNextAction(err)
+				return out, nil
+			}
+			for kid := range keys {
+				out.Body.Kids = append(out.Body.Kids, kid)
+			}
+			slices.Sort(out.Body.Kids)
+			out.Body.OK, out.Body.Detail = true, fmt.Sprintf("the document holds %d usable keys", len(keys))
+			return out, nil
+		})
 	handle(s, api, needAccount, huma.Operation{OperationID: "createDevUserToken", Method: http.MethodPost, Path: "/v1/apps/{app_id}/dev-tokens",
 		Tags: tags, Summary: "Create a user token for tests and examples"},
 		func(ctx context.Context, c *Caller, in *devTokenIn) (*tokenOut, error) {
@@ -371,6 +406,9 @@ func (s *Server) adminRoutes(api huma.API) {
 			uid, err := ids.ParseUserID(in.Body.UserID)
 			if err != nil {
 				return nil, NewProblem("validation_failed", "user_id must have 1 to 255 characters", "user_id")
+			}
+			if a.Settings.JWKS.Enabled {
+				return nil, NewProblem("conflict", "the app is in JWKS mode: user tokens come from its identity provider", "")
 			}
 			ttl := time.Duration(in.Body.TTLS) * time.Second
 			if ttl == 0 {
@@ -437,4 +475,34 @@ func (s *Server) visibleApps(ctx context.Context, c *Caller) ([]AppView, error) 
 		}
 	}
 	return out, nil
+}
+
+type jwksTestIn struct {
+	AppIDPath
+	Body struct {
+		URL string `json:"url,omitempty" doc:"The URL to test; default the app's jwks.url"`
+	}
+}
+
+// JWKSTestResult is the result of a JWKS check.
+type JWKSTestResult struct {
+	OK         bool     `json:"ok"`
+	Kids       []string `json:"kids" doc:"The kid of each usable key"`
+	Detail     string   `json:"detail"`
+	NextAction string   `json:"next_action,omitempty"`
+}
+
+type jwksTestOut struct{ Body JWKSTestResult }
+
+func jwksNextAction(err error) string {
+	msg := err.Error()
+	switch {
+	case strings.Contains(msg, "private") || strings.Contains(msg, "not allowed"):
+		return "Use a public URL, or set PARLEY_ALLOW_PRIVATE_NETWORKS when the identity provider is on your own network."
+	case strings.Contains(msg, "HTTP"):
+		return "Check the URL path: it must return the JWKS document (often /.well-known/jwks.json)."
+	case strings.Contains(msg, "no RSA"):
+		return "Publish an RS256, ES256 or EdDSA signing key with a kid in the document."
+	}
+	return "Check that Parley can reach the URL and that it returns a JWKS document."
 }

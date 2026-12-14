@@ -2,18 +2,22 @@
   "additionalProperties": false,
   "properties": {
     "audience": {
+      "description": "The aud claim that user tokens must carry",
       "type": "string"
     },
     "enabled": {
       "type": "boolean"
     },
     "issuer": {
+      "description": "The iss claim that user tokens must carry",
       "type": "string"
     },
     "url": {
+      "description": "The JWKS document of the identity provider",
       "type": "string"
     },
     "user_id_claim": {
+      "description": "The claim that holds the user ID; default sub",
       "type": "string"
     }
   },

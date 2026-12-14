@@ -121,6 +121,7 @@ type Principal struct {
 type Authenticator struct {
 	DB   *db.DB
 	Apps *apps.Service
+	JWKS *JWKS
 	Now  func() time.Time
 }
 
@@ -158,7 +159,7 @@ func (a *Authenticator) Authenticate(ctx context.Context, apiKey, token string) 
 		if err != nil {
 			return err
 		}
-		c, err := VerifyHS256(token, secrets, p.App.Settings, a.now())
+		c, err := a.verify(ctx, token, secrets, p.App.Settings)
 		if err != nil {
 			return err
 		}
@@ -191,6 +192,32 @@ func (a *Authenticator) Authenticate(ctx context.Context, apiKey, token string) 
 		return nil, err
 	}
 	return p, nil
+}
+
+// verify checks a token in the app's token mode. Server tokens are HS256 with an app secret in every mode (D-11). In
+// JWKS mode a user token must come from the identity provider: an HS256 user token is refused.
+func (a *Authenticator) verify(ctx context.Context, token string, secrets [][]byte, s apps.Settings) (Claims, error) {
+	if !s.JWKS.Enabled {
+		return VerifyHS256(token, secrets, s, a.now())
+	}
+	alg := ""
+	if t, _, err := jwt.NewParser().ParseUnverified(token, jwt.MapClaims{}); err == nil {
+		alg, _ = t.Header["alg"].(string)
+	}
+	if alg == jwt.SigningMethodHS256.Alg() {
+		c, err := VerifyHS256(token, secrets, s, a.now())
+		if err != nil {
+			return Claims{}, err
+		}
+		if !c.Server {
+			return Claims{}, fail("the app takes user tokens from its identity provider only (JWKS mode)")
+		}
+		return c, nil
+	}
+	if token == "" {
+		return Claims{}, fail("no token")
+	}
+	return a.JWKS.VerifyJWKS(ctx, token, s, a.now())
 }
 
 // SignUserToken makes an HS256 user token (for `parley token user` and the server SDK helpers).

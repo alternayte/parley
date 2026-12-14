@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/alternayte/parley/internal/db"
+	"github.com/alternayte/parley/internal/outbound"
 )
 
 // App statuses.
@@ -439,6 +440,14 @@ func (st Settings) Validate() error {
 	for _, o := range st.AllowedOrigins {
 		if !validOrigin(o) {
 			return bad("allowed_origins holds an origin that is not scheme://host[:port]: " + o)
+		}
+	}
+	if j := st.JWKS; j.Enabled {
+		if err := outbound.CheckURL(j.URL); err != nil {
+			return bad("jwks.url: " + err.Error())
+		}
+		if j.Issuer == "" || j.Audience == "" {
+			return bad("jwks mode needs jwks.issuer and jwks.audience")
 		}
 	}
 	l := st.Limits

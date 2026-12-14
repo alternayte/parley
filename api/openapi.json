@@ -1964,24 +1964,86 @@
         "additionalProperties": false,
         "properties": {
           "audience": {
+            "description": "The aud claim that user tokens must carry",
             "type": "string"
           },
           "enabled": {
             "type": "boolean"
           },
           "issuer": {
+            "description": "The iss claim that user tokens must carry",
             "type": "string"
           },
           "url": {
+            "description": "The JWKS document of the identity provider",
             "type": "string"
           },
           "user_id_claim": {
+            "description": "The claim that holds the user ID; default sub",
             "type": "string"
           }
         },
         "required": [
           "enabled"
         ],
+        "type": "object"
+      },
+      "JWKSTestResult": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/JWKSTestResult.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "kids": {
+            "description": "The kid of each usable key",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "next_action": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "kids",
+          "detail"
+        ],
+        "type": "object"
+      },
+      "JwksTestInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/JwksTestInBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "url": {
+            "description": "The URL to test; default the app's jwks.url",
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "Limits": {
@@ -6727,6 +6789,66 @@
           }
         ],
         "summary": "Create a user token for tests and examples",
+        "tags": [
+          "Dashboard"
+        ],
+        "x-parley-caller": "account"
+      }
+    },
+    "/v1/apps/{app_id}/jwks/test": {
+      "post": {
+        "operationId": "testAppJWKS",
+        "parameters": [
+          {
+            "description": "App ID",
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "description": "App ID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JwksTestInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JWKSTestResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Fetch a JWKS document through the outbound guard and report its keys",
         "tags": [
           "Dashboard"
         ],
