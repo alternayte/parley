@@ -51,6 +51,9 @@ func (s *Server) job(ctx context.Context, last map[int64]time.Time, key int64, e
 	})
 	result := "ok"
 	if err != nil {
+		if ctx.Err() != nil {
+			return // the node stops
+		}
 		result = "error"
 		s.Log.Error("job failed", "job", name, "error", err)
 	} else {

@@ -27,6 +27,7 @@ import (
 // dashboardClient signs in a dashboard account and keeps its session cookie.
 func dashboardClient(t *testing.T, n *node, email string, instanceAdmin bool) *client {
 	t.Helper()
+	testkit.Secret("dashboard password", "correct horse battery staple")
 	ctx := context.Background()
 	id, err := n.S.Accounts.CreateAccount(ctx, email, "correct horse battery staple")
 	if err != nil {

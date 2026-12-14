@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -30,12 +29,8 @@ type node struct {
 	block atomic.Bool // drops NOTIFY wake-ups on this node (SCN-RT-003)
 }
 
-func testLogger() *slog.Logger {
-	if os.Getenv("PARLEY_TEST_VERBOSE") != "" {
-		return slog.New(slog.NewTextHandler(os.Stderr, nil))
-	}
-	return slog.New(slog.NewTextHandler(io.Discard, nil))
-}
+// testLogger writes to the package's log capture, which TestMain checks for secrets (SCN-CORE-010).
+func testLogger() *slog.Logger { return testkit.Logger() }
 
 // startNode starts a node with every background worker, like `parley serve`.
 func startNode(t *testing.T, env *testkit.Env, role string, tune func(*app.Server)) *node {
@@ -157,7 +152,23 @@ func (c *client) do(method, path string, body any) response {
 	}
 	defer res.Body.Close()
 	b, _ := io.ReadAll(res.Body)
+	registerSecrets(b)
 	return response{Status: res.StatusCode, Header: res.Header, Body: b}
+}
+
+// registerSecrets adds the secrets that a response shows once (app creation, secret rotation) to the log check.
+func registerSecrets(body []byte) {
+	var v struct {
+		Secret any    `json:"secret"`
+		Value  string `json:"value"`
+	}
+	if json.Unmarshal(body, &v) != nil {
+		return
+	}
+	if s, ok := v.Secret.(string); ok {
+		testkit.Secret("app secret", s)
+	}
+	testkit.Secret("app secret", v.Value)
 }
 
 // must runs a request and fails the test unless the status matches.

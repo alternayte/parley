@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
 	"strings"
 	"testing"
 
@@ -12,6 +13,7 @@ import (
 
 	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/db/dbtest"
+	"github.com/alternayte/parley/internal/testkit"
 )
 
 func newService(t *testing.T) (*apps.Service, *dbtest.Database, []byte) {
@@ -28,6 +30,13 @@ func newService(t *testing.T) (*apps.Service, *dbtest.Database, []byte) {
 func TestSCN_CORE_010_SecretsEncryptedAndMasterRotation(t *testing.T) {
 	ctx := context.Background()
 	svc, d, master := newService(t)
+	testkit.SecretBytes("master key", master)
+
+	// The log capture works: a line through the default logger reaches it. TestMain checks it for secrets.
+	slog.Info("log capture canary", "value", "cnry-capture-4b1d")
+	if !testkit.Captured("cnry-capture-4b1d") {
+		t.Fatal("the default logger does not write to the test log capture")
+	}
 
 	created, err := svc.Create(ctx, "acme", "admin@test")
 	if err != nil {
@@ -39,6 +48,9 @@ func TestSCN_CORE_010_SecretsEncryptedAndMasterRotation(t *testing.T) {
 		t.Fatal(err)
 	}
 	plain := []string{created.Secret, second}
+	for _, p := range plain {
+		testkit.Secret("app secret", p)
+	}
 
 	// The database holds only ciphertext: no column of any row holds a secret.
 	admin := dbtest.Conn(t, d.AdminDSN)
@@ -79,6 +91,7 @@ func TestSCN_CORE_010_SecretsEncryptedAndMasterRotation(t *testing.T) {
 
 	// Master rotation: all secrets still decrypt with the new key; the old key no longer opens the data keys.
 	newMaster, _ := apps.NewKey()
+	testkit.SecretBytes("master key", newMaster)
 	n, err := apps.RotateMaster(ctx, svc.DB, master, newMaster)
 	if err != nil || n < 1 {
 		t.Fatalf("rotate: n=%d err=%v", n, err)

@@ -64,7 +64,8 @@ forbid:
 # Layers U and I.
 test:
     mkdir -p {{reports}}
-    go test -race -count=1 ./... 2>&1 | tee {{reports}}/test.txt
+    rm -rf {{reports}}/test-logs
+    PARLEY_TEST_LOG_DIR={{justfile_directory()}}/{{reports}}/test-logs go test -race -count=1 ./... 2>&1 | tee {{reports}}/test.txt
 
 # Layer E: the Compose stack, the TypeScript client flows and Playwright.
 e2e: image

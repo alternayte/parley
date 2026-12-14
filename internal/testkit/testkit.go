@@ -28,6 +28,7 @@ func New(t testing.TB) *Env {
 	if err != nil {
 		t.Fatal(err)
 	}
+	SecretBytes("master key", master)
 	kr, err := apps.NewKeyring(master)
 	if err != nil {
 		t.Fatal(err)
@@ -49,6 +50,7 @@ func (e *Env) CreateApp(t testing.TB, name string) App {
 	if err != nil {
 		t.Fatal(err)
 	}
+	Secret("app secret", c.Secret)
 	return App{App: c.App, Secret: []byte(c.Secret)}
 }
 

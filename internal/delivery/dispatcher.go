@@ -56,7 +56,7 @@ func (d *Dispatcher) Run(ctx context.Context) error {
 			n, err = events.Partitions(ctx)
 			return err
 		})
-		if err != nil {
+		if err != nil && ctx.Err() == nil {
 			log.Error("dispatcher: read partitions", "error", err)
 		}
 		busy := false
