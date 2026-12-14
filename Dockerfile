@@ -7,6 +7,7 @@ COPY web/dashboard/package.json web/dashboard/
 COPY sdk/client/package.json sdk/client/
 COPY sdk/widget/package.json sdk/widget/
 COPY sdk/react/package.json sdk/react/
+COPY sdk/server/package.json sdk/server/
 COPY examples/plain-html/package.json examples/plain-html/
 COPY examples/vue/package.json examples/vue/
 COPY examples/react/package.json examples/react/
@@ -20,6 +21,8 @@ RUN cd web/dashboard && bun run build
 FROM golang:1.26-bookworm AS server
 WORKDIR /src
 COPY go.mod go.sum ./
+# The main module points at the Go server SDK through a replace; its tests use it.
+COPY sdk/go/go.mod sdk/go/go.sum sdk/go/
 RUN go mod download
 COPY cmd cmd
 COPY internal internal
