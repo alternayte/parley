@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cli, compose, createToken, node1, people, project, root, server, sessionCookie, state } from "../lib/stack";
@@ -28,7 +28,7 @@ function restoreStack(args: string[], env: Record<string, string> = {}): string 
   });
 }
 
-test("SCN-AGT-006 doctor --json and /v1/admin/status report every check; backup then restore --verify into an empty stack is equal", async () => {
+test("SCN-AGT-006 doctor --json and /v1/admin/status report every check; upgrade check reads the feed; backup then restore --verify into an empty stack is equal", async () => {
   test.setTimeout(600_000);
 
   const doctor = JSON.parse(cli(["doctor", "--json"])) as Diagnosis;
@@ -56,6 +56,20 @@ test("SCN-AGT-006 doctor --json and /v1/admin/status report every check; backup 
   const status = (await res.json()) as Diagnosis;
   expect(status.pass).toBe(true);
   expect(status.checks.map((c) => c.name).sort()).toEqual([...names].sort());
+
+  // upgrade check against a fixture feed: the next release, its migrations and the breaking changes after it.
+  const feed = readFileSync(join(root, "tests/e2e/fixtures/releases.json"), "utf8");
+  const upgrade = JSON.parse(cli(["upgrade", "check", "--feed", "-", "--current", "v0.3.0", "--json"], feed)) as {
+    up_to_date: boolean;
+    next: { version: string; migrations: string[] };
+    latest: string;
+    breaking: string[];
+  };
+  expect(upgrade.up_to_date).toBe(false);
+  expect(upgrade.next.version).toBe("0.4.0");
+  expect(upgrade.next.migrations).toEqual(["20270115000100_notifications", "20270115000200_devices"]);
+  expect(upgrade.latest).toBe("0.5.0");
+  expect(upgrade.breaking).toEqual(["0.4.0: the fixture setting PARLEY_FIXTURE_OLD is renamed to PARLEY_FIXTURE_NEW"]);
 
   // Content to compare after the restore: a channel with messages, and one object in the store.
   const { acme } = state();

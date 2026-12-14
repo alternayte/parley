@@ -150,6 +150,17 @@ func checkRLS(ctx context.Context) error {
 	return nil
 }
 
+// PendingMigrations lists the shipped migration versions that the database has not applied.
+func PendingMigrations(ctx context.Context, d *db.DB) ([]string, error) {
+	var pending []string
+	err := d.InInstance(ctx, func(ctx context.Context) error {
+		var err error
+		_, pending, err = migrationState(ctx)
+		return err
+	})
+	return pending, err
+}
+
 func migrationState(ctx context.Context) (int, []string, error) {
 	want, err := migrations.Versions()
 	if err != nil {

@@ -54,7 +54,7 @@ build: web
 
 # Builds the container image.
 image tag="ghcr.io/alternayte/parley:latest":
-    docker build -t {{tag}} .
+    docker build --build-arg VERSION="$(git describe --tags --always --dirty)" -t {{tag}} .
 
 # Starts the Compose stack with a fresh image.
 up: image

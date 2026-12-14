@@ -1,0 +1,19 @@
+{
+  "releases": [
+    { "version": "0.2.0", "date": "2026-12-01", "migrations": ["20261215000100_records"], "breaking": [] },
+    {
+      "version": "0.3.0",
+      "date": "2026-12-15",
+      "migrations": ["20261216000100_webhooks", "20261216000500_create_access_tokens"],
+      "breaking": []
+    },
+    {
+      "version": "0.4.0",
+      "date": "2027-01-15",
+      "migrations": ["20270115000100_notifications", "20270115000200_devices"],
+      "breaking": ["the fixture setting PARLEY_FIXTURE_OLD is renamed to PARLEY_FIXTURE_NEW"],
+      "notes": "https://github.com/alternayte/parley/releases/tag/v0.4.0"
+    },
+    { "version": "0.5.0", "date": "2027-02-15", "migrations": ["20270215000100_moderation"], "breaking": [] }
+  ]
+}

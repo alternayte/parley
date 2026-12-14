@@ -53,6 +53,7 @@ var commands = []command{
 	{"record", "record verify <cid> --app <id> | verify --export <dir> [--public-key <base64>] | public-key: check record chains", recordCmd},
 	{"backup", "backup --out <dir>: dump the database, the object store and the key files into a new folder (PARLEY_ADMIN_DATABASE_URL)", backupCmd},
 	{"restore", "restore --from <dir> [--verify]: load a backup into an empty database and store, then compare the content (PARLEY_ADMIN_DATABASE_URL)", restoreCmd},
+	{"upgrade", "upgrade check [--feed url|path|-] [--current version] [--json]: list the newer releases, their migrations and breaking changes", upgradeCmd},
 	{"dispatch", "dispatch reset: set every dispatcher cursor to now after a restore or a moved cluster (owner connection)", dispatchCmd},
 	{"secrets", "secrets rotate-master --new-key <base64> | --new-key-file <path>: re-wrap all data keys", secrets},
 	{"token", "token user <app_id> <user_id> [--ttl 1h] | token server <app_id>: print a token for tests", token},
