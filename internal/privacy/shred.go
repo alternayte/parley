@@ -116,8 +116,8 @@ func appTables(ctx context.Context) ([]string, error) {
 	rows, err := drel.MustFromContext(ctx).Query(ctx, `SELECT c.table_name FROM information_schema.columns c
 		JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name AND t.table_type = 'BASE TABLE'
 		WHERE c.table_schema = current_schema() AND c.column_name = 'app_id'
-			AND NOT EXISTS (SELECT 1 FROM pg_inherits i JOIN pg_class p ON p.oid = i.inhrelid WHERE p.relname = c.table_name)
-			AND has_table_privilege(quote_ident(c.table_name), 'DELETE')
+			AND NOT EXISTS (SELECT 1 FROM pg_inherits i WHERE i.inhrelid = format('%I.%I', c.table_schema, c.table_name)::regclass)
+			AND has_table_privilege(format('%I.%I', c.table_schema, c.table_name), 'DELETE')
 		ORDER BY c.table_name`)
 	if err != nil {
 		return nil, fmt.Errorf("list app tables: %w", err)
