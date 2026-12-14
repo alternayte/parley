@@ -90,7 +90,8 @@ func classifyDir(dir string) (string, bool) {
 	}
 	for _, e := range entries {
 		n := strings.ToUpper(e.Name())
-		if e.IsDir() || !(strings.HasPrefix(n, "LICENSE") || strings.HasPrefix(n, "LICENCE") || strings.HasPrefix(n, "COPYING")) {
+		isLicence := strings.HasPrefix(n, "LICENSE") || strings.HasPrefix(n, "LICENCE") || strings.HasPrefix(n, "COPYING")
+		if e.IsDir() || !isLicence {
 			continue
 		}
 		raw, err := os.ReadFile(filepath.Join(dir, e.Name()))
