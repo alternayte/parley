@@ -59,6 +59,10 @@
     "parent_id": {
       "type": "string"
     },
+    "preview": {
+      "$ref": "#/components/schemas/Preview",
+      "description": "The OpenGraph preview of the first URL, added after the send"
+    },
     "quoted_message_id": {
       "type": "string"
     },

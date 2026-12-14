@@ -465,6 +465,10 @@ export type Message = {
      */
     own_reactions: Array<string> | null;
     parent_id?: string;
+    /**
+     * The OpenGraph preview of the first URL, added after the send
+     */
+    preview?: Preview;
     quoted_message_id?: string;
     reaction_counts: {
         [key: string]: number;
@@ -539,6 +543,14 @@ export type PasskeyListResponse = {
 
 export type PasskeyResponse = {
     passkey: Passkey;
+};
+
+export type Preview = {
+    description?: string;
+    image_url?: string;
+    site_name?: string;
+    title?: string;
+    url: string;
 };
 
 export type Problem = {
@@ -1186,6 +1198,10 @@ export type MessageWritable = {
      */
     own_reactions: Array<string> | null;
     parent_id?: string;
+    /**
+     * The OpenGraph preview of the first URL, added after the send
+     */
+    preview?: Preview;
     quoted_message_id?: string;
     reaction_counts: {
         [key: string]: number;

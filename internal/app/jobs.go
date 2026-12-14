@@ -6,6 +6,7 @@ import (
 
 	"github.com/alternayte/drel"
 	"github.com/alternayte/parley/internal/apps"
+	enrichment "github.com/alternayte/parley/internal/enrichment"
 )
 
 // jobLock keys of the periodic jobs (each runs on one node at a time).
@@ -13,6 +14,7 @@ const (
 	jobPartitions int64 = 7283420001
 	jobAuthClean  int64 = 7283420002
 	jobIdemClean  int64 = 7283420003
+	jobPreviews   int64 = 7283420004
 )
 
 // runJobs runs the periodic jobs of the worker role under advisory locks (§17).
@@ -31,6 +33,9 @@ func runJobs(ctx context.Context, s *Server) error {
 		})
 		s.job(ctx, last, jobAuthClean, time.Hour, "auth_cleanup", func(ctx context.Context) error {
 			return s.Accounts.Auth.Cleanup(ctx)
+		})
+		s.job(ctx, last, jobPreviews, time.Hour, "preview_cache_cleanup", func(ctx context.Context) error {
+			return enrichment.Purge(ctx)
 		})
 		s.job(ctx, last, jobIdemClean, time.Hour, "idempotency_cleanup", func(ctx context.Context) error {
 			list, err := apps.List(ctx)

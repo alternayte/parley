@@ -9,6 +9,7 @@ import (
 	apps "github.com/alternayte/parley/internal/apps"
 	channels "github.com/alternayte/parley/internal/channels"
 	channeltypes "github.com/alternayte/parley/internal/channeltypes"
+	enrichment "github.com/alternayte/parley/internal/enrichment"
 	files "github.com/alternayte/parley/internal/files"
 	messages "github.com/alternayte/parley/internal/messages"
 	users "github.com/alternayte/parley/internal/users"
@@ -23,6 +24,7 @@ type DB struct {
 	Channels       *channels.ChannelRepository
 	Members        *channels.MemberRepository
 	ChannelTypes   *channeltypes.ChannelTypeRepository
+	URLPreviews    *enrichment.URLPreviewRepository
 	Uploads        *files.UploadRepository
 	Messages       *messages.MessageRepository
 	Reactions      *messages.ReactionRepository
@@ -44,6 +46,7 @@ func Open(dsn string, opts ...drel.Option) (*DB, error) {
 		Channels:       &channels.ChannelRepository{Repository: drel.NewRepository(engine, channels.ChannelMeta)},
 		Members:        &channels.MemberRepository{Repository: drel.NewRepository(engine, channels.MemberMeta)},
 		ChannelTypes:   &channeltypes.ChannelTypeRepository{Repository: drel.NewRepository(engine, channeltypes.ChannelTypeMeta)},
+		URLPreviews:    &enrichment.URLPreviewRepository{Repository: drel.NewRepository(engine, enrichment.URLPreviewMeta)},
 		Uploads:        &files.UploadRepository{Repository: drel.NewRepository(engine, files.UploadMeta)},
 		Messages:       &messages.MessageRepository{Repository: drel.NewRepository(engine, messages.MessageMeta)},
 		Reactions:      &messages.ReactionRepository{Repository: drel.NewRepository(engine, messages.ReactionMeta)},
@@ -61,6 +64,9 @@ func Open(dsn string, opts ...drel.Option) (*DB, error) {
 			},
 			Channeltypes: ChanneltypesRepos{
 				ChannelTypes: &channeltypes.ChannelTypeRepository{Repository: drel.NewRepository(engine, channeltypes.ChannelTypeMeta)},
+			},
+			Enrichment: EnrichmentRepos{
+				URLPreviews: &enrichment.URLPreviewRepository{Repository: drel.NewRepository(engine, enrichment.URLPreviewMeta)},
 			},
 			Files: FilesRepos{
 				Uploads: &files.UploadRepository{Repository: drel.NewRepository(engine, files.UploadMeta)},
@@ -86,6 +92,7 @@ type TxRepos struct {
 	Channels       *channels.TxChannelRepository
 	Members        *channels.TxMemberRepository
 	ChannelTypes   *channeltypes.TxChannelTypeRepository
+	URLPreviews    *enrichment.TxURLPreviewRepository
 	Uploads        *files.TxUploadRepository
 	Messages       *messages.TxMessageRepository
 	Reactions      *messages.TxReactionRepository
@@ -105,6 +112,7 @@ func (db *DB) Tx(ctx context.Context) TxRepos {
 		Channels:       &channels.TxChannelRepository{TxRepository: drel.NewTxRepository(tx, channels.ChannelMeta)},
 		Members:        &channels.TxMemberRepository{TxRepository: drel.NewTxRepository(tx, channels.MemberMeta)},
 		ChannelTypes:   &channeltypes.TxChannelTypeRepository{TxRepository: drel.NewTxRepository(tx, channeltypes.ChannelTypeMeta)},
+		URLPreviews:    &enrichment.TxURLPreviewRepository{TxRepository: drel.NewTxRepository(tx, enrichment.URLPreviewMeta)},
 		Uploads:        &files.TxUploadRepository{TxRepository: drel.NewTxRepository(tx, files.UploadMeta)},
 		Messages:       &messages.TxMessageRepository{TxRepository: drel.NewTxRepository(tx, messages.MessageMeta)},
 		Reactions:      &messages.TxReactionRepository{TxRepository: drel.NewTxRepository(tx, messages.ReactionMeta)},
@@ -122,6 +130,9 @@ func (db *DB) Tx(ctx context.Context) TxRepos {
 			},
 			Channeltypes: ChanneltypesTxRepos{
 				ChannelTypes: &channeltypes.TxChannelTypeRepository{TxRepository: drel.NewTxRepository(tx, channeltypes.ChannelTypeMeta)},
+			},
+			Enrichment: EnrichmentTxRepos{
+				URLPreviews: &enrichment.TxURLPreviewRepository{TxRepository: drel.NewTxRepository(tx, enrichment.URLPreviewMeta)},
 			},
 			Files: FilesTxRepos{
 				Uploads: &files.TxUploadRepository{TxRepository: drel.NewTxRepository(tx, files.UploadMeta)},
@@ -175,6 +186,16 @@ type ChanneltypesTxRepos struct {
 	ChannelTypes *channeltypes.TxChannelTypeRepository
 }
 
+// EnrichmentRepos holds the untracked repositories of the "enrichment" module.
+type EnrichmentRepos struct {
+	URLPreviews *enrichment.URLPreviewRepository
+}
+
+// EnrichmentTxRepos holds the tracked repositories of the "enrichment" module.
+type EnrichmentTxRepos struct {
+	URLPreviews *enrichment.TxURLPreviewRepository
+}
+
 // FilesRepos holds the untracked repositories of the "files" module.
 type FilesRepos struct {
 	Uploads *files.UploadRepository
@@ -213,6 +234,7 @@ type Modules struct {
 	Apps         AppsRepos
 	Channels     ChannelsRepos
 	Channeltypes ChanneltypesRepos
+	Enrichment   EnrichmentRepos
 	Files        FilesRepos
 	Messages     MessagesRepos
 	Users        UsersRepos
@@ -224,6 +246,7 @@ type TxModules struct {
 	Apps         AppsTxRepos
 	Channels     ChannelsTxRepos
 	Channeltypes ChanneltypesTxRepos
+	Enrichment   EnrichmentTxRepos
 	Files        FilesTxRepos
 	Messages     MessagesTxRepos
 	Users        UsersTxRepos

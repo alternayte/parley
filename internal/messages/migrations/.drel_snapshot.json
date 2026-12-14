@@ -90,6 +90,11 @@
           "notNull": true
         },
         {
+          "name": "preview",
+          "type": "jsonb",
+          "notNull": false
+        },
+        {
           "name": "silent",
           "type": "boolean",
           "notNull": true

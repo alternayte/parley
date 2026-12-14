@@ -1412,6 +1412,10 @@
           "parent_id": {
             "type": "string"
           },
+          "preview": {
+            "$ref": "#/components/schemas/Preview",
+            "description": "The OpenGraph preview of the first URL, added after the send"
+          },
           "quoted_message_id": {
             "type": "string"
           },
@@ -1629,6 +1633,30 @@
         },
         "required": [
           "passkey"
+        ],
+        "type": "object"
+      },
+      "Preview": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "image_url": {
+            "type": "string"
+          },
+          "site_name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
         ],
         "type": "object"
       },

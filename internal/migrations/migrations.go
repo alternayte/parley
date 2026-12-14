@@ -10,6 +10,7 @@ import (
 	channeltypes "github.com/alternayte/parley/internal/channeltypes/migrations"
 	authdash "github.com/alternayte/parley/internal/dashboard"
 	dashboard "github.com/alternayte/parley/internal/dashboard/migrations"
+	enrichment "github.com/alternayte/parley/internal/enrichment/migrations"
 	events "github.com/alternayte/parley/internal/events/migrations"
 	files "github.com/alternayte/parley/internal/files/migrations"
 	messages "github.com/alternayte/parley/internal/messages/migrations"
@@ -26,6 +27,7 @@ func Sets() []fs.FS {
 		channels.FS,
 		messages.FS,
 		files.FS,
+		enrichment.FS,
 		dashboard.FS,
 	}
 }

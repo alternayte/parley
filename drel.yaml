@@ -11,6 +11,8 @@ modules:
     packages: [./internal/messages]
   - name: files
     packages: [./internal/files]
+  - name: enrichment
+    packages: [./internal/enrichment]
 output:
   db: ./internal/app/drel_gen.go
 dialect: postgres

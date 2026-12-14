@@ -28,6 +28,7 @@ type Message struct {
 	Mentions              []string   `db:"mentions,type=text[]"`
 	Audience              []string   `db:"audience,type=text[]"`
 	Custom                db.JSON    `db:"custom"`
+	Preview               *db.JSON   `db:"preview"`
 	Silent                bool       `db:"silent"`
 	ClientMsgID           *string    `db:"client_msg_id"`
 	Revision              int        `db:"revision"`

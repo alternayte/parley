@@ -30,6 +30,7 @@ var Messages = struct {
 	Mentions           drel.ComparableColumn[[]string]
 	Audience           drel.ComparableColumn[[]string]
 	Custom             drel.ComparableColumn[db.JSON]
+	Preview            drel.ComparableColumn[*db.JSON]
 	Silent             drel.BoolColumn
 	ClientMsgID        drel.ComparableColumn[*string]
 	Revision           drel.OrderedColumn[int]
@@ -57,6 +58,7 @@ var Messages = struct {
 	Mentions:           drel.NewComparableCol[[]string]("mentions"),
 	Audience:           drel.NewComparableCol[[]string]("audience"),
 	Custom:             drel.NewComparableCol[db.JSON]("custom"),
+	Preview:            drel.NewComparableCol[*db.JSON]("preview"),
 	Silent:             drel.NewBoolCol("silent"),
 	ClientMsgID:        drel.NewComparableCol[*string]("client_msg_id"),
 	Revision:           drel.NewOrderedCol[int]("revision"),
@@ -71,7 +73,7 @@ var Messages = struct {
 func scanMessage(row drel.Row) (*Message, error) {
 	p := &Message{}
 	idPtr, createdAtPtr, updatedAtPtr := p.ScanPtrs()
-	err := row.Scan(idPtr, &p.AppID, &p.CID, &p.Record, &p.Seq, &p.UserID, &p.SubjectID, &p.CurrentRevision, &p.Type, &p.ParentID, &p.QuotedID, &p.ShowInChannel, &p.Text, drel.JSON[db.JSON]{V: &p.Attachments}, &p.Mentions, &p.Audience, drel.JSON[db.JSON]{V: &p.Custom}, &p.Silent, &p.ClientMsgID, &p.Revision, &p.DeletedAt, &p.Erased, &p.ReplyCount, &p.ThreadParticipants, createdAtPtr, updatedAtPtr)
+	err := row.Scan(idPtr, &p.AppID, &p.CID, &p.Record, &p.Seq, &p.UserID, &p.SubjectID, &p.CurrentRevision, &p.Type, &p.ParentID, &p.QuotedID, &p.ShowInChannel, &p.Text, drel.JSON[db.JSON]{V: &p.Attachments}, &p.Mentions, &p.Audience, drel.JSON[db.JSON]{V: &p.Custom}, drel.JSON[*db.JSON]{V: &p.Preview}, &p.Silent, &p.ClientMsgID, &p.Revision, &p.DeletedAt, &p.Erased, &p.ReplyCount, &p.ThreadParticipants, createdAtPtr, updatedAtPtr)
 	if err != nil {
 		return nil, err
 	}
@@ -95,6 +97,7 @@ type messageSnapshot struct {
 	Mentions           []string
 	Audience           []string
 	Custom             db.JSON
+	Preview            *db.JSON
 	Silent             bool
 	ClientMsgID        *string
 	Revision           int
@@ -105,7 +108,7 @@ type messageSnapshot struct {
 }
 
 func snapshotMessage(p *Message) any {
-	return messageSnapshot{AppID: p.AppID, CID: p.CID, Record: p.Record, Seq: p.Seq, UserID: p.UserID, SubjectID: p.SubjectID, CurrentRevision: p.CurrentRevision, Type: p.Type, ParentID: p.ParentID, QuotedID: p.QuotedID, ShowInChannel: p.ShowInChannel, Text: p.Text, Attachments: p.Attachments, Mentions: p.Mentions, Audience: p.Audience, Custom: p.Custom, Silent: p.Silent, ClientMsgID: p.ClientMsgID, Revision: p.Revision, DeletedAt: p.DeletedAt, Erased: p.Erased, ReplyCount: p.ReplyCount, ThreadParticipants: p.ThreadParticipants}
+	return messageSnapshot{AppID: p.AppID, CID: p.CID, Record: p.Record, Seq: p.Seq, UserID: p.UserID, SubjectID: p.SubjectID, CurrentRevision: p.CurrentRevision, Type: p.Type, ParentID: p.ParentID, QuotedID: p.QuotedID, ShowInChannel: p.ShowInChannel, Text: p.Text, Attachments: p.Attachments, Mentions: p.Mentions, Audience: p.Audience, Custom: p.Custom, Preview: p.Preview, Silent: p.Silent, ClientMsgID: p.ClientMsgID, Revision: p.Revision, DeletedAt: p.DeletedAt, Erased: p.Erased, ReplyCount: p.ReplyCount, ThreadParticipants: p.ThreadParticipants}
 }
 
 func diffMessage(p *Message, snap any) []drel.FieldChange {
@@ -158,6 +161,9 @@ func diffMessage(p *Message, snap any) []drel.FieldChange {
 	}
 	if !drel.JSONEqual(p.Custom, s.Custom) {
 		changes = append(changes, drel.FieldChange{Column: "custom", Value: drel.JSON[db.JSON]{V: &p.Custom}})
+	}
+	if !drel.JSONEqual(p.Preview, s.Preview) {
+		changes = append(changes, drel.FieldChange{Column: "preview", Value: drel.JSON[*db.JSON]{V: &p.Preview}})
 	}
 	if p.Silent != s.Silent {
 		changes = append(changes, drel.FieldChange{Column: "silent", Value: p.Silent})
@@ -224,29 +230,31 @@ func messageColumnValue(p *Message, idx int) any {
 	case 16:
 		return drel.JSON[db.JSON]{V: &p.Custom}
 	case 17:
-		return p.Silent
+		return drel.JSON[*db.JSON]{V: &p.Preview}
 	case 18:
-		return p.ClientMsgID
+		return p.Silent
 	case 19:
-		return p.Revision
+		return p.ClientMsgID
 	case 20:
-		return p.DeletedAt
+		return p.Revision
 	case 21:
-		return p.Erased
+		return p.DeletedAt
 	case 22:
-		return p.ReplyCount
+		return p.Erased
 	case 23:
-		return p.ThreadParticipants
+		return p.ReplyCount
 	case 24:
-		return p.CreatedAt()
+		return p.ThreadParticipants
 	case 25:
+		return p.CreatedAt()
+	case 26:
 		return p.UpdatedAt()
 	}
 	return nil
 }
 
 func messageInsertColumns(p *Message) ([]string, []any) {
-	return []string{"app_id", "cid", "record", "seq", "user_id", "subject_id", "current_revision", "type", "parent_id", "quoted_id", "show_in_channel", "text", "attachments", "mentions", "audience", "custom", "silent", "client_msg_id", "revision", "deleted_at", "erased", "reply_count", "thread_participants"}, []any{p.AppID, p.CID, p.Record, p.Seq, p.UserID, p.SubjectID, p.CurrentRevision, p.Type, p.ParentID, p.QuotedID, p.ShowInChannel, p.Text, drel.JSON[db.JSON]{V: &p.Attachments}, p.Mentions, p.Audience, drel.JSON[db.JSON]{V: &p.Custom}, p.Silent, p.ClientMsgID, p.Revision, p.DeletedAt, p.Erased, p.ReplyCount, p.ThreadParticipants}
+	return []string{"app_id", "cid", "record", "seq", "user_id", "subject_id", "current_revision", "type", "parent_id", "quoted_id", "show_in_channel", "text", "attachments", "mentions", "audience", "custom", "preview", "silent", "client_msg_id", "revision", "deleted_at", "erased", "reply_count", "thread_participants"}, []any{p.AppID, p.CID, p.Record, p.Seq, p.UserID, p.SubjectID, p.CurrentRevision, p.Type, p.ParentID, p.QuotedID, p.ShowInChannel, p.Text, drel.JSON[db.JSON]{V: &p.Attachments}, p.Mentions, p.Audience, drel.JSON[db.JSON]{V: &p.Custom}, drel.JSON[*db.JSON]{V: &p.Preview}, p.Silent, p.ClientMsgID, p.Revision, p.DeletedAt, p.Erased, p.ReplyCount, p.ThreadParticipants}
 }
 
 func messageScanReturning(p *Message, row drel.Row) error {
@@ -270,7 +278,7 @@ func messageScanGenerated(p *Message, row drel.Row) error {
 
 var MessageMeta = drel.ModelMeta[Message]{
 	Table:         "messages",
-	Columns:       []string{"id", "app_id", "cid", "record", "seq", "user_id", "subject_id", "current_revision", "type", "parent_id", "quoted_id", "show_in_channel", "text", "attachments", "mentions", "audience", "custom", "silent", "client_msg_id", "revision", "deleted_at", "erased", "reply_count", "thread_participants", "created_at", "updated_at"},
+	Columns:       []string{"id", "app_id", "cid", "record", "seq", "user_id", "subject_id", "current_revision", "type", "parent_id", "quoted_id", "show_in_channel", "text", "attachments", "mentions", "audience", "custom", "preview", "silent", "client_msg_id", "revision", "deleted_at", "erased", "reply_count", "thread_participants", "created_at", "updated_at"},
 	PKColumns:     []string{"id"},
 	Scan:          scanMessage,
 	Snapshot:      snapshotMessage,

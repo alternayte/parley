@@ -12,6 +12,7 @@ var ExemptFromRLS = map[string]string{
 	"dispatch_config":        "the dispatcher partition count of the instance",
 	"drel_migrations":        "the migration history",
 	"dashboard_setup_tokens": "one-time links for the first instance admin",
+	"url_previews":           "instance-wide cache of fetched public URL previews, keyed by URL hash",
 }
 
 // ExemptPrefixes lists table name prefixes of instance tables: auth_ holds dashboard accounts (auth-all).

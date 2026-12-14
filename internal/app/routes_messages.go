@@ -190,7 +190,9 @@ func (s *Server) messageRoutes(api huma.API) {
 				return nil, NewProblem("forbidden", "user_id must be the caller", "user_id")
 			}
 			var out render.Message
+			var enrich *messages.Message
 			err = s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
+				enrich = nil
 				sent, err := messages.Send(ctx, c.App.ID(), c.Messages(), messages.SendInput{CID: in.cid(), UserID: ids.UserID(b.UserID),
 					Text: b.Text, Custom: b.Custom, Mentions: mentions, ParentID: parent, ShowInChannel: b.ShowInChannel, QuotedID: quoted,
 					Silent: b.Silent, System: b.System, ClientMsgID: b.ClientMsgID, Attachments: b.Attachments})
@@ -200,11 +202,17 @@ func (s *Server) messageRoutes(api huma.API) {
 					}
 					return err
 				}
+				if sent.New {
+					enrich = sent.Message
+				}
 				out, err = renderOne(ctx, c, sent.Message)
 				return err
 			})
 			if err != nil {
 				return nil, err
+			}
+			if enrich != nil {
+				s.Enricher.Queue(c.App.ID(), enrich.ID(), enrich.Text)
 			}
 			s.Metrics.SendLatency.Observe(time.Since(start).Seconds())
 			return &messageOut{Body: out}, nil

@@ -36,6 +36,7 @@ type Message struct {
 	QuotedMessageID    string                      `json:"quoted_message_id,omitempty"`
 	ShowInChannel      bool                        `json:"show_in_channel,omitempty"`
 	Attachments        []Attachment                `json:"attachments"`
+	Preview            *messages.Preview           `json:"preview,omitempty" doc:"The OpenGraph preview of the first URL, added after the send"`
 	Custom             json.RawMessage             `json:"custom" parley:"opaque"`
 	Silent             bool                        `json:"silent,omitempty"`
 	ClientMsgID        string                      `json:"client_msg_id,omitempty"`
@@ -174,7 +175,7 @@ func (s *Set) Message(v Viewer, m *messages.Message) Message {
 	out := Message{
 		ID: m.ID().String(), CID: m.CID, Seq: m.Seq, Type: m.Type, Text: m.Text,
 		ShowInChannel: m.ShowInChannel, Silent: m.Silent, Revision: m.Revision, ReplyCount: m.ReplyCount,
-		Attachments: s.attachments(m), Custom: m.Custom.Object().Raw,
+		Attachments: s.attachments(m), Preview: m.StoredPreview(), Custom: m.Custom.Object().Raw,
 		CreatedAt: m.CreatedAt(), UpdatedAt: m.UpdatedAt(), DeletedAt: m.DeletedAt,
 		Mentions: s.refs(v, m.Mentions), ThreadParticipants: s.refs(v, m.ThreadParticipants),
 		ReactionCounts: s.Reacts.Counts(m.ID()), OwnReactions: s.Reacts.Own(m.ID(), v.UserID),
@@ -195,6 +196,7 @@ func (s *Set) Message(v Viewer, m *messages.Message) Message {
 	if m.Type == messages.TypeDeleted {
 		out.Text = ""
 		out.Attachments = []Attachment{}
+		out.Preview = nil
 		out.Custom = json.RawMessage("{}")
 		out.Mentions = []disclosure.ParticipantRef{}
 		out.ReactionCounts = map[string]int{}

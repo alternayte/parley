@@ -1,0 +1,37 @@
+{
+  "tables": [
+    {
+      "name": "url_previews",
+      "columns": [
+        {
+          "name": "url_hash",
+          "type": "text PRIMARY KEY",
+          "notNull": true,
+          "pk": true
+        },
+        {
+          "name": "data",
+          "type": "jsonb",
+          "notNull": true
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        }
+      ]
+    }
+  ]
+}

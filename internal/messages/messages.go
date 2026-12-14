@@ -377,8 +377,9 @@ func Edit(ctx context.Context, appID uuid.UUID, c Caller, id uuid.UUID, in EditI
 	var seq int64
 	err = drel.MustFromContext(ctx).QueryRow(ctx, `
 		UPDATE messages SET text = $3, custom = $4, attachments = $5, revision = revision + 1, current_revision = current_revision + 1,
-			updated_at = now()
-		WHERE app_id = $1 AND id = $2 RETURNING seq`, appID, id, text, custom.Raw, attachments).Scan(&seq)
+			updated_at = now(),
+			preview = CASE WHEN preview->>'url' IS DISTINCT FROM $6 THEN NULL ELSE preview END
+		WHERE app_id = $1 AND id = $2 RETURNING seq`, appID, id, text, custom.Raw, attachments, FirstURL(text)).Scan(&seq)
 	if err != nil {
 		return nil, fmt.Errorf("edit message: %w", err)
 	}
