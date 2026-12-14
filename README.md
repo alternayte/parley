@@ -72,3 +72,10 @@ You need Go 1.26, Bun, Docker and [just](https://github.com/casey/just).
 - `just up` builds the image and starts the Compose stack.
 
 See `docs/security.md` for the security model and `docs/problems.md` for the API error types.
+
+## Licence and contributions
+
+- The server, the dashboard, the deploy files and the tests use the GNU Affero General Public License 3.0 (`LICENSE`).
+- `sdk/` and `examples/` use the Apache License 2.0, so apps that embed the client carry no copyleft.
+- Contributions need the Contributor License Agreement in `CLA.md`.
+- `TRADEMARKS.md` says how you can use the name "Parley". A fork must use another name and logo.
