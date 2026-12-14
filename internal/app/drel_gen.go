@@ -11,6 +11,7 @@ import (
 	channeltypes "github.com/alternayte/parley/internal/channeltypes"
 	enrichment "github.com/alternayte/parley/internal/enrichment"
 	files "github.com/alternayte/parley/internal/files"
+	jobs "github.com/alternayte/parley/internal/jobs"
 	messages "github.com/alternayte/parley/internal/messages"
 	users "github.com/alternayte/parley/internal/users"
 )
@@ -26,6 +27,7 @@ type DB struct {
 	ChannelTypes   *channeltypes.ChannelTypeRepository
 	URLPreviews    *enrichment.URLPreviewRepository
 	Uploads        *files.UploadRepository
+	JobRuns        *jobs.JobRunRepository
 	Messages       *messages.MessageRepository
 	Reactions      *messages.ReactionRepository
 	Users          *users.UserRepository
@@ -48,6 +50,7 @@ func Open(dsn string, opts ...drel.Option) (*DB, error) {
 		ChannelTypes:   &channeltypes.ChannelTypeRepository{Repository: drel.NewRepository(engine, channeltypes.ChannelTypeMeta)},
 		URLPreviews:    &enrichment.URLPreviewRepository{Repository: drel.NewRepository(engine, enrichment.URLPreviewMeta)},
 		Uploads:        &files.UploadRepository{Repository: drel.NewRepository(engine, files.UploadMeta)},
+		JobRuns:        &jobs.JobRunRepository{Repository: drel.NewRepository(engine, jobs.JobRunMeta)},
 		Messages:       &messages.MessageRepository{Repository: drel.NewRepository(engine, messages.MessageMeta)},
 		Reactions:      &messages.ReactionRepository{Repository: drel.NewRepository(engine, messages.ReactionMeta)},
 		Users:          &users.UserRepository{Repository: drel.NewRepository(engine, users.UserMeta)},
@@ -70,6 +73,9 @@ func Open(dsn string, opts ...drel.Option) (*DB, error) {
 			},
 			Files: FilesRepos{
 				Uploads: &files.UploadRepository{Repository: drel.NewRepository(engine, files.UploadMeta)},
+			},
+			Jobs: JobsRepos{
+				JobRuns: &jobs.JobRunRepository{Repository: drel.NewRepository(engine, jobs.JobRunMeta)},
 			},
 			Messages: MessagesRepos{
 				Messages:  &messages.MessageRepository{Repository: drel.NewRepository(engine, messages.MessageMeta)},
@@ -94,6 +100,7 @@ type TxRepos struct {
 	ChannelTypes   *channeltypes.TxChannelTypeRepository
 	URLPreviews    *enrichment.TxURLPreviewRepository
 	Uploads        *files.TxUploadRepository
+	JobRuns        *jobs.TxJobRunRepository
 	Messages       *messages.TxMessageRepository
 	Reactions      *messages.TxReactionRepository
 	Users          *users.TxUserRepository
@@ -114,6 +121,7 @@ func (db *DB) Tx(ctx context.Context) TxRepos {
 		ChannelTypes:   &channeltypes.TxChannelTypeRepository{TxRepository: drel.NewTxRepository(tx, channeltypes.ChannelTypeMeta)},
 		URLPreviews:    &enrichment.TxURLPreviewRepository{TxRepository: drel.NewTxRepository(tx, enrichment.URLPreviewMeta)},
 		Uploads:        &files.TxUploadRepository{TxRepository: drel.NewTxRepository(tx, files.UploadMeta)},
+		JobRuns:        &jobs.TxJobRunRepository{TxRepository: drel.NewTxRepository(tx, jobs.JobRunMeta)},
 		Messages:       &messages.TxMessageRepository{TxRepository: drel.NewTxRepository(tx, messages.MessageMeta)},
 		Reactions:      &messages.TxReactionRepository{TxRepository: drel.NewTxRepository(tx, messages.ReactionMeta)},
 		Users:          &users.TxUserRepository{TxRepository: drel.NewTxRepository(tx, users.UserMeta)},
@@ -136,6 +144,9 @@ func (db *DB) Tx(ctx context.Context) TxRepos {
 			},
 			Files: FilesTxRepos{
 				Uploads: &files.TxUploadRepository{TxRepository: drel.NewTxRepository(tx, files.UploadMeta)},
+			},
+			Jobs: JobsTxRepos{
+				JobRuns: &jobs.TxJobRunRepository{TxRepository: drel.NewTxRepository(tx, jobs.JobRunMeta)},
 			},
 			Messages: MessagesTxRepos{
 				Messages:  &messages.TxMessageRepository{TxRepository: drel.NewTxRepository(tx, messages.MessageMeta)},
@@ -206,6 +217,16 @@ type FilesTxRepos struct {
 	Uploads *files.TxUploadRepository
 }
 
+// JobsRepos holds the untracked repositories of the "jobs" module.
+type JobsRepos struct {
+	JobRuns *jobs.JobRunRepository
+}
+
+// JobsTxRepos holds the tracked repositories of the "jobs" module.
+type JobsTxRepos struct {
+	JobRuns *jobs.TxJobRunRepository
+}
+
 // MessagesRepos holds the untracked repositories of the "messages" module.
 type MessagesRepos struct {
 	Messages  *messages.MessageRepository
@@ -236,6 +257,7 @@ type Modules struct {
 	Channeltypes ChanneltypesRepos
 	Enrichment   EnrichmentRepos
 	Files        FilesRepos
+	Jobs         JobsRepos
 	Messages     MessagesRepos
 	Users        UsersRepos
 }
@@ -248,6 +270,7 @@ type TxModules struct {
 	Channeltypes ChanneltypesTxRepos
 	Enrichment   EnrichmentTxRepos
 	Files        FilesTxRepos
+	Jobs         JobsTxRepos
 	Messages     MessagesTxRepos
 	Users        UsersTxRepos
 }

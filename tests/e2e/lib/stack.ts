@@ -180,3 +180,49 @@ export async function startExample(name: keyof typeof examples): Promise<() => v
   }
   return () => child.kill();
 }
+
+/** A third node with role `all`, which a spec may stop. It shares the stack's database and QueueBox. */
+export class ExtraNode {
+  readonly name = `${project}-extra`;
+  readonly url = "http://localhost:18095";
+
+  async start(): Promise<void> {
+    execFileSync("docker", ["rm", "-f", this.name], { stdio: "ignore" });
+    compose(["run", "-d", "--no-deps", "--name", this.name, "-p", "18095:8080", "parley", "serve"]);
+    const end = Date.now() + 60_000;
+    for (;;) {
+      try {
+        if ((await fetch(this.url + "/readyz")).ok) return;
+      } catch {
+        // not listening yet
+      }
+      if (Date.now() > end) throw new Error(`the extra node did not get ready:\n${this.logs()}`);
+      await new Promise((r) => setTimeout(r, 300));
+    }
+  }
+
+  /** Sends SIGTERM and waits for the exit without blocking the event loop; returns the time it took and the exit code. */
+  async stop(): Promise<{ ms: number; exitCode: number }> {
+    const t0 = Date.now();
+    await new Promise<void>((resolve, reject) =>
+      spawn("docker", ["stop", "-t", "45", this.name], { stdio: "ignore" }).on("close", (code) =>
+        code === 0 ? resolve() : reject(new Error(`docker stop exited ${code}`)),
+      ),
+    );
+    const ms = Date.now() - t0;
+    const exitCode = Number(execFileSync("docker", ["inspect", "-f", "{{.State.ExitCode}}", this.name], { encoding: "utf8" }).trim());
+    return { ms, exitCode };
+  }
+
+  logs(): string {
+    try {
+      return execFileSync("docker", ["logs", "--tail", "40", this.name], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    } catch {
+      return "";
+    }
+  }
+
+  remove(): void {
+    execFileSync("docker", ["rm", "-f", this.name], { stdio: "ignore" });
+  }
+}

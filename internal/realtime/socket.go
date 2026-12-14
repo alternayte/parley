@@ -96,6 +96,12 @@ func newID() string {
 
 // ServeHTTP upgrades GET /v1/connect to a WebSocket (§8.1).
 func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if h.Draining() {
+		// A stopping node takes no new sockets; the client reconnects, through a balancer to another node.
+		w.Header().Set("Retry-After", "1")
+		http.Error(w, "the node is stopping", http.StatusServiceUnavailable)
+		return
+	}
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{Subprotocols: []string{Subprotocol}, InsecureSkipVerify: true})
 	if err != nil {
 		return
@@ -162,8 +168,11 @@ func (s *Socket) serve(parent context.Context, origin string) {
 	}
 	s.app, s.user, s.apiKey, s.token, s.expires = p.App, p.UserID, f.APIKey, f.Token, p.Claims.Expires
 	limits := p.App.Settings.Limits
-	if !s.hub.register(s, limits.SocketsPerUser) {
-		s.close(CloseTooMany, "too many sockets for this user")
+	if err := s.hub.register(s, limits.SocketsPerUser); errors.Is(err, errDraining) {
+		s.close(CloseRestart, "server restart")
+		return
+	} else if err != nil {
+		s.close(CloseTooMany, err.Error())
 		return
 	}
 	defer s.hub.unregister(s)

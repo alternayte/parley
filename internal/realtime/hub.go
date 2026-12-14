@@ -137,13 +137,26 @@ func (h *Hub) CloseAll(code int, reason string) {
 	}
 }
 
-// register adds a socket; it returns false when the user has too many sockets.
-func (h *Hub) register(s *Socket, limit int) bool {
+// Draining reports whether the node is stopping: CloseAll ran, and the hub takes no new sockets.
+func (h *Hub) Draining() bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.closed
+}
+
+// errDraining and errTooMany are why register refuses a socket.
+var (
+	errDraining = errors.New("the node is stopping")
+	errTooMany  = errors.New("too many sockets for this user")
+)
+
+// register adds a socket. It refuses one when the node is stopping or the user has too many sockets.
+func (h *Hub) register(s *Socket, limit int) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.init()
 	if h.closed {
-		return false
+		return errDraining
 	}
 	k := userKey{s.app.ID(), s.user}
 	set := h.sockets[k]
@@ -152,11 +165,11 @@ func (h *Hub) register(s *Socket, limit int) bool {
 		h.sockets[k] = set
 	}
 	if len(set) >= limit {
-		return false
+		return errTooMany
 	}
 	set[s] = struct{}{}
 	h.markPresence(k)
-	return true
+	return nil
 }
 
 func (h *Hub) unregister(s *Socket) {

@@ -62,6 +62,9 @@ func ReadyChecks(ctx context.Context, d *db.DB) []Check {
 
 func (s *Server) readyz(w http.ResponseWriter, r *http.Request) {
 	checks := ReadyChecks(r.Context(), s.DB)
+	if s.Hub != nil && s.Hub.Draining() {
+		checks = append(checks, Check{Name: "draining", Pass: false, Reason: "the node is stopping"})
+	}
 	status := http.StatusOK
 	for _, c := range checks {
 		if !c.Pass {

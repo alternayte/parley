@@ -13,6 +13,7 @@ import (
 	enrichment "github.com/alternayte/parley/internal/enrichment/migrations"
 	events "github.com/alternayte/parley/internal/events/migrations"
 	files "github.com/alternayte/parley/internal/files/migrations"
+	jobs "github.com/alternayte/parley/internal/jobs/migrations"
 	messages "github.com/alternayte/parley/internal/messages/migrations"
 	users "github.com/alternayte/parley/internal/users/migrations"
 )
@@ -28,6 +29,7 @@ func Sets() []fs.FS {
 		messages.FS,
 		files.FS,
 		enrichment.FS,
+		jobs.FS,
 		dashboard.FS,
 	}
 }

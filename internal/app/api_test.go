@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/cookiejar"
@@ -14,6 +15,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -23,6 +26,7 @@ import (
 	"github.com/alternayte/parley/internal/auth"
 	"github.com/alternayte/parley/internal/dashboard"
 	"github.com/alternayte/parley/internal/db"
+	jobs "github.com/alternayte/parley/internal/jobs"
 	"github.com/alternayte/parley/internal/testkit"
 )
 
@@ -646,4 +650,42 @@ func TestSCN_APP_008_IdempotencyKey(t *testing.T) {
 	o := n.server(t, f.Other)
 	o.header.Set("Idempotency-Key", "k1")
 	o.must(http.StatusOK, "POST", "/v1/users", map[string]any{"users": []map[string]any{{"id": "idem-other"}}})
+}
+
+// SCN-OPS-003 checks two nodes on the Compose stack; this pins that concurrent claims run a job once per period.
+func TestJobClaimOncePerPeriod(t *testing.T) {
+	f := testkit.NewFixture(t)
+	var wins atomic.Int32
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			err := f.Env.DB.InInstance(context.Background(), func(ctx context.Context) error {
+				ok, err := jobs.Claim(ctx, "claim-test", time.Hour)
+				if ok {
+					wins.Add(1)
+				}
+				return err
+			})
+			if err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if wins.Load() != 1 {
+		t.Fatalf("%d claims won, want 1", wins.Load())
+	}
+	// A failed run rolls back its claim, so the job is due again.
+	_ = f.Env.DB.InInstance(context.Background(), func(ctx context.Context) error {
+		if ok, _ := jobs.Claim(ctx, "claim-fail", time.Hour); !ok {
+			t.Fatal("first claim of claim-fail lost")
+		}
+		return errors.New("the job failed")
+	})
+	_ = f.Env.DB.InInstance(context.Background(), func(ctx context.Context) error {
+		if ok, _ := jobs.Claim(ctx, "claim-fail", time.Hour); !ok {
+			t.Fatal("a failed run kept its claim")
+		}
+		return nil
+	})
 }

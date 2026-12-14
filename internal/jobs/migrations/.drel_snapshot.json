@@ -1,0 +1,37 @@
+{
+  "tables": [
+    {
+      "name": "job_runs",
+      "columns": [
+        {
+          "name": "name",
+          "type": "text PRIMARY KEY",
+          "notNull": true,
+          "pk": true
+        },
+        {
+          "name": "last_run_at",
+          "type": "timestamptz",
+          "notNull": true
+        },
+        {
+          "name": "runs",
+          "type": "bigint",
+          "notNull": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        }
+      ]
+    }
+  ]
+}
