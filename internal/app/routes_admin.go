@@ -96,6 +96,7 @@ type accountOut struct {
 		Email         string    `json:"email"`
 		InstanceAdmin bool      `json:"instance_admin"`
 		TOTPEnabled   bool      `json:"totp_enabled"`
+		Scopes        []string  `json:"scopes,omitempty" doc:"For an access token: its scopes"`
 		Apps          []AppView `json:"apps"`
 	}
 }
@@ -214,7 +215,7 @@ func (s *Server) adminRoutes(api huma.API) {
 			var err error
 			if c.Kind == KindToken {
 				// An access token answers with its own ID and name; it has no email and no second factor.
-				out.Body.ID, out.Body.Email = c.Token.ID().String(), "token:"+c.Token.Name
+				out.Body.ID, out.Body.Email, out.Body.Scopes = c.Token.ID().String(), "token:"+c.Token.Name, c.Token.Scopes
 			} else if out.Body.TOTPEnabled, err = s.Accounts.TOTPEnabled(ctx, c.AccountID); err != nil {
 				return nil, err
 			}

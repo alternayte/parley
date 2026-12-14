@@ -35,6 +35,10 @@ export type AccountOutBody = {
     email: string;
     id: string;
     instance_admin: boolean;
+    /**
+     * For an access token: its scopes
+     */
+    scopes?: Array<string> | null;
     totp_enabled: boolean;
 };
 
@@ -297,6 +301,12 @@ export type ChannelTypeView = {
     record: boolean;
     revision: number;
     updated_at: string;
+};
+
+export type Check = {
+    name: string;
+    pass: boolean;
+    reason?: string;
 };
 
 export type Config = {
@@ -626,6 +636,32 @@ export type DeviceTokenInBody = {
      */
     readonly $schema?: string;
     device_code: string;
+};
+
+export type Diagnosis = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    checks: Array<Check> | null;
+    /**
+     * Age of the oldest event that the dispatcher has not passed
+     */
+    dispatch_lag_seconds: number;
+    migrations_applied: number;
+    /**
+     * Versions that parley migrate would apply
+     */
+    migrations_pending: Array<string> | null;
+    /**
+     * True when every check passes
+     */
+    pass: boolean;
+    /**
+     * The latest QueueBox migration version
+     */
+    queuebox_schema?: string;
+    version: string;
 };
 
 export type EditInBody = {
@@ -2008,6 +2044,10 @@ export type AccountOutBodyWritable = {
     email: string;
     id: string;
     instance_admin: boolean;
+    /**
+     * For an access token: its scopes
+     */
+    scopes?: Array<string> | null;
     totp_enabled: boolean;
 };
 
@@ -2350,6 +2390,28 @@ export type DeviceTokenWritable = {
 
 export type DeviceTokenInBodyWritable = {
     device_code: string;
+};
+
+export type DiagnosisWritable = {
+    checks: Array<Check> | null;
+    /**
+     * Age of the oldest event that the dispatcher has not passed
+     */
+    dispatch_lag_seconds: number;
+    migrations_applied: number;
+    /**
+     * Versions that parley migrate would apply
+     */
+    migrations_pending: Array<string> | null;
+    /**
+     * True when every check passes
+     */
+    pass: boolean;
+    /**
+     * The latest QueueBox migration version
+     */
+    queuebox_schema?: string;
+    version: string;
 };
 
 export type EditInBodyWritable = {
@@ -4106,6 +4168,31 @@ export type UpdateInstanceSettingsResponses = {
 };
 
 export type UpdateInstanceSettingsResponse = UpdateInstanceSettingsResponses[keyof UpdateInstanceSettingsResponses];
+
+export type GetInstanceStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/status';
+};
+
+export type GetInstanceStatusErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetInstanceStatusError = GetInstanceStatusErrors[keyof GetInstanceStatusErrors];
+
+export type GetInstanceStatusResponses = {
+    /**
+     * OK
+     */
+    200: Diagnosis;
+};
+
+export type GetInstanceStatusResponse = GetInstanceStatusResponses[keyof GetInstanceStatusResponses];
 
 export type ListAppsData = {
     body?: never;

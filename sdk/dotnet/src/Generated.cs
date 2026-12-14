@@ -3641,6 +3641,94 @@ namespace Parley.Server.Sdk
         }
 
         /// <summary>
+        /// Report the version, migrations, dispatcher lag and a check with pass or fail and a reason for every dependency
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual System.Threading.Tasks.Task<Diagnosis> GetInstanceStatusAsync()
+        {
+            return GetInstanceStatusAsync(System.Threading.CancellationToken.None);
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Report the version, migrations, dispatcher lag and a check with pass or fail and a reason for every dependency
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<Diagnosis> GetInstanceStatusAsync(System.Threading.CancellationToken cancellationToken)
+        {
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Method = new System.Net.Http.HttpMethod("GET");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "v1/admin/status"
+                    urlBuilder_.Append("v1/admin/status");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Diagnosis>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Problem>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<Problem>("Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <summary>
         /// List the apps that the account can open
         /// </summary>
         /// <returns>OK</returns>
@@ -14416,6 +14504,12 @@ namespace Parley.Server.Sdk
         [System.Text.Json.Serialization.JsonPropertyName("instance_admin")]
         public bool Instance_admin { get; set; } = default!;
 
+        /// <summary>
+        /// For an access token: its scopes
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("scopes")]
+        public System.Collections.Generic.ICollection<string>? Scopes { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonPropertyName("totp_enabled")]
         public bool Totp_enabled { get; set; } = default!;
 
@@ -15022,6 +15116,22 @@ namespace Parley.Server.Sdk
         [System.Text.Json.Serialization.JsonPropertyName("updated_at")]
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
         public System.DateTimeOffset Updated_at { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class Check
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("name")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Name { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("pass")]
+        public bool Pass { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("reason")]
+        public string? Reason { get; set; } = default!;
 
     }
 
@@ -15695,6 +15805,52 @@ namespace Parley.Server.Sdk
         [System.Text.Json.Serialization.JsonPropertyName("device_code")]
         [System.ComponentModel.DataAnnotations.Required]
         public string Device_code { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class Diagnosis
+    {
+
+        /// <summary>
+        /// A URL to the JSON Schema for this object.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("$schema")]
+        public System.Uri? Schema { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("checks")]
+        public System.Collections.Generic.ICollection<Check>? Checks { get; set; } = default!;
+
+        /// <summary>
+        /// Age of the oldest event that the dispatcher has not passed
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("dispatch_lag_seconds")]
+        public double Dispatch_lag_seconds { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("migrations_applied")]
+        public long Migrations_applied { get; set; } = default!;
+
+        /// <summary>
+        /// Versions that parley migrate would apply
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("migrations_pending")]
+        public System.Collections.Generic.ICollection<string>? Migrations_pending { get; set; } = default!;
+
+        /// <summary>
+        /// True when every check passes
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("pass")]
+        public bool Pass { get; set; } = default!;
+
+        /// <summary>
+        /// The latest QueueBox migration version
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("queuebox_schema")]
+        public string? Queuebox_schema { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("version")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Version { get; set; } = default!;
 
     }
 

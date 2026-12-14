@@ -518,7 +518,10 @@ type AccountOutBody struct {
 	Email         string     `json:"email"`
 	Id            string     `json:"id"`
 	InstanceAdmin bool       `json:"instance_admin"`
-	TotpEnabled   bool       `json:"totp_enabled"`
+
+	// Scopes For an access token: its scopes
+	Scopes      *[]string `json:"scopes"`
+	TotpEnabled bool      `json:"totp_enabled"`
 }
 
 // AddMembersInBody defines model for AddMembersInBody.
@@ -769,6 +772,13 @@ type ChannelTypeView struct {
 	Record           bool      `json:"record"`
 	Revision         int64     `json:"revision"`
 	UpdatedAt        time.Time `json:"updated_at"`
+}
+
+// Check defines model for Check.
+type Check struct {
+	Name   string  `json:"name"`
+	Pass   bool    `json:"pass"`
+	Reason *string `json:"reason,omitempty"`
 }
 
 // Config defines model for Config.
@@ -1057,6 +1067,27 @@ type DeviceTokenInBody struct {
 	// Schema A URL to the JSON Schema for this object.
 	Schema     *string `json:"$schema,omitempty"`
 	DeviceCode string  `json:"device_code"`
+}
+
+// Diagnosis defines model for Diagnosis.
+type Diagnosis struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string  `json:"$schema,omitempty"`
+	Checks *[]Check `json:"checks"`
+
+	// DispatchLagSeconds Age of the oldest event that the dispatcher has not passed
+	DispatchLagSeconds float64 `json:"dispatch_lag_seconds"`
+	MigrationsApplied  int64   `json:"migrations_applied"`
+
+	// MigrationsPending Versions that parley migrate would apply
+	MigrationsPending *[]string `json:"migrations_pending"`
+
+	// Pass True when every check passes
+	Pass bool `json:"pass"`
+
+	// QueueboxSchema The latest QueueBox migration version
+	QueueboxSchema *string `json:"queuebox_schema,omitempty"`
+	Version        string  `json:"version"`
 }
 
 // EditInBody defines model for EditInBody.
@@ -3105,6 +3136,9 @@ type ClientInterface interface {
 
 	UpdateInstanceSettings(ctx context.Context, body UpdateInstanceSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetInstanceStatus request
+	GetInstanceStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListApps request
 	ListApps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -4140,6 +4174,18 @@ func (c *Client) UpdateInstanceSettingsWithBody(ctx context.Context, contentType
 
 func (c *Client) UpdateInstanceSettings(ctx context.Context, body UpdateInstanceSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateInstanceSettingsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetInstanceStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetInstanceStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -7097,6 +7143,33 @@ func NewUpdateInstanceSettingsRequestWithBody(server string, contentType string,
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetInstanceStatusRequest generates requests for GetInstanceStatus
+func NewGetInstanceStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/admin/status")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -12278,6 +12351,9 @@ type ClientWithResponsesInterface interface {
 
 	UpdateInstanceSettingsWithResponse(ctx context.Context, body UpdateInstanceSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateInstanceSettingsResponse, error)
 
+	// GetInstanceStatusWithResponse request
+	GetInstanceStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInstanceStatusResponse, error)
+
 	// ListAppsWithResponse request
 	ListAppsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListAppsResponse, error)
 
@@ -13461,6 +13537,29 @@ func (r UpdateInstanceSettingsResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r UpdateInstanceSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetInstanceStatusResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *Diagnosis
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r GetInstanceStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetInstanceStatusResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -16387,6 +16486,15 @@ func (c *ClientWithResponses) UpdateInstanceSettingsWithResponse(ctx context.Con
 	return ParseUpdateInstanceSettingsResponse(rsp)
 }
 
+// GetInstanceStatusWithResponse request returning *GetInstanceStatusResponse
+func (c *ClientWithResponses) GetInstanceStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInstanceStatusResponse, error) {
+	rsp, err := c.GetInstanceStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetInstanceStatusResponse(rsp)
+}
+
 // ListAppsWithResponse request returning *ListAppsResponse
 func (c *ClientWithResponses) ListAppsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListAppsResponse, error) {
 	rsp, err := c.ListApps(ctx, reqEditors...)
@@ -19042,6 +19150,39 @@ func ParseUpdateInstanceSettingsResponse(rsp *http.Response) (*UpdateInstanceSet
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest InstanceSettingsView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetInstanceStatusResponse parses an HTTP response from a GetInstanceStatusWithResponse call
+func ParseGetInstanceStatusResponse(rsp *http.Response) (*GetInstanceStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetInstanceStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Diagnosis
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

@@ -204,6 +204,7 @@ func (s *Server) build() {
 			documentSocket(api)
 			documentPayloads(api)
 		})
+		r.With(s.identify).Handle("/mcp", s.mcpHandler())
 		r.Handle("/*", s.dashboardHandler())
 		s.router = r
 	})

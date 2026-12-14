@@ -54,7 +54,7 @@ func Migrate(ctx context.Context, ownerDSN string, o MigrateOptions) (int, error
 		_, _ = conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock($1)`, int64(migrateLockKey))
 	}()
 
-	if err := CheckRoles(ctx, conn); err != nil {
+	if err := CheckRoles(ctx, conn.QueryRow); err != nil {
 		return 0, err
 	}
 	if err := checkQueueBox(ctx, conn); err != nil {
@@ -97,12 +97,10 @@ func Migrate(ctx context.Context, ownerDSN string, o MigrateOptions) (int, error
 }
 
 // CheckRoles verifies that the roles of D-10 exist and that none bypasses row-level security.
-func CheckRoles(ctx context.Context, conn interface {
-	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
-}) error {
+func CheckRoles[R interface{ Scan(dest ...any) error }](ctx context.Context, queryRow func(ctx context.Context, sql string, args ...any) R) error {
 	for _, r := range Roles {
 		var super, bypass bool
-		err := conn.QueryRow(ctx, `SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = $1`, r).Scan(&super, &bypass)
+		err := queryRow(ctx, `SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = $1`, r).Scan(&super, &bypass)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("%w: role %s does not exist. Run deploy/sql/roles.sql as a database admin", ErrNotReady, r)
 		}

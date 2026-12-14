@@ -28,6 +28,7 @@ import (
 	"github.com/alternayte/parley/internal/channeltypes"
 	"github.com/alternayte/parley/internal/dashboard"
 	"github.com/alternayte/parley/internal/db"
+	"github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/migrations"
 	"github.com/alternayte/parley/internal/records"
@@ -43,7 +44,7 @@ var commands = []command{
 	{"serve", "serve [--role api|worker|all]: run the server", serve},
 	{"migrate", "migrate: apply migrations with the owner connection (PARLEY_OWNER_DATABASE_URL)", migrate},
 	{"openapi", "openapi [--out dir]: write the OpenAPI document and JSON Schemas, with no database", openapi},
-	{"doctor", "doctor [--json]: run the readiness checks and print pass or fail with a reason", doctor},
+	{"doctor", "doctor [--json]: run every check of the instance and print pass or fail with a reason", doctor},
 	{"admin", "admin create-user <email> | reset-password <email> | grant <email> <role> [--app <id>] | setup-link <email>: dashboard accounts", admin},
 	{"app", "app create <name> | list | rotate-secret <id>: apps", appCmd},
 	{"record", "record verify <cid> --app <id> | verify --export <dir> [--public-key <base64>] | public-key: check record chains", recordCmd},
@@ -56,6 +57,7 @@ var commands = []command{
 	{"plan", "plan [-f parley.yaml] [--app app] [--json]: list what apply would change", planOrApply(false)},
 	{"apply", "apply [-f parley.yaml] [--app app] [--dry-run] [--json]: apply the file in one transaction", planOrApply(true)},
 	{"export", "export [-o parley.yaml] [--app app] [--json]: write the configuration of an app", exportCmd},
+	{"mcp", "mcp [--context name]: serve the MCP tools over stdio with the CLI login", mcpCmd},
 	{"version", "version: print the version", func(context.Context, []string) error { fmt.Println(app.Version); return nil }},
 }
 
@@ -254,32 +256,20 @@ func doctor(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	var checks []app.Check
-	add := func(name string, err error) {
-		c := app.Check{Name: name, Pass: err == nil}
-		if err != nil {
-			c.Reason = err.Error()
+	in := app.DiagnoseInput{QueueBoxURL: cfg.QueueBoxURL}
+	_, in.MasterKey = apps.LoadMasterKey(cfg.MasterKey, cfg.MasterKeyFile)
+	if cfg.DatabaseURL != "" {
+		if in.DB, in.DBErr = db.Open(ctx, cfg.DatabaseURL); in.DB != nil {
+			defer in.DB.Close()
 		}
-		checks = append(checks, c)
 	}
-	_, keyErr := apps.LoadMasterKey(cfg.MasterKey, cfg.MasterKeyFile)
-	add("master_key", keyErr)
-	if cfg.DatabaseURL == "" {
-		add("database", errors.New("PARLEY_DATABASE_URL is not set"))
-	} else if d, err := db.Open(ctx, cfg.DatabaseURL); err != nil {
-		add("database", err)
-	} else {
-		checks = append(checks, app.ReadyChecks(ctx, d)...)
-		d.Close()
-	}
-	failed := false
-	for _, c := range checks {
-		failed = failed || !c.Pass
-	}
+	in.Store, in.StoreErr = files.Open(ctx, cfg.Storage, cfg.S3Endpoint)
+	d := app.Diagnose(ctx, in)
+	failed := !d.Pass
 	if *asJSON {
-		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"pass": !failed, "checks": checks})
+		_ = json.NewEncoder(os.Stdout).Encode(d)
 	} else {
-		for _, c := range checks {
+		for _, c := range d.Checks {
 			mark := "pass"
 			if !c.Pass {
 				mark = "FAIL"

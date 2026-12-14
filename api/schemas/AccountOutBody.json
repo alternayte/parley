@@ -28,6 +28,16 @@
     "instance_admin": {
       "type": "boolean"
     },
+    "scopes": {
+      "description": "For an access token: its scopes",
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
     "totp_enabled": {
       "type": "boolean"
     }

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
-import { node1, project, root, state } from "../lib/stack";
+import { node1, project, psql, root, state } from "../lib/stack";
 
 interface Run {
   code: number | null;
@@ -187,4 +187,143 @@ test("SCN-AGT-004 parley.yaml: plan lists the creates, apply is idempotent, expo
   expect(problem.detail).toContain("papers:p1");
   expect(problem.errors.some((e) => e.location.includes("review") && e.message.includes("author"))).toBe(true);
   expect(remote(config, ["export", ...app]).out).toBe(exported.out);
+});
+
+interface ToolResult {
+  isError?: boolean;
+  content: { type: string; text: string }[];
+}
+
+/** Sends one JSON-RPC request to /mcp (stateless Streamable HTTP, JSON answers). */
+async function mcp(token: string, method: string, params: Record<string, unknown> = {}): Promise<Response> {
+  return fetch(node1 + "/mcp", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  });
+}
+
+async function tool(token: string, name: string, args: Record<string, unknown>): Promise<ToolResult & { text: string }> {
+  const res = await mcp(token, "tools/call", { name, arguments: args });
+  expect(res.status).toBe(200);
+  const body = (await res.json()) as { result: ToolResult };
+  return { ...body.result, text: body.result.content.map((c) => c.text).join("\n") };
+}
+
+const mcpTools = ["apply_config", "call_api", "deliveries", "doctor", "plan_config", "preview_policy", "search_api", "validate_policy"];
+
+test("SCN-AGT-005 MCP: search and call the API, preview a policy view with an audit row, plan only without confirm, no erase with write", async () => {
+  const cookie = await sessionCookie();
+  const admin = await createToken(cookie, { name: "e2e-mcp-admin", kind: "ci", scopes: ["read", "write", "admin"] });
+  const config = `/tmp/parley-mcp-${Date.now().toString(36)}.json`;
+  expect(remote(config, ["login", "http://localhost:8080", "--token", "-"], admin).code).toBe(0);
+  const name = `mcp-${Date.now().toString(36)}`;
+  const created = remote(config, ["apps", "create", "--json", "--data", JSON.stringify({ name })]);
+  expect(created.code, created.err).toBe(0);
+  const appID = (JSON.parse(created.out) as { app: { id: string } }).app.id;
+  const app = ["--app", name];
+  const file = [
+    "policy_templates:",
+    "  - name: double",
+    "    preset: peer_review_double_blind",
+    "channel_types:",
+    "  - name: review",
+    "    policy_template: double",
+    "",
+  ].join("\n");
+  expect(remote(config, ["apply", "-f", "-", ...app], file).code).toBe(0);
+  const users = {
+    users: [
+      { id: "ana", name: "Ana Author" },
+      { id: "rae", name: "Rae Reviewer" },
+      { id: "eli", name: "Eli Editor" },
+    ],
+  };
+  expect(remote(config, ["users", "create", ...app, "--data", JSON.stringify(users)]).code).toBe(0);
+  const members = [
+    { user_id: "ana", party: "author" },
+    { user_id: "rae", party: "reviewer" },
+    { user_id: "eli", party: "editor" },
+  ];
+  const ch = remote(config, ["channels", "create", ...app, "--data", JSON.stringify({ type: "review", id: "m1", members })]);
+  expect(ch.code, ch.err).toBe(0);
+
+  const write = await createToken(cookie, { name: "e2e-mcp-write", kind: "agent", scopes: ["read", "write"], app_id: appID });
+  expect((await fetch(node1 + "/mcp", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).status).toBe(401);
+
+  const list = (await (await mcp(write, "tools/list")).json()) as { result: { tools: { name: string }[] } };
+  expect(list.result.tools.map((t) => t.name).sort()).toEqual(mcpTools);
+
+  const found = await tool(write, "search_api", { query: "webhook" });
+  expect(found.text).toContain("createWebhook");
+  expect(found.text).toContain("listWebhookDeliveries");
+
+  const hook = await tool(write, "call_api", { operation_id: "createWebhook", body: { url: "https://hooks.acme.test/mcp" } });
+  expect(hook.isError ?? false, hook.text).toBe(false);
+  expect(hook.text).toContain('"status": 201');
+
+  const view = await tool(write, "preview_policy", { cid: "review:m1", user_id: "ana" });
+  expect(view.isError ?? false, view.text).toBe(false);
+  expect(view.text).toContain('"as_user": "ana"');
+  expect(view.text).not.toContain("Rae Reviewer");
+  const audited = await psql(
+    `SELECT count(*) FROM parley.audit_log WHERE app_id = '${appID}' AND action = 'channel.view_as' AND target = 'review:m1' AND actor_kind = 'token'`,
+  );
+  expect(Number(audited)).toBeGreaterThan(0);
+
+  const plan = await tool(write, "apply_config", { config: { channel_types: [{ name: "support" }] } });
+  expect(plan.isError ?? false, plan.text).toBe(false);
+  expect(plan.text).toContain('"action": "create"');
+  expect(plan.text).toContain("nothing changed");
+  const support = await tool(write, "call_api", { operation_id: "getChannelType", path_params: { name: "support" } });
+  expect(support.text).toContain('"status": 404');
+
+  const erase = await tool(write, "call_api", { operation_id: "deleteUser", path_params: { user_id: "rae" }, confirm: true });
+  expect(erase.isError).toBe(true);
+  expect(erase.text).toContain("records scope");
+  const rae = await tool(write, "call_api", { operation_id: "getUser", path_params: { user_id: "rae" } });
+  expect(rae.text).toContain('"status": 200');
+
+  // parley mcp over stdio with the CLI login lists the same tools.
+  const stdioConfig = `/tmp/parley-mcp-stdio-${Date.now().toString(36)}.json`;
+  expect(remote(stdioConfig, ["login", "http://localhost:8080", "--token", "-"], write).code).toBe(0);
+  const lines = [
+    {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "e2e", version: "1" } },
+    },
+    { jsonrpc: "2.0", method: "notifications/initialized" },
+    { jsonrpc: "2.0", id: 2, method: "tools/list" },
+  ]
+    .map((l) => JSON.stringify(l))
+    .join("\n");
+  // An MCP client keeps stdin open while it waits for answers; the shell does the same here before EOF.
+  const r = spawnSync(
+    "docker",
+    [
+      "compose",
+      "-p",
+      project,
+      "-f",
+      join(root, "deploy/compose.yaml"),
+      "exec",
+      "-T",
+      "-e",
+      `PARLEY_CLI_CONFIG=${stdioConfig}`,
+      "parley",
+      "sh",
+      "-c",
+      "(cat; sleep 2) | parley mcp",
+    ],
+    { input: lines + "\n", encoding: "utf8", timeout: 30_000 },
+  );
+  const stdio = { out: r.stdout, err: r.stderr };
+  const answer = stdio.out
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => JSON.parse(l) as { id?: number; result?: { tools?: { name: string }[] } })
+    .find((m) => m.id === 2);
+  expect(answer?.result?.tools?.map((t) => t.name).sort(), stdio.err).toEqual(mcpTools);
 });

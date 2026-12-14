@@ -4,6 +4,7 @@ package migrations
 import (
 	"context"
 	"io/fs"
+	"strings"
 
 	apps "github.com/alternayte/parley/internal/apps/migrations"
 	audit "github.com/alternayte/parley/internal/audit/migrations"
@@ -58,4 +59,22 @@ func All(ctx context.Context, ownerDSN string) (sets []fs.FS, after []string, cl
 		return nil, nil, nil, err
 	}
 	return append([]fs.FS{authFS}, Sets()...), []string{authdash.GrantSQL}, done, nil
+}
+
+// Versions lists the versions of the migrations that Parley ships in its own sets (auth-all's set is read from the
+// database by All and is left out).
+func Versions() ([]string, error) {
+	var out []string
+	for _, set := range Sets() {
+		names, err := fs.Glob(set, "*.up.sql")
+		if err != nil {
+			return nil, err
+		}
+		for _, n := range names {
+			if v, _, ok := strings.Cut(n, "_"); ok {
+				out = append(out, v)
+			}
+		}
+	}
+	return out, nil
 }

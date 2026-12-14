@@ -91,6 +91,14 @@
           "instance_admin": {
             "type": "boolean"
           },
+          "scopes": {
+            "description": "For an access token: its scopes",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
+          },
           "totp_enabled": {
             "type": "boolean"
           }
@@ -837,6 +845,25 @@
           "revision",
           "created_at",
           "updated_at"
+        ],
+        "type": "object"
+      },
+      "Check": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "pass": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "pass"
         ],
         "type": "object"
       },
@@ -1659,6 +1686,62 @@
         },
         "required": [
           "device_code"
+        ],
+        "type": "object"
+      },
+      "Diagnosis": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/Diagnosis.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "dispatch_lag_seconds": {
+            "description": "Age of the oldest event that the dispatcher has not passed",
+            "format": "double",
+            "type": "number"
+          },
+          "migrations_applied": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "migrations_pending": {
+            "description": "Versions that parley migrate would apply",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "pass": {
+            "description": "True when every check passes",
+            "type": "boolean"
+          },
+          "queuebox_schema": {
+            "description": "The latest QueueBox migration version",
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pass",
+          "version",
+          "checks",
+          "migrations_applied",
+          "migrations_pending",
+          "dispatch_lag_seconds"
         ],
         "type": "object"
       },
@@ -7266,6 +7349,43 @@
           }
         ],
         "summary": "Change instance settings; each change is versioned",
+        "tags": [
+          "Instance"
+        ],
+        "x-parley-caller": "instance_admin"
+      }
+    },
+    "/v1/admin/status": {
+      "get": {
+        "operationId": "getInstanceStatus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Diagnosis"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Report the version, migrations, dispatcher lag and a check with pass or fail and a reason for every dependency",
         "tags": [
           "Instance"
         ],
