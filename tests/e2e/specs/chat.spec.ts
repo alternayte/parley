@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { client } from "../lib/socket";
+import { authed, client } from "../lib/socket";
 import { node1, node2, server, state, unique, userToken, type AppState } from "../lib/stack";
 
 async function asUser<T>(app: AppState, userId: string, path: string): Promise<T> {
@@ -138,4 +138,79 @@ test("SCN-CHAT-011 presence reaches a member in a shared channel; an invisible u
   expect(online()).toBe(false);
   ana.disconnect();
   ben.disconnect();
+});
+
+async function userCall<T>(
+  app: AppState,
+  userId: string,
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<{ status: number; body: T }> {
+  const res = await fetch(node1 + path, {
+    method,
+    headers: { "Parley-Api-Key": app.api_key, Authorization: "Bearer " + userToken(app, userId), "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  return { status: res.status, body: (text ? JSON.parse(text) : undefined) as T };
+}
+
+test("SCN-CHAT-014 sync returns the missed events in order with a new cursor; an old cursor needs a resync; inbox totals", async () => {
+  const { acme } = state();
+  const { cid, a, b } = await pair("sync");
+  const rex = `${cid.split(":")[1]}-rex`;
+  await server(acme, "POST", "/v1/users", { users: [{ id: rex, name: "Rex" }] });
+  const ana = await client(acme, a, node1);
+  const first = await ana.sendMessage(cid, { text: "before" }).done;
+  await ana.addReaction(first.id, "like");
+
+  // ben's last connection.ok cursor, then ben goes offline.
+  const sock = await authed(acme, b, node2);
+  const ok = await sock.waitFor((f) => f.type === "connection.ok");
+  const cursor = ok.cursor as string;
+  sock.close();
+
+  const sent: string[] = [];
+  for (let i = 0; i < 10; i++) sent.push((await ana.sendMessage(cid, { text: `m${i}` }).done).id);
+  await ana.editMessage(sent[0], { text: "edit 1" });
+  await ana.editMessage(sent[1], { text: "edit 2" });
+  await ana.removeReaction(first.id, "like");
+  await server(acme, "POST", `/v1/channels/${cid.replace(":", "/")}/members`, { members: [{ user_id: rex }] });
+
+  type SyncBody = { events: { type: string; seq?: number; message?: { id: string; text: string } }[]; cursor: string };
+  const res = await userCall<SyncBody>(acme, b, "POST", "/v1/sync", { channel_cids: [cid], cursor });
+  expect(res.status).toBe(200);
+  expect(res.body.events.map((e) => e.type)).toEqual([
+    ...Array(10).fill("message.new"),
+    "message.updated",
+    "message.updated",
+    "reaction.deleted",
+    "member.added",
+  ]);
+  expect(res.body.events.slice(0, 10).map((e) => e.message!.id)).toEqual(sent);
+  expect(res.body.events.slice(0, 10).map((e) => e.seq)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  expect(res.body.events[10].message!.text).toBe("edit 1");
+  expect(res.body.cursor).not.toBe(cursor);
+
+  const [prev, cur, after] = Buffer.from(cursor, "base64url").toString().split("|");
+  const old = Buffer.from([prev, cur, after, String(Math.floor(Date.now() / 1000) - 31 * 86400)].join("|")).toString("base64url");
+  const stale = await userCall<{ code: string }>(acme, b, "POST", "/v1/sync", { channel_cids: [cid], cursor: old });
+  expect(stale.status).toBe(409);
+  expect(stale.body.code).toBe("resync_required");
+
+  type InboxBody = { total_unread_count: number; unread_channels: number; channels: { channel: { cid: string } }[] };
+  let inbox = await userCall<InboxBody>(acme, b, "GET", "/v1/inbox");
+  await eventually(
+    async () => {
+      inbox = await userCall<InboxBody>(acme, b, "GET", "/v1/inbox");
+      return inbox.body.total_unread_count === 11;
+    },
+    1000,
+    "ben's inbox shows 11 unread",
+  );
+  expect(inbox.body.total_unread_count).toBe(11);
+  expect(inbox.body.unread_channels).toBe(1);
+  expect(inbox.body.channels[0].channel.cid).toBe(cid);
+  ana.disconnect();
 });

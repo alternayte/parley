@@ -44,8 +44,7 @@
     }
   },
   "required": [
-    "type",
-    "created_at"
+    "type"
   ],
   "type": "object"
 }

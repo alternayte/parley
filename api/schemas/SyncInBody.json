@@ -1,0 +1,36 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/SyncInBody.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "channel_cids": {
+      "description": "The channels to sync. Channels where the caller is not a member give nothing.",
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 100,
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "cursor": {
+      "description": "The cursor of connection.ok or of the previous sync",
+      "maxLength": 4096,
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": [
+    "channel_cids",
+    "cursor"
+  ],
+  "type": "object"
+}

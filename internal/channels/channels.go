@@ -594,3 +594,23 @@ func SetMuted(ctx context.Context, appID uuid.UUID, cid ids.CID, userID ids.User
 	}
 	return nil
 }
+
+// MemberCIDs returns the channels among cids where the user is a member now.
+func MemberCIDs(ctx context.Context, appID uuid.UUID, userID ids.UserID, cids []string) ([]string, error) {
+	rows, err := drel.MustFromContext(ctx).Query(ctx, `SELECT m.cid FROM channel_members m
+		JOIN channels c ON c.app_id = m.app_id AND c.cid = m.cid AND c.deleted_at IS NULL
+		WHERE m.app_id = $1 AND m.user_id = $2 AND m.cid = ANY($3) AND m.left_at IS NULL`, appID, string(userID), cids)
+	if err != nil {
+		return nil, fmt.Errorf("member channels: %w", err)
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var cid string
+		if err := rows.Scan(&cid); err != nil {
+			return nil, fmt.Errorf("member channels: %w", err)
+		}
+		out = append(out, cid)
+	}
+	return out, rows.Err()
+}

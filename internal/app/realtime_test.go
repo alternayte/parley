@@ -1,15 +1,25 @@
 package app_test
 
 import (
+	"bufio"
 	"context"
+	"encoding/binary"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
 	"net/http"
+	"net/url"
 	"slices"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/alternayte/parley/internal/app"
+	"github.com/alternayte/parley/internal/auth"
 	"github.com/alternayte/parley/internal/testkit"
 )
 
@@ -272,5 +282,123 @@ func TestSCN_CHAT_011_PresenceAndInvisible(t *testing.T) {
 	}
 	if v := online(); v != false {
 		t.Fatalf("invisible ben in ana's member list: online %v, want false", v)
+	}
+}
+
+// TestSCN_RT_006_SlowConsumer is the 4010 part of SCN-RT-006. It runs here, on a direct TCP connection to the node,
+// because the Compose port proxy reads the socket for a client that stops reading.
+func TestSCN_RT_006_SlowConsumer(t *testing.T) {
+	f := testkit.NewFixture(t)
+	n := startNode(t, f.Env, "all", nil)
+	srv := n.server(t, f.Acme)
+	srv.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": "messaging", "id": "slow", "members": members("ana", "ben")})
+
+	// A raw WebSocket client: it upgrades, authenticates and then reads nothing.
+	u, _ := url.Parse(n.URL)
+	conn, err := net.Dial("tcp", u.Host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if tc, ok := conn.(*net.TCPConn); ok {
+		_ = tc.SetReadBuffer(4096)
+	}
+	fmt.Fprintf(conn, "GET /v1/connect HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"+
+		"Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: parley.v1\r\n\r\n", u.Host)
+	br := bufio.NewReader(conn)
+	for {
+		line, err := br.ReadString('\n')
+		if err != nil {
+			t.Fatal(err)
+		}
+		if line == "\r\n" {
+			break
+		}
+	}
+	tok, _ := auth.SignUserToken(f.Acme.Secret, testkit.ID("ben"), time.Hour, time.Now())
+	auth, _ := json.Marshal(map[string]string{"type": "auth", "api_key": f.Acme.APIKey, "token": tok})
+	if _, err := conn.Write(maskedFrame(auth)); err != nil {
+		t.Fatal(err)
+	}
+
+	ana := n.user(t, f.Acme, testkit.ID("ana"))
+	text := strings.Repeat("y", 5000)
+	var wg sync.WaitGroup
+	work := make(chan struct{})
+	for range 25 {
+		wg.Go(func() {
+			for range work {
+				if r := ana.do("POST", "/v1/channels/messaging/slow/messages", map[string]any{"text": text}); r.Status != http.StatusOK {
+					t.Errorf("send: %d %s", r.Status, r.Body)
+				}
+			}
+		})
+	}
+	start := time.Now()
+	for range 2000 {
+		work <- struct{}{}
+	}
+	close(work)
+	wg.Wait()
+	t.Logf("2,000 sends in %s", time.Since(start))
+	// The client reads again: after the frames that fit the buffers comes the close frame with 4010.
+	_ = conn.SetReadDeadline(time.Now().Add(30 * time.Second))
+	code, err := readCloseCode(br)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code != 4010 {
+		t.Fatalf("close code %d, want 4010", code)
+	}
+}
+
+func maskedFrame(payload []byte) []byte {
+	mask := []byte{1, 2, 3, 4}
+	out := []byte{0x81}
+	switch {
+	case len(payload) < 126:
+		out = append(out, 0x80|byte(len(payload)))
+	default:
+		out = append(out, 0x80|126, byte(len(payload)>>8), byte(len(payload)))
+	}
+	out = append(out, mask...)
+	for i, b := range payload {
+		out = append(out, b^mask[i%4])
+	}
+	return out
+}
+
+// readCloseCode reads server frames until a close frame and returns its code.
+func readCloseCode(r *bufio.Reader) (int, error) {
+	for {
+		var h [2]byte
+		if _, err := io.ReadFull(r, h[:]); err != nil {
+			return 0, err
+		}
+		n := int64(h[1] & 0x7f)
+		switch n {
+		case 126:
+			var b [2]byte
+			if _, err := io.ReadFull(r, b[:]); err != nil {
+				return 0, err
+			}
+			n = int64(binary.BigEndian.Uint16(b[:]))
+		case 127:
+			var b [8]byte
+			if _, err := io.ReadFull(r, b[:]); err != nil {
+				return 0, err
+			}
+			n = int64(binary.BigEndian.Uint64(b[:]))
+		}
+		body := make([]byte, n)
+		if _, err := io.ReadFull(r, body); err != nil {
+			return 0, err
+		}
+		if h[0]&0x0f == 8 {
+			if len(body) < 2 {
+				return 1005, nil
+			}
+			return int(binary.BigEndian.Uint16(body)), nil
+		}
 	}
 }

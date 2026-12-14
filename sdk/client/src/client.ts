@@ -93,6 +93,9 @@ export class ParleyClient {
   #catchingUp = new Set<string>();
   #stopped = false;
   #wasOpen = false;
+  /** The sync cursor: from the last connection.ok or the last sync. */
+  #cursor?: string;
+  #syncing = false;
 
   constructor(o: ParleyOptions) {
     this.#o = { ...o, baseUrl: o.baseUrl.replace(/\/+$/, "") };
@@ -422,7 +425,10 @@ export class ParleyClient {
         this.#setState("open");
         clearInterval(this.#heartbeat);
         this.#heartbeat = setInterval(() => this.#send({ type: "ping" }), Math.max(5, ok.heartbeat_s) * 1000);
-        if (reconnected) void this.#catchUpAll();
+        const missedFrom = this.#cursor;
+        this.#cursor = ok.cursor;
+        if (reconnected && missedFrom) void this.#sync([...this.store.snapshot().channels.keys()], missedFrom);
+        else if (reconnected) void this.#catchUpAll();
         resolve?.();
         resolve = undefined;
         reject = undefined;
@@ -474,7 +480,7 @@ export class ParleyClient {
         if (e.message && e.cid) {
           if (!this.store.channel(e.cid)) await this.getChannel(e.cid).catch((err) => this.#o.onError?.(err));
           const ok = this.store.applyMessage(e.cid, e.message, frame.type === "message.new");
-          if (!ok) void this.#catchUp(e.cid);
+          if (!ok && !this.#syncing) void this.#sync([e.cid], this.#cursor);
         }
         break;
       case "reaction.new":
@@ -534,6 +540,39 @@ export class ParleyClient {
         break;
     }
     for (const t of [frame.type, "*"]) for (const fn of this.#handlers.get(t) ?? []) fn(frame);
+  }
+
+  /** Applies the events that the client missed since cursor in the channels (POST /v1/sync, at most 100 per call). */
+  async #sync(cids: string[], cursor?: string): Promise<void> {
+    if (!cursor) {
+      await Promise.all(cids.map((cid) => this.#catchUp(cid)));
+      return;
+    }
+    this.#syncing = true;
+    try {
+      let next = cursor;
+      for (let i = 0; i < Math.max(cids.length, 1); i += 100) {
+        const res = await this.#call(api.sync({ client: this.#api, body: { channel_cids: cids.slice(i, i + 100), cursor } }));
+        for (const e of res.events ?? []) await this.#handle(e as unknown as { type: string; [k: string]: unknown });
+        next = res.cursor;
+      }
+      this.#cursor = next;
+      // Events of a channel that the store did not know yet, or a gap that sync could not close: read the history.
+      for (const cid of cids) {
+        const st = this.store.channel(cid);
+        if (st && st.lastSeq < st.channel.last_seq) await this.#catchUp(cid);
+      }
+      await this.#refreshTotal();
+    } catch (err) {
+      if (err instanceof ParleyError && err.code === "resync_required") {
+        await this.queryChannels({ limit: 30 }, true).catch((e) => this.#o.onError?.(e));
+        await this.#catchUpAll();
+      } else {
+        this.#o.onError?.(err);
+      }
+    } finally {
+      this.#syncing = false;
+    }
   }
 
   /** Loads every message after the channel's last applied seq. */

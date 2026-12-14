@@ -60,7 +60,10 @@ type Socket struct {
 	mu        sync.Mutex
 	queued    int
 	closeOnce sync.Once
-	done      chan struct{}
+	done      chan struct{} // closed when the socket starts to close
+	written   chan struct{} // closed when the writer has sent the close frame
+	closeCode int
+	closeWhy  string
 	limit     atomic.Int64
 }
 
@@ -98,13 +101,16 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	conn.SetReadLimit(-1) // frame size is checked below, so the close code is 4000
-	s := &Socket{hub: h, conn: conn, id: newID(), out: make(chan []byte, SendBufferItems), done: make(chan struct{})}
+	s := &Socket{hub: h, conn: conn, id: newID(), out: make(chan []byte, SendBufferItems), done: make(chan struct{}),
+		written: make(chan struct{})}
+	go s.writer()
 	s.serve(r.Context(), r.Header.Get("Origin"))
 }
 
 func (s *Socket) serve(parent context.Context, origin string) {
 	ctx, cancel := context.WithCancel(context.WithoutCancel(parent))
 	defer cancel()
+	defer func() { <-s.written }() // the reader stays alive until the close handshake ends
 	defer s.close(int(websocket.StatusNormalClosure), "")
 
 	authWait, idle := AuthTimeout, IdleTimeout
@@ -161,8 +167,6 @@ func (s *Socket) serve(parent context.Context, origin string) {
 		return
 	}
 	defer s.hub.unregister(s)
-
-	go s.writer(ctx)
 
 	ok := ConnectionOK{Type: "connection.ok", ConnectionID: s.id, User: disclosure.ResolveApp(channels.Profile(p.User)),
 		ServerTime: time.Now().UTC(), HeartbeatS: HeartbeatS}
@@ -305,13 +309,18 @@ func (s *Socket) watch(ctx context.Context) {
 			}
 			if now.Sub(lastCheck) >= RecheckInterval {
 				lastCheck = now
-				if _, err := s.hub.Auth.Authenticate(ctx, s.apiKey, token); err != nil {
-					if errors.Is(err, auth.ErrForbidden) {
-						s.close(CloseForbidden, "access removed")
-					} else if ctx.Err() == nil {
-						s.close(CloseAuthFailed, "token revoked")
-					}
+				_, err := s.hub.Auth.Authenticate(ctx, s.apiKey, token)
+				switch {
+				case err == nil:
+				case errors.Is(err, auth.ErrForbidden):
+					s.close(CloseForbidden, "access removed")
 					return
+				case errors.Is(err, auth.ErrUnauthenticated):
+					s.close(CloseAuthFailed, "token revoked")
+					return
+				default:
+					// The database is out of reach: keep the socket and check again soon (§8.2 outages).
+					lastCheck = now.Add(-RecheckInterval + 5*time.Second)
 				}
 			}
 		}
@@ -330,7 +339,7 @@ func (s *Socket) send(frame []byte) {
 	s.mu.Lock()
 	if s.queued+len(frame) > SendBufferBytes {
 		s.mu.Unlock()
-		go s.close(CloseSlowConsumer, "slow consumer")
+		s.close(CloseSlowConsumer, "slow consumer")
 		return
 	}
 	select {
@@ -339,38 +348,56 @@ func (s *Socket) send(frame []byte) {
 		s.mu.Unlock()
 	default:
 		s.mu.Unlock()
-		go s.close(CloseSlowConsumer, "slow consumer")
+		s.close(CloseSlowConsumer, "slow consumer")
 	}
 }
 
-func (s *Socket) writer(ctx context.Context) {
+// WriteTimeout bounds one frame write. A client that reads nothing for this long loses its connection.
+const WriteTimeout = 30 * time.Second
+
+// writer owns every write to the connection, the close frame included, so a close code reaches a client that
+// stopped reading once it reads again (4010). It ends after the close frame.
+func (s *Socket) writer() {
+	defer close(s.written)
 	for {
 		select {
-		case <-ctx.Done():
-			return
 		case <-s.done:
+			s.writeClose()
+			return
+		default:
+		}
+		select {
+		case <-s.done:
+			s.writeClose()
 			return
 		case b := <-s.out:
 			s.mu.Lock()
 			s.queued -= len(b)
 			s.mu.Unlock()
-			wctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			wctx, cancel := context.WithTimeout(context.Background(), WriteTimeout)
 			err := s.conn.Write(wctx, websocket.MessageText, b)
 			cancel()
 			if err != nil {
 				s.close(int(websocket.StatusGoingAway), "write failed")
+				_ = s.conn.CloseNow()
 				return
 			}
 		}
 	}
 }
 
+func (s *Socket) writeClose() {
+	reason := s.closeWhy
+	if len(reason) > 120 {
+		reason = reason[:120]
+	}
+	_ = s.conn.Close(websocket.StatusCode(s.closeCode), strings.TrimSpace(reason))
+}
+
+// close starts to close the socket with a code. The writer sends the close frame after the frame it is writing.
 func (s *Socket) close(code int, reason string) {
 	s.closeOnce.Do(func() {
+		s.closeCode, s.closeWhy = code, reason
 		close(s.done)
-		if len(reason) > 120 {
-			reason = reason[:120]
-		}
-		_ = s.conn.Close(websocket.StatusCode(code), strings.TrimSpace(reason))
 	})
 }

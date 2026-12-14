@@ -1,6 +1,6 @@
 // Access to the Compose stack that `just e2e` starts, and the state that global setup writes.
 import { createHmac } from "node:crypto";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -89,4 +89,57 @@ export function totp(secretB32: string, at = Date.now()): string {
   const mac = createHmac("sha1", key).update(counter).digest();
   const off = mac[mac.length - 1] & 0xf;
   return String((mac.readUInt32BE(off) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+
+/** Runs SQL as the database superuser in the stack's postgres container and returns its output. */
+export function psql(sql: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const p = spawn(
+      "docker",
+      [
+        "compose",
+        "-p",
+        project,
+        "-f",
+        join(root, "deploy/compose.yaml"),
+        "exec",
+        "-T",
+        "postgres",
+        "sh",
+        "-c",
+        'PGPASSWORD="$(cat /secrets/postgres_password)" psql -U postgres -d parley -v ON_ERROR_STOP=1 -qtA',
+      ],
+      { stdio: ["pipe", "pipe", "pipe"] },
+    );
+    let out = "";
+    let err = "";
+    p.stdout.on("data", (d) => (out += d));
+    p.stderr.on("data", (d) => (err += d));
+    p.on("close", (code) => (code === 0 ? resolve(out.trim()) : reject(new Error(`psql exited ${code}: ${err}`))));
+    p.stdin.end(sql);
+  });
+}
+
+/**
+ * Cuts a node off from PostgreSQL for a time: pg_hba.conf rejects the node's address and its open connections end.
+ * Other nodes keep working.
+ */
+export async function cutDatabase(service: "parley" | "parley-2", ms: number): Promise<void> {
+  const container = compose(["ps", "-q", service]).trim();
+  const ip = execFileSync("docker", ["inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", container], {
+    encoding: "utf8",
+  }).trim();
+  const hba = "/var/lib/postgresql/data/pg_hba.conf";
+  compose(["exec", "-T", "postgres", "sh", "-c", `sed -i '1i host all all ${ip}/32 reject # e2e-cut' ${hba}`]);
+  await psql(
+    `SELECT pg_reload_conf(); SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = '${nodeConnections(service)}';`,
+  );
+  await new Promise((r) => setTimeout(r, ms));
+  compose(["exec", "-T", "postgres", "sh", "-c", `sed -i '/e2e-cut/d' ${hba}`]);
+  await psql("SELECT pg_reload_conf();");
+}
+
+/** The application_name of a node's database connections: parley@<container hostname>. */
+export function nodeConnections(service: "parley" | "parley-2"): string {
+  return "parley@" + compose(["ps", "-q", service]).trim().slice(0, 12);
 }

@@ -143,6 +143,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Title: Too many requests
 - Next action: Wait for the time in Retry-After, then send the request again.
 
+## resync-required
+
+- Code: `resync_required`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#resync-required`
+- Status: 409
+- Title: The sync cursor is too old or too far behind
+- Next action: Reload the channel list and the history, then sync with the cursor of the next connection.ok.
+
 ## too-many-members
 
 - Code: `too_many_members`

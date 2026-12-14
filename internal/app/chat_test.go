@@ -2,9 +2,13 @@ package app_test
 
 import (
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
+	"github.com/alternayte/parley/internal/auth"
+	"github.com/alternayte/parley/internal/events"
+	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/testkit"
 )
 
@@ -132,5 +136,180 @@ func waitUntil(t *testing.T, timeout time.Duration, cond func() bool, msg string
 			t.Fatalf("after %s: %s", timeout, msg)
 		}
 		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func TestSCN_CHAT_014_SyncAndInbox(t *testing.T) {
+	f := testkit.NewFixture(t)
+	n := startNode(t, f.Env, "all", nil)
+	srv := n.server(t, f.Acme)
+	srv.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": "messaging", "id": "t1", "members": members("ana", "ben")})
+	srv.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": "messaging", "id": "t2", "members": members("ana", "rex")})
+	ana := n.user(t, f.Acme, testkit.ID("ana"))
+	ben := n.user(t, f.Acme, testkit.ID("ben"))
+
+	var first struct {
+		ID string `json:"id"`
+	}
+	ana.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": "before"}).Decode(t, &first)
+	ana.must(http.StatusOK, "POST", "/v1/messages/"+first.ID+"/reactions", map[string]any{"type": "like"})
+
+	cursor := connectionCursor(t, n, f.Acme, testkit.ID("ben"))
+
+	var ids []string
+	for i := range 10 {
+		var m struct {
+			ID string `json:"id"`
+		}
+		ana.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": "m" + string(rune('0'+i))}).Decode(t, &m)
+		ids = append(ids, m.ID)
+	}
+	ana.must(http.StatusOK, "PATCH", "/v1/messages/"+ids[0], map[string]any{"text": "edit 1"})
+	ana.must(http.StatusOK, "PATCH", "/v1/messages/"+ids[1], map[string]any{"text": "edit 2"})
+	ana.must(http.StatusOK, "DELETE", "/v1/messages/"+first.ID+"/reactions?type=like", nil)
+	srv.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/members", map[string]any{"members": members("rex")})
+	ana.must(http.StatusOK, "POST", "/v1/channels/messaging/t2/messages", map[string]any{"text": "not ben's channel"})
+
+	var res struct {
+		Events []struct {
+			Type    string `json:"type"`
+			CID     string `json:"cid"`
+			Seq     int64  `json:"seq"`
+			Message *struct {
+				ID   string `json:"id"`
+				Text string `json:"text"`
+			} `json:"message"`
+		} `json:"events"`
+		Cursor string `json:"cursor"`
+	}
+	ben.must(http.StatusOK, "POST", "/v1/sync", map[string]any{"channel_cids": []string{"messaging:t1", "messaging:t2"}, "cursor": cursor}).Decode(t, &res)
+	var got []string
+	for _, e := range res.Events {
+		if e.CID != "messaging:t1" {
+			t.Fatalf("sync returned an event of %s", e.CID)
+		}
+		got = append(got, e.Type)
+	}
+	want := []string{}
+	for range 10 {
+		want = append(want, "message.new")
+	}
+	want = append(want, "message.updated", "message.updated", "reaction.deleted", "member.added")
+	if !slices.Equal(got, want) {
+		t.Fatalf("sync events %v, want %v", got, want)
+	}
+	for i := range 10 {
+		if res.Events[i].Message.ID != ids[i] || res.Events[i].Seq != int64(i+2) {
+			t.Fatalf("event %d is message %s seq %d, want %s seq %d", i, res.Events[i].Message.ID, res.Events[i].Seq, ids[i], i+2)
+		}
+	}
+	if res.Events[10].Message.Text != "edit 1" || res.Cursor == "" || res.Cursor == cursor {
+		t.Fatalf("edit text %q, cursor %q", res.Events[10].Message.Text, res.Cursor)
+	}
+
+	var again struct {
+		Events []any `json:"events"`
+	}
+	ben.must(http.StatusOK, "POST", "/v1/sync", map[string]any{"channel_cids": []string{"messaging:t1"}, "cursor": res.Cursor}).Decode(t, &again)
+	if len(again.Events) != 0 {
+		t.Fatalf("a sync with the new cursor returned %d events", len(again.Events))
+	}
+
+	old, err := events.DecodeCursor(cursor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old.At = time.Now().Add(-31 * 24 * time.Hour).Unix()
+	r := ben.do("POST", "/v1/sync", map[string]any{"channel_cids": []string{"messaging:t1"}, "cursor": old.Encode()})
+	checkProblem(t, r, http.StatusConflict, "resync_required")
+	checkProblem(t, ben.do("POST", "/v1/sync", map[string]any{"channel_cids": []string{}, "cursor": "nope"}), http.StatusBadRequest, "validation_failed")
+
+	var inbox struct {
+		Total    int `json:"total_unread_count"`
+		Unread   int `json:"unread_channels"`
+		Channels []struct {
+			Channel struct {
+				CID string `json:"cid"`
+			} `json:"channel"`
+		} `json:"channels"`
+	}
+	waitUntil(t, time.Second, func() bool {
+		ben.must(http.StatusOK, "GET", "/v1/inbox", nil).Decode(t, &inbox)
+		return inbox.Total == 11
+	}, "ben's inbox total is not 11")
+	if inbox.Unread != 1 || len(inbox.Channels) != 1 || inbox.Channels[0].Channel.CID != "messaging:t1" {
+		t.Fatalf("inbox %+v", inbox)
+	}
+}
+
+// connectionCursor opens a socket and returns the cursor of its connection.ok.
+func connectionCursor(t *testing.T, n *node, a testkit.App, id ids.UserID) string {
+	t.Helper()
+	tok, err := auth.SignUserToken(a.Secret, id, time.Hour, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := dialSocket(t, n, "")
+	s.send(map[string]string{"type": "auth", "api_key": a.APIKey, "token": tok})
+	f := s.next(5 * time.Second)
+	c, _ := f["cursor"].(string)
+	if c == "" {
+		t.Fatalf("connection.ok has no cursor: %v", f)
+	}
+	_ = s.conn.Close(1000, "")
+	return c
+}
+
+func TestSCN_CHAT_015_SystemAndSilentMessages(t *testing.T) {
+	f := testkit.NewFixture(t)
+	n := startNode(t, f.Env, "all", nil)
+	srv := n.server(t, f.Acme)
+	srv.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": "messaging", "id": "t1", "members": members("ana", "ben")})
+	ben := n.user(t, f.Acme, testkit.ID("ben"))
+	ana := n.user(t, f.Acme, testkit.ID("ana"))
+	sock := connect(t, n, f.Acme, testkit.ID("ben"))
+
+	var sys struct {
+		Type string         `json:"type"`
+		Text string         `json:"text"`
+		User map[string]any `json:"user"`
+	}
+	srv.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": "The order shipped.", "system": true}).Decode(t, &sys)
+	if sys.Type != "system" || sys.User != nil {
+		t.Fatalf("system message %+v, want type system without a user", sys)
+	}
+	fr := sock.waitFor("message.new", 3*time.Second)
+	if m := fr["message"].(map[string]any); m["type"] != "system" || m["text"] != "The order shipped." || m["user"] != nil {
+		t.Fatalf("message.new carries %v", m)
+	}
+	var page historyPage
+	ben.must(http.StatusOK, "GET", "/v1/channels/messaging/t1/messages", nil).Decode(t, &page)
+	if len(page.Items) != 1 || page.Items[0].Message.Text != "The order shipped." {
+		t.Fatalf("history %+v", page.Items)
+	}
+	checkProblem(t, ana.do("POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": "x", "system": true}), http.StatusForbidden, "forbidden")
+
+	var item channelItem
+	waitUntil(t, time.Second, func() bool {
+		ben.must(http.StatusOK, "GET", "/v1/channels/messaging/t1", nil).Decode(t, &item)
+		return item.UnreadCount == 1
+	}, "the system message does not count as unread")
+	ben.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/read", map[string]any{})
+
+	ana.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": "quiet", "silent": true})
+	srv.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": "quiet system", "system": true, "silent": true})
+	sock.waitFor("message.new", 3*time.Second)
+	fr = sock.waitFor("message.new", 3*time.Second)
+	if fr["message"].(map[string]any)["silent"] != true {
+		t.Fatalf("message.new of a silent message carries %v", fr["message"])
+	}
+	// The dispatcher handles events in order: after a later normal message counts, the silent ones have counted nothing.
+	ana.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": "loud"})
+	waitUntil(t, time.Second, func() bool {
+		ben.must(http.StatusOK, "GET", "/v1/channels/messaging/t1", nil).Decode(t, &item)
+		return item.UnreadCount > 0
+	}, "the normal message does not count")
+	if item.UnreadCount != 1 {
+		t.Fatalf("unread %d after two silent messages and one normal message, want 1", item.UnreadCount)
 	}
 }

@@ -126,6 +126,15 @@ func (h *Hub) CloseAll(code int, reason string) {
 	for _, s := range all {
 		s.close(code, reason)
 	}
+	// Wait (bounded) until the writers have sent the close frames, so a stopping node still tells its clients.
+	deadline := time.After(5 * time.Second)
+	for _, s := range all {
+		select {
+		case <-s.written:
+		case <-deadline:
+			return
+		}
+	}
 }
 
 // register adds a socket; it returns false when the user has too many sockets.

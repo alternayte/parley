@@ -1,0 +1,33 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/SyncResult.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "cursor": {
+      "description": "Give this cursor to the next sync",
+      "type": "string"
+    },
+    "events": {
+      "description": "Missed events in order, rendered for the caller; seq.skip items stand for messages the caller may not see",
+      "items": {
+        "$ref": "#/components/schemas/Event"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "events",
+    "cursor"
+  ],
+  "type": "object"
+}

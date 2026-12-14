@@ -33,8 +33,17 @@ func Events(ctx context.Context, r events.Row, viewers []ids.UserID) (map[ids.Us
 			}
 			m, err := messages.Get(ctx, r.AppID, id)
 			if errors.Is(err, messages.ErrNotFound) {
+				if r.Kind == events.MessageNew {
+					// Removed since (hard delete, truncate): the history shows seq.skip, so the event does too.
+					for _, v := range viewers {
+						if err := put(v, Event{Type: "seq.skip", CID: r.CID, Seq: r.Seq}); err != nil {
+							return err
+						}
+					}
+					return nil
+				}
 				if r.Kind != events.MessageDeleted {
-					return nil // removed since; the history shows seq.skip
+					return nil
 				}
 				for _, v := range viewers {
 					e := base

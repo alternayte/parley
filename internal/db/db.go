@@ -6,6 +6,7 @@ import (
 	"encoding/gob"
 	"fmt"
 	"net/url"
+	"os"
 	"sync/atomic"
 
 	"github.com/alternayte/drel"
@@ -26,7 +27,7 @@ type DB struct {
 	wake atomic.Pointer[func()]
 }
 
-// WithSchema returns the DSN with search_path set to the Parley schema.
+// WithSchema returns the DSN with search_path set to the Parley schema and application_name set to parley@<host>.
 // drel quotes table names as one identifier, so the schema comes from search_path.
 func WithSchema(dsn string) (string, error) {
 	u, err := url.Parse(dsn)
@@ -35,6 +36,11 @@ func WithSchema(dsn string) (string, error) {
 	}
 	q := u.Query()
 	q.Set("search_path", Schema)
+	if q.Get("application_name") == "" {
+		// Operators see which node holds a connection in pg_stat_activity.
+		host, _ := os.Hostname()
+		q.Set("application_name", "parley@"+host)
+	}
 	u.RawQuery = q.Encode()
 	return u.String(), nil
 }

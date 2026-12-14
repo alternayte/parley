@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
-import type { ParleyClient } from "@parley/client";
+import { ParleyClient } from "@parley/client";
 import { authed, client, RawSocket } from "../lib/socket";
-import { node1, node2, people, server, state, unique } from "../lib/stack";
+import { node1, node2, cutDatabase, people, psql, server, state, unique, userToken } from "../lib/stack";
 
 type Ev = { type: string; [k: string]: unknown };
 
@@ -84,6 +84,116 @@ test("SCN-RT-003 a message sent on node 1 reaches a member on node 2", async () 
     expect(Date.now() - sent).toBeLessThan(1000);
   }
   expect(ben.store.channel(cid)!.messages.map((m) => m.text)).toEqual([0, 1, 2, 3, 4].map((i) => `across ${i}`));
+  ana.disconnect();
+  ben.disconnect();
+});
+
+test("SCN-RT-005 a token that expires gets token.expiring and a refresh without a reconnect; revoked tokens close with 4001 within 60 s", async () => {
+  test.setTimeout(240_000);
+  const { acme } = state();
+  const id = unique("refresh");
+  await server(acme, "POST", "/v1/users", { users: [{ id, name: "Refresh" }] });
+  let calls = 0;
+  const c = new ParleyClient({
+    baseUrl: node1,
+    apiKey: acme.api_key,
+    tokenProvider: async () => userToken(acme, id, ++calls === 1 ? 90 : 3600),
+  });
+  const got = record(c);
+  const states: string[] = [];
+  c.onState((s) => states.push(s));
+  await c.connect();
+  await until(() => got.some((e) => e.type === "token.expiring"), 45_000, "token.expiring within 45 s");
+  await until(() => calls >= 2, 2000, "the client asks for a new token");
+  // The old token expires at 90 s; the socket must stay open on the refreshed token.
+  await new Promise((r) => setTimeout(r, 65_000));
+  expect(states).toEqual(["connecting", "open"]);
+  expect(got.filter((e) => e.type === "connection.ok")).toHaveLength(1);
+  c.disconnect();
+
+  const s = await authed(acme, id);
+  await new Promise((r) => setTimeout(r, 1100)); // the token's iat is now before the revocation second
+  await server(acme, "POST", `/v1/users/${id}/revoke-tokens`);
+  const t0 = Date.now();
+  expect(await s.closed).toBe(4001);
+  expect(Date.now() - t0).toBeLessThan(60_000);
+});
+
+test("SCN-RT-006 an 11th socket closes with 4009 and a 65 KB frame with 4000", async () => {
+  const { acme } = state();
+  const id = unique("limits");
+  await server(acme, "POST", "/v1/users", { users: [{ id, name: "Limits" }] });
+  const ten: RawSocket[] = [];
+  for (let i = 0; i < 10; i++) ten.push(await authed(acme, id));
+  const eleventh = new RawSocket(node1);
+  await eleventh.send({ type: "auth", api_key: acme.api_key, token: userToken(acme, id) });
+  expect(await eleventh.closed).toBe(4009);
+  for (const s of ten) s.close();
+
+  const big = await authed(acme, id);
+  big.ws.send(JSON.stringify({ type: "ping", pad: "x".repeat(65 * 1024) }));
+  expect(await big.closed).toBe(4000);
+
+  // The slow-consumer close (4010) runs in the Go harness: the Compose port proxy reads the socket for the client.
+});
+
+test("SCN-RT-004 a node that loses the database for 8 s sends resync.required after it recovers; a long open transaction delays only its own event", async () => {
+  const { acme } = state();
+  const id = unique("outage");
+  const a = `${id}-ana`;
+  const b = `${id}-ben`;
+  const cid = `messaging:${id}`;
+  await server(acme, "POST", "/v1/users", {
+    users: [
+      { id: a, name: "Ana" },
+      { id: b, name: "Ben" },
+    ],
+  });
+  await server(acme, "POST", "/v1/channels", { type: "messaging", id, members: [{ user_id: a }, { user_id: b }] });
+  const ana = await client(acme, a, node1);
+  const ben = await client(acme, b, node2);
+  const got = record(ben);
+
+  // Node 2 cannot reach the database for 8 s; node 1 keeps working.
+  const outage = cutDatabase("parley-2", 8000);
+  await new Promise((r) => setTimeout(r, 500));
+  const sent: string[] = [];
+  for (let i = 0; i < 3; i++) sent.push((await ana.sendMessage(cid, { text: `during ${i}` }).done).id);
+  await outage;
+  await until(() => got.some((e) => e.type === "resync.required"), 10_000, "ben gets resync.required after the outage");
+  await until(
+    () => sent.every((m) => ben.store.channel(cid)?.messages.some((x) => x.id === m)),
+    5000,
+    "ben's client shows every message after the resync",
+  );
+
+  // A transaction that appends an event and stays open for 10 s.
+  const row = await psql(`SELECT members_version FROM parley.channels WHERE app_id = '${acme.id}' AND cid = '${cid}'`);
+  const held = psql(`BEGIN;
+    INSERT INTO parley.event_log (app_id, cid, kind, refs, members_version, dispatch_partition)
+    VALUES ('${acme.id}', '${cid}', 'channel.updated', '{}', ${Number(row)},
+            (abs(hashtextextended('${cid}', 0)) % (SELECT partitions FROM parley.dispatch_config))::int);
+    SELECT pg_sleep(10);
+    COMMIT;`);
+  const heldStart = Date.now();
+  await new Promise((r) => setTimeout(r, 1000));
+  const before = got.length;
+  let arrived = 0;
+  const off = ben.on("message.new", () => (arrived = arrived || Date.now()));
+  const m = await ana.sendMessage(cid, { text: "while a transaction is open" }).done;
+  const answered = Date.now();
+  await until(
+    () => got.slice(before).some((e) => e.type === "message.new" && (e.message as { id: string }).id === m.id),
+    2000,
+    "the new message",
+  );
+  off();
+  // The event reaches the socket at most 100 ms after the send commits (the send answers after its commit).
+  expect(arrived - answered).toBeLessThan(100);
+  expect(got.slice(before).some((e) => e.type === "channel.updated")).toBe(false);
+  await held;
+  await until(() => got.some((e) => e.type === "channel.updated" && e.cid === cid), 2000, "the held event after its commit");
+  expect(Date.now() - heldStart).toBeGreaterThanOrEqual(10_000);
   ana.disconnect();
   ben.disconnect();
 });

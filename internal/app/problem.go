@@ -13,6 +13,7 @@ import (
 	"github.com/alternayte/parley/internal/channels"
 	"github.com/alternayte/parley/internal/channeltypes"
 	"github.com/alternayte/parley/internal/messages"
+	"github.com/alternayte/parley/internal/timeline"
 	"github.com/alternayte/parley/internal/users"
 )
 
@@ -69,6 +70,7 @@ var Codes = map[string]struct {
 	"channel_type_in_use": {409, "The channel type has channels", "Delete the channels of this type first."},
 	"not_contact":         {403, "A member is not a contact of the creator", "Add the user to the creator's contacts with PUT /v1/users/{user_id}/contacts, or create the channel with a server token."},
 	"user_deactivated":    {403, "The user is deactivated", "Reactivate the user with a server token."},
+	"resync_required":     {409, "The sync cursor is too old or too far behind", "Reload the channel list and the history, then sync with the cursor of the next connection.ok."},
 }
 
 // NewProblem builds a problem from a code.
@@ -161,6 +163,8 @@ func toProblem(err error) error {
 		return NewProblem("distinct_refused", err.Error(), "id")
 	case errors.Is(err, users.ErrNotContact):
 		return NewProblem("not_contact", err.Error(), "members")
+	case errors.Is(err, timeline.ErrResyncRequired):
+		return NewProblem("resync_required", err.Error(), "cursor")
 	case errors.Is(err, channels.ErrNotMember):
 		return NewProblem("not_member", err.Error(), "")
 	case errors.Is(err, apps.ErrTooManySecrets):

@@ -285,7 +285,7 @@ export type ErrorResponse = {
 export type Event = {
     channel?: Channel;
     cid?: string;
-    created_at: string;
+    created_at?: string;
     last_read_seq?: number;
     member?: Member;
     message?: Message;
@@ -345,6 +345,25 @@ export type Hook = {
     failure_mode: string;
     timeout_ms: number;
     url: string;
+};
+
+export type Inbox = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * The 20 channels with the newest messages that the caller can see
+     */
+    channels: Array<ChannelItem> | null;
+    /**
+     * Unread messages in channels that are not muted, at most 999
+     */
+    total_unread_count: number;
+    /**
+     * Channels that are not muted and have unread messages
+     */
+    unread_channels: number;
 };
 
 export type Jwks = {
@@ -723,6 +742,36 @@ export type SuccessResponse = {
     success: boolean;
 };
 
+export type SyncInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * The channels to sync. Channels where the caller is not a member give nothing.
+     */
+    channel_cids: Array<string> | null;
+    /**
+     * The cursor of connection.ok or of the previous sync
+     */
+    cursor: string;
+};
+
+export type SyncResult = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Give this cursor to the next sync
+     */
+    cursor: string;
+    /**
+     * Missed events in order, rendered for the caller; seq.skip items stand for messages the caller may not see
+     */
+    events: Array<Event> | null;
+};
+
 export type TotpConfirmResponse = {
     recoveryCodes: Array<string>;
     success: boolean;
@@ -1009,7 +1058,7 @@ export type EditInBodyWritable = {
 export type EventWritable = {
     channel?: ChannelWritable;
     cid?: string;
-    created_at: string;
+    created_at?: string;
     last_read_seq?: number;
     member?: MemberWritable;
     message?: MessageWritable;
@@ -1043,6 +1092,21 @@ export type HistoryPageOutBodyWritable = {
      * Newest first
      */
     items: Array<HistoryItemWritable> | null;
+};
+
+export type InboxWritable = {
+    /**
+     * The 20 channels with the newest messages that the caller can see
+     */
+    channels: Array<ChannelItemWritable> | null;
+    /**
+     * Unread messages in channels that are not muted, at most 999
+     */
+    total_unread_count: number;
+    /**
+     * Channels that are not muted and have unread messages
+     */
+    unread_channels: number;
 };
 
 export type MeOutBodyWritable = {
@@ -1215,6 +1279,28 @@ export type SetupOutBodyWritable = {
 
 export type SetupStatusOutBodyWritable = {
     needs_setup: boolean;
+};
+
+export type SyncInBodyWritable = {
+    /**
+     * The channels to sync. Channels where the caller is not a member give nothing.
+     */
+    channel_cids: Array<string> | null;
+    /**
+     * The cursor of connection.ok or of the previous sync
+     */
+    cursor: string;
+};
+
+export type SyncResultWritable = {
+    /**
+     * Give this cursor to the next sync
+     */
+    cursor: string;
+    /**
+     * Missed events in order, rendered for the caller; seq.skip items stand for messages the caller may not see
+     */
+    events: Array<EventWritable> | null;
 };
 
 export type TokenOutBodyWritable = {
@@ -3174,6 +3260,31 @@ export type ConnectData = {
     url: '/v1/connect';
 };
 
+export type GetInboxData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/inbox';
+};
+
+export type GetInboxErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetInboxError = GetInboxErrors[keyof GetInboxErrors];
+
+export type GetInboxResponses = {
+    /**
+     * OK
+     */
+    200: Inbox;
+};
+
+export type GetInboxResponse = GetInboxResponses[keyof GetInboxResponses];
+
 export type GetMeData = {
     body?: never;
     path?: never;
@@ -3483,6 +3594,31 @@ export type CompleteSetupResponses = {
 };
 
 export type CompleteSetupResponse = CompleteSetupResponses[keyof CompleteSetupResponses];
+
+export type SyncData = {
+    body: SyncInBodyWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/sync';
+};
+
+export type SyncErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type SyncError = SyncErrors[keyof SyncErrors];
+
+export type SyncResponses = {
+    /**
+     * OK
+     */
+    200: SyncResult;
+};
+
+export type SyncResponse = SyncResponses[keyof SyncResponses];
 
 export type UpsertUsersData = {
     body: UpsertUsersInBodyWritable;
