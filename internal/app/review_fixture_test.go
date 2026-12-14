@@ -28,7 +28,6 @@ var (
 	rex = testkit.ID("rex")
 	eve = testkit.ID("eve")
 	ben = testkit.ID("ben")
-	mia = testkit.ID("mia")
 )
 
 // observerPolicy is the test policy of review-obs: four parties and default_party observer.

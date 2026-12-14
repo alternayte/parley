@@ -1,0 +1,23 @@
+version: "2"
+linters:
+  settings:
+    errcheck:
+      # A failed Close of a read or a failed removal of a temporary file changes nothing that the caller can act on.
+      exclude-functions:
+        - (io.Closer).Close
+        - (*os.File).Close
+        - (io.ReadCloser).Close
+        - (*archive/zip.ReadCloser).Close
+        - (github.com/jackc/pgx/v5.Tx).Rollback
+        - (*github.com/jackc/pgx/v5.Conn).Close
+        - (net.Conn).Close
+        - (*github.com/coder/websocket.Conn).Close
+        - os.Remove
+        - os.RemoveAll
+        - fmt.Fprintln
+        - fmt.Fprintf
+  exclusions:
+    rules:
+      # parleyPayload() is a marker that parley-lint reads (PRL001), not a call target.
+      - linters: [unused]
+        text: "parleyPayload is unused"

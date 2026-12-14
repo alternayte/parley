@@ -76,7 +76,8 @@ func (v UserView) MarshalJSON() ([]byte, error) {
 }
 
 func userView(u *users.User) UserView {
-	return UserView{ParticipantRef: disclosure.ResolveApp(channels.Profile(u)), Email: u.Email, Locale: u.Locale,
+	p := channels.Profile(u)
+	return UserView{ParticipantRef: disclosure.ResolveApp(p), Email: disclosure.AppEmail(p), Locale: u.Locale,
 		Invisible: u.Invisible, DeactivatedAt: u.DeactivatedAt, CreatedAt: u.CreatedAt(), UpdatedAt: u.UpdatedAt()}
 }
 

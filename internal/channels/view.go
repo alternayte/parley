@@ -88,10 +88,7 @@ func Profiles(ctx context.Context, appID uuid.UUID, list []ids.UserID) (map[ids.
 	return out, nil
 }
 
-func profileOf(u *users.User) disclosure.Profile {
-	return disclosure.Profile{UserID: ids.UserID(u.ID().ID), Name: u.Name, Image: u.Image, Role: u.Role, Email: u.Email,
-		Custom: u.Custom.Object().Raw, LastSeen: u.LastActiveAt}
-}
+func profileOf(u *users.User) disclosure.Profile { return disclosure.FromUser(u) }
 
 // Profile returns the resolver input of one user.
 func Profile(u *users.User) disclosure.Profile { return profileOf(u) }

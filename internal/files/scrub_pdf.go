@@ -33,7 +33,7 @@ func (s PDFScrubber) Scrub(ctx context.Context, in, out string) (Report, error) 
 	if err != nil {
 		return r, fmt.Errorf("%w: the PDF does not parse: %v", ErrUnscrubbable, err)
 	}
-	if pc.XRefTable.Encrypt != nil {
+	if pc.Encrypt != nil {
 		return r, fmt.Errorf("%w: the PDF is encrypted", ErrUnscrubbable)
 	}
 	if err := cleanPDF(pc, &r); err != nil {

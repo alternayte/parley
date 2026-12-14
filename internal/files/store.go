@@ -14,7 +14,6 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
-	"github.com/aws/aws-sdk-go-v2/feature/s3/manager"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 )
 
@@ -157,10 +156,11 @@ func (s *S3) key(k string) string {
 	return s.Prefix + "/" + k
 }
 
-// Put uploads an object, in parts when it is large.
-func (s *S3) Put(ctx context.Context, key string, r io.Reader, _ int64, contentType string) error {
-	_, err := manager.NewUploader(s.Client).Upload(ctx, &s3.PutObjectInput{Bucket: &s.Bucket, Key: aws.String(s.key(key)),
-		Body: r, ContentType: aws.String(contentType)})
+// Put uploads an object in one request: objects are at most 500 MB (the largest max_file_size), well below the
+// 5 GB limit of PutObject. A seekable body lets the SDK sign and retry it.
+func (s *S3) Put(ctx context.Context, key string, r io.Reader, size int64, contentType string) error {
+	_, err := s.Client.PutObject(ctx, &s3.PutObjectInput{Bucket: &s.Bucket, Key: aws.String(s.key(key)),
+		Body: r, ContentLength: aws.Int64(size), ContentType: aws.String(contentType)})
 	if err != nil {
 		return fmt.Errorf("store object: %w", err)
 	}

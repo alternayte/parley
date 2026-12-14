@@ -64,6 +64,9 @@ fmt-check:
 # Static checks and forbidden words.
 lint: forbid typecheck
     go vet ./...
+    go build -o bin/parley-lint ./cmd/parley-lint
+    go vet -vettool="$PWD/bin/parley-lint" ./...
+    golangci-lint run ./...
 
 # Fails on placeholder markers and private words.
 forbid:

@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/alternayte/drel"
+
 	"github.com/alternayte/parley/internal/channels"
 	"github.com/alternayte/parley/internal/channeltypes"
 	"github.com/alternayte/parley/internal/ids"
@@ -342,11 +344,20 @@ func TestSCN_CHAT_001_Users(t *testing.T) {
 	}
 	f.Must(t, func(ctx context.Context) error {
 		img := "https://img.test/a.png"
-		u, err := users.Update(ctx, f.Acme.ID(), users.Input{ID: "bulk-1", Image: &img})
-		if err == nil && (u.Name != "user 1" || u.Image != img) {
-			return fmt.Errorf("partial update changed other fields: %+v", u)
-		}
+		_, err := users.Update(ctx, f.Acme.ID(), users.Input{ID: "bulk-1", Image: &img})
 		return err
+	})
+	f.Must(t, func(ctx context.Context) error {
+		img := "https://img.test/a.png"
+		var name, image string
+		if err := drel.MustFromContext(ctx).QueryRow(ctx, `SELECT name, image FROM users WHERE app_id = $1 AND id = 'bulk-1'`,
+			f.Acme.ID()).Scan(&name, &image); err != nil {
+			return err
+		}
+		if name != "user 1" || image != img {
+			return fmt.Errorf("partial update changed other fields: %q %q", name, image)
+		}
+		return nil
 	})
 }
 

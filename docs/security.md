@@ -37,3 +37,7 @@ Dashboard session cookies are `HttpOnly` and `SameSite=Lax`, and `Secure` when `
 ## Browser origins
 
 Browser requests and WebSocket connections from another origin need that origin in the app setting `allowed_origins`. An empty list allows no browser origin. Server SDKs send no `Origin` header and are not affected.
+
+## Client addresses
+
+Parley limits requests without credentials by the client address. By default the client address is the address of the TCP peer, and Parley ignores `X-Forwarded-For`. Behind a load balancer or an ingress, set `PARLEY_TRUSTED_PROXIES` to the addresses or CIDR prefixes of the proxies, separated by commas. Parley then reads `X-Forwarded-For` from the right and uses the first address that is not a trusted proxy. A client cannot choose its address with this header, because Parley ignores the entries left of the last untrusted hop.

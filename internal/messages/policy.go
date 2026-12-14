@@ -19,10 +19,10 @@ import (
 
 // Errors of the policy rules of the send path. The name guard text is fixed by §9.9.
 var (
-	ErrNameGuard        = errors.New("This text may identify a participant whose identity is hidden from others.")
-	ErrNameGuardBlocked = errors.New("This text may identify a participant whose identity is hidden from others. The policy of the channel does not allow it.")
-	ErrAudience         = errors.New("the audience is not allowed")
-	ErrQuoteAudience    = errors.New("a restricted message cannot be quoted in a message with another audience")
+	ErrNameGuard        error = productText("This text may identify a participant whose identity is hidden from others.")
+	ErrNameGuardBlocked error = productText("This text may identify a participant whose identity is hidden from others. The policy of the channel does not allow it.")
+	ErrAudience               = errors.New("the audience is not allowed")
+	ErrQuoteAudience          = errors.New("a restricted message cannot be quoted in a message with another audience")
 )
 
 // policyView is the disclosure view of a policy channel for the send path, or nil for a channel without a policy.
@@ -188,3 +188,8 @@ func UploadPosition(ctx context.Context, appID uuid.UUID, cid string, uploadID u
 	}
 	return 1, nil
 }
+
+// productText is an error whose text users read as it is: a full sentence.
+type productText string
+
+func (e productText) Error() string { return string(e) }

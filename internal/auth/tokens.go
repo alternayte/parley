@@ -46,7 +46,7 @@ func VerifyHS256(raw string, secrets [][]byte, s apps.Settings, now time.Time) (
 	if raw == "" {
 		return Claims{}, fail("no token")
 	}
-	var last error = fail("no active secret")
+	last := fail("no active secret")
 	for _, secret := range secrets {
 		var c tokenClaims
 		_, err := jwt.ParseWithClaims(raw, &c, func(t *jwt.Token) (any, error) { return secret, nil },

@@ -25,12 +25,11 @@ import (
 )
 
 type tableInfo struct {
-	name      string
-	rls       bool
-	force     bool
-	policies  int
-	hasAppID  bool
-	populated bool
+	name     string
+	rls      bool
+	force    bool
+	policies int
+	hasAppID bool
 }
 
 func parleyTables(t *testing.T, conn *pgx.Conn) []tableInfo {

@@ -141,7 +141,7 @@ func (s *Server) build() {
 	s.once.Do(func() {
 		installHumaErrors()
 		r := chi.NewRouter()
-		r.Use(middleware.RequestID, middleware.RealIP, s.recoverer, s.Metrics.middleware, preflight)
+		r.Use(middleware.RequestID, s.recoverer, s.Metrics.middleware, preflight)
 		r.Get("/healthz", s.healthz)
 		r.Get("/readyz", s.readyz)
 		r.Handle("/metrics", s.Metrics.Handler())

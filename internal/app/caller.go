@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
-	"net"
 	"net/http"
 	"slices"
 	"strings"
@@ -149,10 +148,7 @@ func (s *Server) identify(next http.Handler) http.Handler {
 			}
 		}
 		if c.Kind == KindAnonymous {
-			host, _, err := net.SplitHostPort(r.RemoteAddr)
-			if err != nil {
-				host = r.RemoteAddr
-			}
+			host := clientIP(r, s.Config.TrustedProxies)
 			if p := s.rateLimit("ip:"+host, anonymousPerMinute, time.Minute); p != nil {
 				writeJSONProblem(w, p)
 				return

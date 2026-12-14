@@ -3,6 +3,7 @@ package app
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"os"
 	"strconv"
 	"strings"
@@ -24,6 +25,7 @@ type Config struct {
 	Storage            string
 	S3Endpoint         string
 	AllowPrivateNets   bool
+	TrustedProxies     []netip.Prefix // peers whose X-Forwarded-For entries count for the client address
 	BootstrapEmail     string
 	OTLPEndpoint       string
 	Telemetry          string
@@ -75,6 +77,9 @@ func LoadConfig() (Config, error) {
 		DashboardDir:       env("PARLEY_DASHBOARD_DIR", ""),
 	}
 	var err error
+	if c.TrustedProxies, err = parseProxies(env("PARLEY_TRUSTED_PROXIES", "")); err != nil {
+		return c, err
+	}
 	if c.HTTPPort, err = envInt("PARLEY_HTTP_PORT", 8080); err != nil {
 		return c, err
 	}

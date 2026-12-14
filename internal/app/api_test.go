@@ -552,7 +552,7 @@ func TestDashboardCookieSecureOnHTTPS(t *testing.T) {
 	ctx := context.Background()
 	srv := httptest.NewUnstartedServer(nil)
 	public := "https://" + srv.Listener.Addr().String()
-	s, err := app.New(ctx, app.Config{DatabaseURL: f.Env.DBT.AppDSN, MasterKey: base64.StdEncoding.EncodeToString(f.Env.Master),
+	s, err := app.New(ctx, app.Config{DatabaseURL: f.DBT.AppDSN, MasterKey: base64.StdEncoding.EncodeToString(f.Master),
 		PublicURL: public, Role: "api", DispatchPartitions: 4, Storage: "disk:" + t.TempDir()}, testLogger())
 	if err != nil {
 		t.Fatal(err)
@@ -659,7 +659,7 @@ func TestJobClaimOncePerPeriod(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 8 {
 		wg.Go(func() {
-			err := f.Env.DB.InInstance(context.Background(), func(ctx context.Context) error {
+			err := f.DB.InInstance(context.Background(), func(ctx context.Context) error {
 				ok, err := jobs.Claim(ctx, "claim-test", time.Hour)
 				if ok {
 					wins.Add(1)
@@ -676,13 +676,13 @@ func TestJobClaimOncePerPeriod(t *testing.T) {
 		t.Fatalf("%d claims won, want 1", wins.Load())
 	}
 	// A failed run rolls back its claim, so the job is due again.
-	_ = f.Env.DB.InInstance(context.Background(), func(ctx context.Context) error {
+	_ = f.DB.InInstance(context.Background(), func(ctx context.Context) error {
 		if ok, _ := jobs.Claim(ctx, "claim-fail", time.Hour); !ok {
 			t.Fatal("first claim of claim-fail lost")
 		}
 		return errors.New("the job failed")
 	})
-	_ = f.Env.DB.InInstance(context.Background(), func(ctx context.Context) error {
+	_ = f.DB.InInstance(context.Background(), func(ctx context.Context) error {
 		if ok, _ := jobs.Claim(ctx, "claim-fail", time.Hour); !ok {
 			t.Fatal("a failed run kept its claim")
 		}

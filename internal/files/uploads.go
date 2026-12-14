@@ -221,7 +221,7 @@ func ReplacedName(n int, original, mime string) string {
 	ext := strings.ToLower(path.Ext(original))
 	plain := len(ext) >= 2 && len(ext) <= 6
 	for _, r := range strings.TrimPrefix(ext, ".") {
-		if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9') {
+		if (r < 'a' || r > 'z') && (r < '0' || r > '9') {
 			plain = false
 		}
 	}
