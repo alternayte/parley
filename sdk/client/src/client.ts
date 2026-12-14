@@ -8,6 +8,7 @@ import type {
   Participant,
   Problem,
   SeqSkip,
+  UploadView,
 } from "./gen/types.gen.ts";
 import { createClient, type Client } from "./gen/client/index.ts";
 import * as api from "./gen/sdk.gen.ts";
@@ -56,6 +57,8 @@ export interface SendInput {
   show_in_channel?: boolean;
   quoted_message_id?: string;
   silent?: boolean;
+  /** Uploads of this channel (from uploadFile), or external URLs in channels without a policy. */
+  attachments?: { upload_id?: string; url?: string }[];
 }
 
 export interface ListChannelsInput {
@@ -233,6 +236,26 @@ export class ParleyClient {
     this.#queues.set(cid, done);
     done.catch(() => this.store.markFailed(cid, clientMsgId));
     return { clientMsgId, done };
+  }
+
+  /** Uploads a file to a channel. Attach the result to a message with `attachments: [{ upload_id: upload.id }]`. */
+  async uploadFile(cid: string, file: Blob, name?: string): Promise<UploadView> {
+    const fileName = name ?? (file instanceof File ? file.name : undefined);
+    return this.#call(
+      api.uploadFile({
+        client: this.#api,
+        path: path(cid),
+        query: fileName ? { name: fileName } : undefined,
+        body: file,
+        bodySerializer: null,
+        headers: { "Content-Type": "application/octet-stream" },
+      }),
+    );
+  }
+
+  /** Downloads an upload as a Blob. The server checks that the user is a member of the upload's channel. */
+  async downloadFile(uploadId: string): Promise<Blob> {
+    return this.#call(api.downloadFile({ client: this.#api, path: { upload_id: uploadId }, parseAs: "blob" })) as Promise<Blob>;
   }
 
   async #sendWithRetry(cid: string, body: SendInput & { client_msg_id: string }): Promise<Message> {

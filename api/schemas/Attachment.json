@@ -1,0 +1,34 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "mime": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "size": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "type": {
+      "enum": [
+        "file",
+        "url"
+      ],
+      "type": "string"
+    },
+    "upload_id": {
+      "type": "string"
+    },
+    "url": {
+      "description": "For a file: the download route. For a url: the external URL.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "type",
+    "url"
+  ],
+  "type": "object"
+}

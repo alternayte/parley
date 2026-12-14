@@ -10,6 +10,17 @@
       "readOnly": true,
       "type": "string"
     },
+    "attachments": {
+      "description": "Uploads of this channel, or external URLs in channels without a policy",
+      "items": {
+        "$ref": "#/components/schemas/AttachmentInput"
+      },
+      "maxItems": 30,
+      "type": [
+        "array",
+        "null"
+      ]
+    },
     "client_msg_id": {
       "maxLength": 64,
       "type": "string"

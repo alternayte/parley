@@ -27,6 +27,7 @@ import (
 	"github.com/alternayte/parley/internal/dashboard"
 	"github.com/alternayte/parley/internal/db"
 	"github.com/alternayte/parley/internal/delivery"
+	files "github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/realtime"
 	"github.com/alternayte/parley/internal/render"
 )
@@ -46,6 +47,7 @@ type Server struct {
 	Hub        *realtime.Hub
 	Tailer     *realtime.Tailer
 	Limits     *auth.Limiter
+	Store      files.Store
 	Listener   *realtime.Listener
 	Relay      *realtime.Relay
 	Waker      *realtime.Waker
@@ -80,7 +82,13 @@ func New(ctx context.Context, cfg Config, log *slog.Logger) (*Server, error) {
 		d.Close()
 		return nil, err
 	}
-	s := &Server{Config: cfg, Log: log, DB: d, Keys: keys, Accounts: accounts, Metrics: NewMetrics(), Limits: auth.NewLimiter()}
+	store, err := files.Open(ctx, cfg.Storage, cfg.S3Endpoint)
+	if err != nil {
+		accounts.Close()
+		d.Close()
+		return nil, err
+	}
+	s := &Server{Config: cfg, Log: log, DB: d, Keys: keys, Accounts: accounts, Metrics: NewMetrics(), Limits: auth.NewLimiter(), Store: store}
 	s.Apps = &apps.Service{DB: d, Keys: keys}
 	s.Auth = &auth.Authenticator{DB: d, Apps: s.Apps}
 	s.Listener = &realtime.Listener{DSN: dsn, Log: log}

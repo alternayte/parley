@@ -38,7 +38,7 @@ func startNode(t *testing.T, env *testkit.Env, role string, tune func(*app.Serve
 	ctx, cancel := context.WithCancel(context.Background())
 	srv := httptest.NewUnstartedServer(nil)
 	cfg := app.Config{DatabaseURL: env.DBT.AppDSN, MasterKey: base64.StdEncoding.EncodeToString(env.Master),
-		PublicURL: "http://" + srv.Listener.Addr().String(), Role: role, DispatchPartitions: 4}
+		PublicURL: "http://" + srv.Listener.Addr().String(), Role: role, DispatchPartitions: 4, Storage: "disk:" + t.TempDir()}
 	s, err := app.New(ctx, cfg, testLogger())
 	if err != nil {
 		cancel()

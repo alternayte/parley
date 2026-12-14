@@ -69,6 +69,7 @@ type SendInput struct {
 	Silent        bool
 	System        bool
 	ClientMsgID   string
+	Attachments   []AttachmentInput
 }
 
 // Sent is the result of a send.
@@ -152,6 +153,10 @@ func Send(ctx context.Context, appID uuid.UUID, c Caller, in SendInput) (*Sent, 
 	if err := checkContent(ct.Config, in.Text, in.Custom); err != nil {
 		return nil, err
 	}
+	attachments, err := checkAttachments(ctx, appID, ch, sender, c.Server, in.Attachments)
+	if err != nil {
+		return nil, err
+	}
 	if len(in.ClientMsgID) > 255 {
 		return nil, invalid("client_msg_id is at most 255 characters")
 	}
@@ -202,9 +207,9 @@ func Send(ctx context.Context, appID uuid.UUID, c Caller, in SendInput) (*Sent, 
 		INSERT INTO messages (id, app_id, cid, record, seq, user_id, current_revision, type, parent_id, quoted_id,
 			show_in_channel, text, attachments, mentions, audience, custom, silent, client_msg_id, revision, erased,
 			reply_count, thread_participants)
-		VALUES ($1, $2, $3, $4, $5, $6, 1, $7, $8, $9, $10, $11, '[]'::jsonb, $12, NULL, $13, $14, $15, 1, false, 0, '{}')`,
+		VALUES ($1, $2, $3, $4, $5, $6, 1, $7, $8, $9, $10, $11, $16, $12, NULL, $13, $14, $15, 1, false, 0, '{}')`,
 		id, appID, string(in.CID), ch.Record, seq, userID, msgType, in.ParentID, in.QuotedID, in.ShowInChannel,
-		in.Text, mentions, db.JSON{Raw: in.Custom}.Object().Raw, in.Silent, clientMsgID)
+		in.Text, mentions, db.JSON{Raw: in.Custom}.Object().Raw, in.Silent, clientMsgID, attachments)
 	if errors.Is(err, drel.ErrUniqueViolation) {
 		return nil, ErrDuplicateKey
 	}
@@ -309,8 +314,9 @@ func Get(ctx context.Context, appID uuid.UUID, id uuid.UUID) (*Message, error) {
 
 // EditInput changes a message. Nil fields stay as they are.
 type EditInput struct {
-	Text   *string
-	Custom json.RawMessage
+	Text        *string
+	Custom      json.RawMessage
+	Attachments *[]AttachmentInput
 }
 
 // Edit changes the text or custom data of a message (§7.2) and increases its revision.
@@ -358,10 +364,21 @@ func Edit(ctx context.Context, appID uuid.UUID, c Caller, id uuid.UUID, in EditI
 	if err := checkContent(ct.Config, text, custom.Raw); err != nil {
 		return nil, err
 	}
+	attachments := m.Attachments.Raw
+	if in.Attachments != nil {
+		sender := ids.UserID("")
+		if m.UserID != nil {
+			sender = ids.UserID(*m.UserID)
+		}
+		if attachments, err = checkAttachments(ctx, appID, ch, sender, c.Server || sender != c.UserID, *in.Attachments); err != nil {
+			return nil, err
+		}
+	}
 	var seq int64
 	err = drel.MustFromContext(ctx).QueryRow(ctx, `
-		UPDATE messages SET text = $3, custom = $4, revision = revision + 1, current_revision = current_revision + 1, updated_at = now()
-		WHERE app_id = $1 AND id = $2 RETURNING seq`, appID, id, text, custom.Raw).Scan(&seq)
+		UPDATE messages SET text = $3, custom = $4, attachments = $5, revision = revision + 1, current_revision = current_revision + 1,
+			updated_at = now()
+		WHERE app_id = $1 AND id = $2 RETURNING seq`, appID, id, text, custom.Raw, attachments).Scan(&seq)
 	if err != nil {
 		return nil, fmt.Errorf("edit message: %w", err)
 	}

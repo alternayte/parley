@@ -14,6 +14,7 @@ import (
 	"github.com/alternayte/parley/internal/dashboard"
 	"github.com/alternayte/parley/internal/db"
 	"github.com/alternayte/parley/internal/db/dbtest"
+	"github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
 	"github.com/alternayte/parley/internal/testkit"
@@ -93,6 +94,11 @@ func TestSCN_CORE_011_RowLevelSecurityIsolatesApps(t *testing.T) {
 				return err
 			}
 			if _, err := apps.ClaimIdempotency(ctx, a.ID(), "rls", "/v1/users", "h"); err != nil {
+				return err
+			}
+			rec := &files.Received{MIME: "text/plain", Size: 1, SHA256: "00"}
+			if _, err := files.Insert(ctx, files.SaveInput{AppID: a.ID(), CID: c.Channel.CID(), UserID: user, Name: "a.txt"}, uuid.New(), rec,
+				files.ScrubNotNeeded); err != nil {
 				return err
 			}
 			return users.MuteUser(ctx, a.ID(), user, "rls-contact", nil)

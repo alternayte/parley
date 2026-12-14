@@ -1,0 +1,181 @@
+package files
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/alternayte/drel"
+	"github.com/google/uuid"
+
+	"github.com/alternayte/parley/internal/ids"
+)
+
+// Scrub states of an upload (§5 uploads).
+const (
+	ScrubPending    = "pending"
+	ScrubDone       = "done"
+	ScrubRefused    = "refused"
+	ScrubNotNeeded  = "not_needed"
+	maxDisplayRunes = 255
+)
+
+// Errors of uploads.
+var (
+	ErrNotFound    = errors.New("upload not found")
+	ErrTooLarge    = errors.New("the file is larger than the channel type allows")
+	ErrTypeRefused = errors.New("the channel type does not allow this file type")
+	ErrEmpty       = errors.New("the file is empty")
+)
+
+// SaveInput is a new upload.
+type SaveInput struct {
+	AppID   uuid.UUID
+	CID     ids.CID
+	UserID  ids.UserID // empty for a server upload without a user
+	Name    string     // the original file name
+	Body    io.Reader
+	MaxSize int64
+	Allowed []string // MIME types or "type/*"; empty allows every type
+}
+
+// Received is an upload body in a temporary file, with its size, SHA-256 and sniffed type. Close removes the file.
+type Received struct {
+	File   *os.File
+	Size   int64
+	SHA256 string
+	MIME   string
+}
+
+// Receive reads the body of an upload to a temporary file and checks the size and type rules (§11.1).
+func Receive(in SaveInput) (*Received, error) {
+	f, err := os.CreateTemp("", "parley-upload-*")
+	if err != nil {
+		return nil, fmt.Errorf("receive upload: %w", err)
+	}
+	fail := func(err error) (*Received, error) {
+		f.Close()
+		os.Remove(f.Name())
+		return nil, err
+	}
+	h := sha256.New()
+	n, err := io.Copy(io.MultiWriter(f, h), io.LimitReader(in.Body, in.MaxSize+1))
+	if err != nil {
+		return fail(fmt.Errorf("receive upload: %w", err))
+	}
+	if n > in.MaxSize {
+		return fail(fmt.Errorf("%w: the limit is %d bytes", ErrTooLarge, in.MaxSize))
+	}
+	if n == 0 {
+		return fail(ErrEmpty)
+	}
+	mime, err := Sniff(f, n)
+	if err != nil {
+		return fail(fmt.Errorf("receive upload: %w", err))
+	}
+	if !Allowed(in.Allowed, mime) {
+		return fail(fmt.Errorf("%w: %s", ErrTypeRefused, mime))
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return fail(fmt.Errorf("receive upload: %w", err))
+	}
+	return &Received{File: f, Size: n, SHA256: hex.EncodeToString(h.Sum(nil)), MIME: mime}, nil
+}
+
+// Close removes the temporary file.
+func (r *Received) Close() {
+	r.File.Close()
+	os.Remove(r.File.Name())
+}
+
+// Allowed reports whether a type is in a list of types and "type/*" patterns. An empty list allows every type.
+func Allowed(list []string, mime string) bool {
+	if len(list) == 0 {
+		return true
+	}
+	major, _, _ := strings.Cut(mime, "/")
+	for _, a := range list {
+		if a == mime || a == major+"/*" || a == "*/*" {
+			return true
+		}
+	}
+	return false
+}
+
+// CleanName keeps the base name of a file name, without control characters, at most 255 characters.
+func CleanName(name string) string {
+	name = path.Base(strings.ReplaceAll(name, "\\", "/"))
+	name = strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return -1
+		}
+		return r
+	}, name)
+	if name == "." || name == "/" {
+		name = ""
+	}
+	for utf8.RuneCountInString(name) > maxDisplayRunes {
+		_, size := utf8.DecodeLastRuneInString(name)
+		name = name[:len(name)-size]
+	}
+	return name
+}
+
+// ObjectKey is where an upload lives in the object store (§11.1).
+func ObjectKey(appID, id uuid.UUID) string { return "uploads/" + appID.String() + "/" + id.String() }
+
+// Insert stores the row of an upload whose object is in the store. It runs in the app transaction of ctx.
+func Insert(ctx context.Context, in SaveInput, id uuid.UUID, r *Received, scrub string) (*Upload, error) {
+	name := CleanName(in.Name)
+	var user *string
+	if in.UserID != "" {
+		v := string(in.UserID)
+		user = &v
+	}
+	if _, err := drel.MustFromContext(ctx).Exec(ctx, `INSERT INTO uploads (id, app_id, cid, user_id, object_key, mime, size, sha256,
+		original_name, display_name, scrub, scrub_report, encrypted) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9, $10, '', false)`,
+		id, in.AppID, string(in.CID), user, ObjectKey(in.AppID, id), r.MIME, r.Size, r.SHA256, name, scrub); err != nil {
+		return nil, fmt.Errorf("insert upload: %w", err)
+	}
+	return Get(ctx, in.AppID, id)
+}
+
+// Get returns an upload.
+func Get(ctx context.Context, appID, id uuid.UUID) (*Upload, error) {
+	u, err := drel.NewTxRepository(drel.MustFromContext(ctx), UploadMeta).AsNoTracking().
+		Where(drel.And(Uploads.AppID.Eq(appID), Uploads.ID.Eq(id))).FirstOrNil(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("load upload: %w", err)
+	}
+	if u == nil {
+		return nil, ErrNotFound
+	}
+	return u, nil
+}
+
+// GetMany returns the uploads among the IDs, keyed by ID.
+func GetMany(ctx context.Context, appID uuid.UUID, list []uuid.UUID) (map[uuid.UUID]*Upload, error) {
+	out := map[uuid.UUID]*Upload{}
+	if len(list) == 0 {
+		return out, nil
+	}
+	rows, err := drel.NewTxRepository(drel.MustFromContext(ctx), UploadMeta).AsNoTracking().
+		Where(drel.And(Uploads.AppID.Eq(appID), Uploads.ID.In(list...))).All(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("load uploads: %w", err)
+	}
+	for _, u := range rows {
+		out[u.ID()] = u
+	}
+	return out, nil
+}
+
+// Attachable reports whether an upload may be attached: its scrub is done or not needed (SI-06).
+func (u *Upload) Attachable() bool { return u.Scrub == ScrubDone || u.Scrub == ScrubNotNeeded }

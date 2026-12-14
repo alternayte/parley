@@ -11,6 +11,7 @@ import (
 
 	"github.com/alternayte/parley/internal/channels"
 	"github.com/alternayte/parley/internal/disclosure"
+	"github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
 	"github.com/alternayte/parley/internal/users"
@@ -34,7 +35,7 @@ type Message struct {
 	ParentID           string                      `json:"parent_id,omitempty"`
 	QuotedMessageID    string                      `json:"quoted_message_id,omitempty"`
 	ShowInChannel      bool                        `json:"show_in_channel,omitempty"`
-	Attachments        json.RawMessage             `json:"attachments" parley:"opaque"`
+	Attachments        []Attachment                `json:"attachments"`
 	Custom             json.RawMessage             `json:"custom" parley:"opaque"`
 	Silent             bool                        `json:"silent,omitempty"`
 	ClientMsgID        string                      `json:"client_msg_id,omitempty"`
@@ -56,16 +57,61 @@ type Set struct {
 	View     *disclosure.ChannelView
 	Profiles map[ids.UserID]disclosure.Profile
 	Reacts   *messages.ReactionSet
+	Uploads  map[uuid.UUID]*files.Upload
 }
 
-// LoadReactions loads the reaction counts of the messages and the own reactions of the viewers into the set.
-func (s *Set) LoadReactions(ctx context.Context, list []*messages.Message, viewers ...ids.UserID) error {
+// LoadMessages loads what rendering the messages needs beyond the set's profiles: the reaction counts, the own
+// reactions of the viewers and the uploads of their attachments.
+func (s *Set) LoadMessages(ctx context.Context, list []*messages.Message, viewers ...ids.UserID) error {
 	r, err := messages.LoadReactions(ctx, s.AppID, list, viewers)
 	if err != nil {
 		return err
 	}
 	s.Reacts = r
-	return nil
+	var uploadIDs []uuid.UUID
+	for _, m := range list {
+		if m == nil {
+			continue
+		}
+		for _, a := range m.StoredAttachments() {
+			if id, err := uuid.Parse(a.UploadID); err == nil {
+				uploadIDs = append(uploadIDs, id)
+			}
+		}
+	}
+	s.Uploads, err = files.GetMany(ctx, s.AppID, uploadIDs)
+	return err
+}
+
+// Attachment is one attachment as a viewer sees it.
+type Attachment struct {
+	Type     string `json:"type" enum:"file,url"`
+	UploadID string `json:"upload_id,omitempty"`
+	Name     string `json:"name,omitempty"`
+	MIME     string `json:"mime,omitempty"`
+	Size     int64  `json:"size,omitempty"`
+	URL      string `json:"url" doc:"For a file: the download route. For a url: the external URL."`
+}
+
+func (s *Set) attachments(m *messages.Message) []Attachment {
+	out := []Attachment{}
+	for _, a := range m.StoredAttachments() {
+		if a.URL != "" {
+			out = append(out, Attachment{Type: "url", URL: a.URL})
+			continue
+		}
+		id, err := uuid.Parse(a.UploadID)
+		if err != nil {
+			continue
+		}
+		u := s.Uploads[id]
+		if u == nil {
+			continue // removed since (user delete, retention)
+		}
+		out = append(out, Attachment{Type: "file", UploadID: a.UploadID, Name: u.DisplayName, MIME: u.MIME, Size: u.Size,
+			URL: "/v1/uploads/" + a.UploadID})
+	}
+	return out
 }
 
 // Load builds a Set for a channel and the users named.
@@ -128,13 +174,10 @@ func (s *Set) Message(v Viewer, m *messages.Message) Message {
 	out := Message{
 		ID: m.ID().String(), CID: m.CID, Seq: m.Seq, Type: m.Type, Text: m.Text,
 		ShowInChannel: m.ShowInChannel, Silent: m.Silent, Revision: m.Revision, ReplyCount: m.ReplyCount,
-		Attachments: m.Attachments.Raw, Custom: m.Custom.Object().Raw,
+		Attachments: s.attachments(m), Custom: m.Custom.Object().Raw,
 		CreatedAt: m.CreatedAt(), UpdatedAt: m.UpdatedAt(), DeletedAt: m.DeletedAt,
 		Mentions: s.refs(v, m.Mentions), ThreadParticipants: s.refs(v, m.ThreadParticipants),
 		ReactionCounts: s.Reacts.Counts(m.ID()), OwnReactions: s.Reacts.Own(m.ID(), v.UserID),
-	}
-	if len(out.Attachments) == 0 {
-		out.Attachments = json.RawMessage("[]")
 	}
 	if m.UserID != nil {
 		r := s.Ref(v, ids.UserID(*m.UserID))
@@ -151,7 +194,7 @@ func (s *Set) Message(v Viewer, m *messages.Message) Message {
 	}
 	if m.Type == messages.TypeDeleted {
 		out.Text = ""
-		out.Attachments = json.RawMessage("[]")
+		out.Attachments = []Attachment{}
 		out.Custom = json.RawMessage("{}")
 		out.Mentions = []disclosure.ParticipantRef{}
 		out.ReactionCounts = map[string]int{}

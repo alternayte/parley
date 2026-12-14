@@ -1,0 +1,12 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "upload_id": {
+      "type": "string"
+    },
+    "url": {
+      "type": "string"
+    }
+  },
+  "type": "object"
+}

@@ -19,16 +19,17 @@ import (
 type sendIn struct {
 	ChannelPath
 	Body struct {
-		Text            string          `json:"text,omitempty" maxLength:"20000"`
-		Custom          json.RawMessage `json:"custom,omitempty"`
-		Mentions        []string        `json:"mentions,omitempty" maxItems:"100"`
-		ParentID        string          `json:"parent_id,omitempty" format:"uuid"`
-		ShowInChannel   bool            `json:"show_in_channel,omitempty"`
-		QuotedMessageID string          `json:"quoted_message_id,omitempty" format:"uuid"`
-		Silent          bool            `json:"silent,omitempty"`
-		ClientMsgID     string          `json:"client_msg_id,omitempty" maxLength:"64"`
-		UserID          string          `json:"user_id,omitempty" maxLength:"255" doc:"With a server token: the sender. Leave out with system."`
-		System          bool            `json:"system,omitempty" doc:"With a server token: a system message without a user"`
+		Text            string                     `json:"text,omitempty" maxLength:"20000"`
+		Custom          json.RawMessage            `json:"custom,omitempty"`
+		Mentions        []string                   `json:"mentions,omitempty" maxItems:"100"`
+		ParentID        string                     `json:"parent_id,omitempty" format:"uuid"`
+		ShowInChannel   bool                       `json:"show_in_channel,omitempty"`
+		QuotedMessageID string                     `json:"quoted_message_id,omitempty" format:"uuid"`
+		Silent          bool                       `json:"silent,omitempty"`
+		ClientMsgID     string                     `json:"client_msg_id,omitempty" maxLength:"64"`
+		UserID          string                     `json:"user_id,omitempty" maxLength:"255" doc:"With a server token: the sender. Leave out with system."`
+		System          bool                       `json:"system,omitempty" doc:"With a server token: a system message without a user"`
+		Attachments     []messages.AttachmentInput `json:"attachments,omitempty" maxItems:"30" doc:"Uploads of this channel, or external URLs in channels without a policy"`
 	}
 }
 
@@ -71,8 +72,9 @@ func (p MessagePath) id() (uuid.UUID, error) {
 type editIn struct {
 	MessagePath
 	Body struct {
-		Text   *string         `json:"text,omitempty" maxLength:"20000"`
-		Custom json.RawMessage `json:"custom,omitempty"`
+		Text        *string                     `json:"text,omitempty" maxLength:"20000"`
+		Custom      json.RawMessage             `json:"custom,omitempty"`
+		Attachments *[]messages.AttachmentInput `json:"attachments,omitempty" maxItems:"30" doc:"Replaces the attachments when given"`
 	}
 }
 
@@ -144,7 +146,7 @@ func renderOne(ctx context.Context, c *Caller, m *messages.Message) (render.Mess
 	if err != nil {
 		return render.Message{}, err
 	}
-	if err := set.LoadReactions(ctx, []*messages.Message{m}, c.Viewer().UserID); err != nil {
+	if err := set.LoadMessages(ctx, []*messages.Message{m}, c.Viewer().UserID); err != nil {
 		return render.Message{}, err
 	}
 	return set.Message(c.Viewer(), m), nil
@@ -191,7 +193,7 @@ func (s *Server) messageRoutes(api huma.API) {
 			err = s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
 				sent, err := messages.Send(ctx, c.App.ID(), c.Messages(), messages.SendInput{CID: in.cid(), UserID: ids.UserID(b.UserID),
 					Text: b.Text, Custom: b.Custom, Mentions: mentions, ParentID: parent, ShowInChannel: b.ShowInChannel, QuotedID: quoted,
-					Silent: b.Silent, System: b.System, ClientMsgID: b.ClientMsgID})
+					Silent: b.Silent, System: b.System, ClientMsgID: b.ClientMsgID, Attachments: b.Attachments})
 				if err != nil {
 					if err == channels.ErrNotMember {
 						return channels.ErrNotFound
@@ -236,7 +238,7 @@ func (s *Server) messageRoutes(api huma.API) {
 				if err != nil {
 					return err
 				}
-				if err := set.LoadReactions(ctx, list, c.Viewer().UserID); err != nil {
+				if err := set.LoadMessages(ctx, list, c.Viewer().UserID); err != nil {
 					return err
 				}
 				for _, it := range items {
@@ -278,7 +280,7 @@ func (s *Server) messageRoutes(api huma.API) {
 			}
 			var out render.Message
 			err = s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
-				m, err := messages.Edit(ctx, c.App.ID(), c.Messages(), id, messages.EditInput{Text: in.Body.Text, Custom: in.Body.Custom})
+				m, err := messages.Edit(ctx, c.App.ID(), c.Messages(), id, messages.EditInput{Text: in.Body.Text, Custom: in.Body.Custom, Attachments: in.Body.Attachments})
 				if err != nil {
 					return err
 				}
@@ -343,7 +345,7 @@ func (s *Server) messageRoutes(api huma.API) {
 				if err != nil {
 					return err
 				}
-				if err := set.LoadReactions(ctx, []*messages.Message{m}, c.Viewer().UserID); err != nil {
+				if err := set.LoadMessages(ctx, []*messages.Message{m}, c.Viewer().UserID); err != nil {
 					return err
 				}
 				out.Body.Message = set.Message(c.Viewer(), m)
@@ -418,7 +420,7 @@ func (s *Server) messageRoutes(api huma.API) {
 				if err != nil {
 					return err
 				}
-				if err := set.LoadReactions(ctx, list, c.Viewer().UserID); err != nil {
+				if err := set.LoadMessages(ctx, list, c.Viewer().UserID); err != nil {
 					return err
 				}
 				for _, m := range list {

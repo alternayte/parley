@@ -22,6 +22,7 @@ type Config struct {
 	QueueBoxURL        string
 	QueueBoxAdminToken string
 	Storage            string
+	S3Endpoint         string
 	AllowPrivateNets   bool
 	BootstrapEmail     string
 	OTLPEndpoint       string
@@ -64,6 +65,7 @@ func LoadConfig() (Config, error) {
 		QueueBoxURL:        strings.TrimRight(env("PARLEY_QUEUEBOX_URL", ""), "/"),
 		QueueBoxAdminToken: env("PARLEY_QUEUEBOX_ADMIN_TOKEN", ""),
 		Storage:            env("PARLEY_STORAGE", "disk:/data"),
+		S3Endpoint:         env("PARLEY_S3_ENDPOINT", ""),
 		AllowPrivateNets:   env("PARLEY_ALLOW_PRIVATE_NETWORKS", "false") == "true",
 		BootstrapEmail:     env("PARLEY_BOOTSTRAP_ADMIN_EMAIL", ""),
 		OTLPEndpoint:       env("PARLEY_OTLP_ENDPOINT", ""),

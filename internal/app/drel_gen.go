@@ -9,6 +9,7 @@ import (
 	apps "github.com/alternayte/parley/internal/apps"
 	channels "github.com/alternayte/parley/internal/channels"
 	channeltypes "github.com/alternayte/parley/internal/channeltypes"
+	files "github.com/alternayte/parley/internal/files"
 	messages "github.com/alternayte/parley/internal/messages"
 	users "github.com/alternayte/parley/internal/users"
 )
@@ -22,6 +23,7 @@ type DB struct {
 	Channels       *channels.ChannelRepository
 	Members        *channels.MemberRepository
 	ChannelTypes   *channeltypes.ChannelTypeRepository
+	Uploads        *files.UploadRepository
 	Messages       *messages.MessageRepository
 	Reactions      *messages.ReactionRepository
 	Users          *users.UserRepository
@@ -42,6 +44,7 @@ func Open(dsn string, opts ...drel.Option) (*DB, error) {
 		Channels:       &channels.ChannelRepository{Repository: drel.NewRepository(engine, channels.ChannelMeta)},
 		Members:        &channels.MemberRepository{Repository: drel.NewRepository(engine, channels.MemberMeta)},
 		ChannelTypes:   &channeltypes.ChannelTypeRepository{Repository: drel.NewRepository(engine, channeltypes.ChannelTypeMeta)},
+		Uploads:        &files.UploadRepository{Repository: drel.NewRepository(engine, files.UploadMeta)},
 		Messages:       &messages.MessageRepository{Repository: drel.NewRepository(engine, messages.MessageMeta)},
 		Reactions:      &messages.ReactionRepository{Repository: drel.NewRepository(engine, messages.ReactionMeta)},
 		Users:          &users.UserRepository{Repository: drel.NewRepository(engine, users.UserMeta)},
@@ -58,6 +61,9 @@ func Open(dsn string, opts ...drel.Option) (*DB, error) {
 			},
 			Channeltypes: ChanneltypesRepos{
 				ChannelTypes: &channeltypes.ChannelTypeRepository{Repository: drel.NewRepository(engine, channeltypes.ChannelTypeMeta)},
+			},
+			Files: FilesRepos{
+				Uploads: &files.UploadRepository{Repository: drel.NewRepository(engine, files.UploadMeta)},
 			},
 			Messages: MessagesRepos{
 				Messages:  &messages.MessageRepository{Repository: drel.NewRepository(engine, messages.MessageMeta)},
@@ -80,6 +86,7 @@ type TxRepos struct {
 	Channels       *channels.TxChannelRepository
 	Members        *channels.TxMemberRepository
 	ChannelTypes   *channeltypes.TxChannelTypeRepository
+	Uploads        *files.TxUploadRepository
 	Messages       *messages.TxMessageRepository
 	Reactions      *messages.TxReactionRepository
 	Users          *users.TxUserRepository
@@ -98,6 +105,7 @@ func (db *DB) Tx(ctx context.Context) TxRepos {
 		Channels:       &channels.TxChannelRepository{TxRepository: drel.NewTxRepository(tx, channels.ChannelMeta)},
 		Members:        &channels.TxMemberRepository{TxRepository: drel.NewTxRepository(tx, channels.MemberMeta)},
 		ChannelTypes:   &channeltypes.TxChannelTypeRepository{TxRepository: drel.NewTxRepository(tx, channeltypes.ChannelTypeMeta)},
+		Uploads:        &files.TxUploadRepository{TxRepository: drel.NewTxRepository(tx, files.UploadMeta)},
 		Messages:       &messages.TxMessageRepository{TxRepository: drel.NewTxRepository(tx, messages.MessageMeta)},
 		Reactions:      &messages.TxReactionRepository{TxRepository: drel.NewTxRepository(tx, messages.ReactionMeta)},
 		Users:          &users.TxUserRepository{TxRepository: drel.NewTxRepository(tx, users.UserMeta)},
@@ -114,6 +122,9 @@ func (db *DB) Tx(ctx context.Context) TxRepos {
 			},
 			Channeltypes: ChanneltypesTxRepos{
 				ChannelTypes: &channeltypes.TxChannelTypeRepository{TxRepository: drel.NewTxRepository(tx, channeltypes.ChannelTypeMeta)},
+			},
+			Files: FilesTxRepos{
+				Uploads: &files.TxUploadRepository{TxRepository: drel.NewTxRepository(tx, files.UploadMeta)},
 			},
 			Messages: MessagesTxRepos{
 				Messages:  &messages.TxMessageRepository{TxRepository: drel.NewTxRepository(tx, messages.MessageMeta)},
@@ -164,6 +175,16 @@ type ChanneltypesTxRepos struct {
 	ChannelTypes *channeltypes.TxChannelTypeRepository
 }
 
+// FilesRepos holds the untracked repositories of the "files" module.
+type FilesRepos struct {
+	Uploads *files.UploadRepository
+}
+
+// FilesTxRepos holds the tracked repositories of the "files" module.
+type FilesTxRepos struct {
+	Uploads *files.TxUploadRepository
+}
+
 // MessagesRepos holds the untracked repositories of the "messages" module.
 type MessagesRepos struct {
 	Messages  *messages.MessageRepository
@@ -192,6 +213,7 @@ type Modules struct {
 	Apps         AppsRepos
 	Channels     ChannelsRepos
 	Channeltypes ChanneltypesRepos
+	Files        FilesRepos
 	Messages     MessagesRepos
 	Users        UsersRepos
 }
@@ -202,6 +224,7 @@ type TxModules struct {
 	Apps         AppsTxRepos
 	Channels     ChannelsTxRepos
 	Channeltypes ChanneltypesTxRepos
+	Files        FilesTxRepos
 	Messages     MessagesTxRepos
 	Users        UsersTxRepos
 }

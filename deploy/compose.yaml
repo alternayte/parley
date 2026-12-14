@@ -9,7 +9,13 @@ x-parley-env: &parley-env
   PARLEY_PUBLIC_URL: ${PARLEY_PUBLIC_URL:-http://localhost:8080}
   PARLEY_MASTER_KEY_FILE: /secrets/master_key
   PARLEY_QUEUEBOX_URL: http://queuebox:9090
-  PARLEY_STORAGE: disk:/data
+  # Uploads: disk:/data (the shared `data` volume) or s3://bucket/prefix with the AWS_* variables and, for an
+  # S3-compatible store, PARLEY_S3_ENDPOINT.
+  PARLEY_STORAGE: ${PARLEY_STORAGE:-disk:/data}
+  PARLEY_S3_ENDPOINT: ${PARLEY_S3_ENDPOINT:-}
+  AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+  AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+  AWS_REGION: ${AWS_REGION:-}
   PARLEY_DISPATCH_PARTITIONS: "8"
 
 services:

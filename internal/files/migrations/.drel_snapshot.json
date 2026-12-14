@@ -1,0 +1,92 @@
+{
+  "tables": [
+    {
+      "name": "uploads",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid PRIMARY KEY",
+          "notNull": true,
+          "pk": true
+        },
+        {
+          "name": "app_id",
+          "type": "uuid",
+          "notNull": true
+        },
+        {
+          "name": "cid",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "user_id",
+          "type": "text",
+          "notNull": false
+        },
+        {
+          "name": "subject_id",
+          "type": "text",
+          "notNull": false
+        },
+        {
+          "name": "object_key",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "mime",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "size",
+          "type": "bigint",
+          "notNull": true
+        },
+        {
+          "name": "sha256",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "original_name",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "display_name",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "scrub",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "scrub_report",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "encrypted",
+          "type": "boolean",
+          "notNull": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "notNull": true,
+          "default": "NOW()"
+        }
+      ]
+    }
+  ]
+}

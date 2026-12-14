@@ -59,6 +59,23 @@ export type AppsOutBody = {
     apps: Array<AppView> | null;
 };
 
+export type Attachment = {
+    mime?: string;
+    name?: string;
+    size?: number;
+    type: 'file' | 'url';
+    upload_id?: string;
+    /**
+     * For a file: the download route. For a url: the external URL.
+     */
+    url: string;
+};
+
+export type AttachmentInput = {
+    upload_id?: string;
+    url?: string;
+};
+
 export type AuthResponse = {
     emailVerificationRequired?: boolean;
     mfaRequired?: boolean;
@@ -256,6 +273,10 @@ export type EditInBody = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
+    /**
+     * Replaces the attachments when given
+     */
+    attachments?: Array<AttachmentInput>;
     custom?: unknown;
     text?: string;
 };
@@ -431,7 +452,7 @@ export type Message = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
-    attachments: unknown;
+    attachments: Array<Attachment> | null;
     cid: string;
     client_msg_id?: string;
     created_at: string;
@@ -626,6 +647,10 @@ export type SendInBody = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
+    /**
+     * Uploads of this channel, or external URLs in channels without a policy
+     */
+    attachments?: Array<AttachmentInput> | null;
     client_msg_id?: string;
     custom?: unknown;
     mentions?: Array<string> | null;
@@ -825,6 +850,25 @@ export type UpdateTypeInBody = {
      */
     readonly $schema?: string;
     config: Config;
+};
+
+export type UploadView = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    cid: string;
+    created_at: string;
+    id: string;
+    mime: string;
+    name: string;
+    scrub: 'pending' | 'done' | 'refused' | 'not_needed';
+    sha256: string;
+    size: number;
+    /**
+     * The download route
+     */
+    url: string;
 };
 
 export type UpsertUsersInBody = {
@@ -1051,6 +1095,10 @@ export type DevTokenInBodyWritable = {
 };
 
 export type EditInBodyWritable = {
+    /**
+     * Replaces the attachments when given
+     */
+    attachments?: Array<AttachmentInput>;
     custom?: unknown;
     text?: string;
 };
@@ -1125,7 +1173,7 @@ export type MembersOutBodyWritable = {
 };
 
 export type MessageWritable = {
-    attachments: unknown;
+    attachments: Array<Attachment> | null;
     cid: string;
     client_msg_id?: string;
     created_at: string;
@@ -1239,6 +1287,10 @@ export type SecretsOutBodyWritable = {
 };
 
 export type SendInBodyWritable = {
+    /**
+     * Uploads of this channel, or external URLs in channels without a policy
+     */
+    attachments?: Array<AttachmentInput> | null;
     client_msg_id?: string;
     custom?: unknown;
     mentions?: Array<string> | null;
@@ -1326,6 +1378,21 @@ export type UpdateChannelInBodyWritable = {
 
 export type UpdateTypeInBodyWritable = {
     config: ConfigWritable;
+};
+
+export type UploadViewWritable = {
+    cid: string;
+    created_at: string;
+    id: string;
+    mime: string;
+    name: string;
+    scrub: 'pending' | 'done' | 'refused' | 'not_needed';
+    sha256: string;
+    size: number;
+    /**
+     * The download route
+     */
+    url: string;
 };
 
 export type UpsertUsersInBodyWritable = {
@@ -3253,6 +3320,43 @@ export type TruncateChannelResponses = {
 
 export type TruncateChannelResponse = TruncateChannelResponses[keyof TruncateChannelResponses];
 
+export type UploadFileData = {
+    body: Blob | File;
+    path: {
+        type: string;
+        id: string;
+    };
+    query?: {
+        /**
+         * The original file name. Parley sniffs the type from the content, not from the name.
+         */
+        name?: string;
+        /**
+         * With a server token: the uploader
+         */
+        user_id?: string;
+    };
+    url: '/v1/channels/{type}/{id}/uploads';
+};
+
+export type UploadFileErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type UploadFileError = UploadFileErrors[keyof UploadFileErrors];
+
+export type UploadFileResponses = {
+    /**
+     * OK
+     */
+    200: UploadView;
+};
+
+export type UploadFileResponse = UploadFileResponses[keyof UploadFileResponses];
+
 export type ConnectData = {
     body?: never;
     path?: never;
@@ -3619,6 +3723,24 @@ export type SyncResponses = {
 };
 
 export type SyncResponse = SyncResponses[keyof SyncResponses];
+
+export type DownloadFileData = {
+    body?: never;
+    path: {
+        upload_id: string;
+    };
+    query?: never;
+    url: '/v1/uploads/{upload_id}';
+};
+
+export type DownloadFileResponses = {
+    /**
+     * The file
+     */
+    200: Blob | File;
+};
+
+export type DownloadFileResponse = DownloadFileResponses[keyof DownloadFileResponses];
 
 export type UpsertUsersData = {
     body: UpsertUsersInBodyWritable;

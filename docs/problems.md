@@ -55,6 +55,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Title: The channel type does not allow distinct channels
 - Next action: Create the channel with an ID, or use a type that allows distinct channels.
 
+## file-type-refused
+
+- Code: `file_type_refused`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#file-type-refused`
+- Status: 415
+- Title: The channel type does not allow this file type
+- Next action: Upload a file of an allowed type, or add the type to allowed_mime_types of the channel type.
+
 ## forbidden
 
 - Code: `forbidden`
@@ -182,6 +190,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Status: 503
 - Title: The service is not ready
 - Next action: Wait and send the request again. Run parley doctor to see which check fails.
+
+## upload-not-ready
+
+- Code: `upload_not_ready`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#upload-not-ready`
+- Status: 409
+- Title: The upload is not ready
+- Next action: Wait until the scrub of the upload is done, then attach it again.
 
 ## user-deactivated
 

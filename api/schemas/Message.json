@@ -10,7 +10,15 @@
       "readOnly": true,
       "type": "string"
     },
-    "attachments": {},
+    "attachments": {
+      "items": {
+        "$ref": "#/components/schemas/Attachment"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
     "cid": {
       "type": "string"
     },

@@ -176,6 +176,52 @@
         ],
         "type": "object"
       },
+      "Attachment": {
+        "additionalProperties": false,
+        "properties": {
+          "mime": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "type": {
+            "enum": [
+              "file",
+              "url"
+            ],
+            "type": "string"
+          },
+          "upload_id": {
+            "type": "string"
+          },
+          "url": {
+            "description": "For a file: the download route. For a url: the external URL.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "url"
+        ],
+        "type": "object"
+      },
+      "AttachmentInput": {
+        "additionalProperties": false,
+        "properties": {
+          "upload_id": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "AuthResponse": {
         "properties": {
           "emailVerificationRequired": {
@@ -789,6 +835,14 @@
             "readOnly": true,
             "type": "string"
           },
+          "attachments": {
+            "description": "Replaces the attachments when given",
+            "items": {
+              "$ref": "#/components/schemas/AttachmentInput"
+            },
+            "maxItems": 30,
+            "type": "array"
+          },
           "custom": {},
           "text": {
             "maxLength": 20000,
@@ -1309,7 +1363,15 @@
             "readOnly": true,
             "type": "string"
           },
-          "attachments": {},
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "cid": {
             "type": "string"
           },
@@ -1868,6 +1930,17 @@
             "format": "uri",
             "readOnly": true,
             "type": "string"
+          },
+          "attachments": {
+            "description": "Uploads of this channel, or external URLs in channels without a policy",
+            "items": {
+              "$ref": "#/components/schemas/AttachmentInput"
+            },
+            "maxItems": 30,
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "client_msg_id": {
             "maxLength": 64,
@@ -2460,6 +2533,68 @@
         },
         "required": [
           "config"
+        ],
+        "type": "object"
+      },
+      "UploadView": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/UploadView.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "cid": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "mime": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "scrub": {
+            "enum": [
+              "pending",
+              "done",
+              "refused",
+              "not_needed"
+            ],
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "size": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "url": {
+            "description": "The download route",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "cid",
+          "name",
+          "mime",
+          "size",
+          "sha256",
+          "scrub",
+          "url",
+          "created_at"
         ],
         "type": "object"
       },
@@ -6364,6 +6499,102 @@
         ]
       }
     },
+    "/v1/channels/{type}/{id}/uploads": {
+      "post": {
+        "description": "Send the file bytes as the body. The channel type sets the size limit (max_file_size) and the allowed types (allowed_mime_types). Attach the upload to a message with its ID.",
+        "operationId": "uploadFile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The original file name. Parley sniffs the type from the content, not from the name.",
+            "explode": false,
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "description": "The original file name. Parley sniffs the type from the content, not from the name.",
+              "maxLength": 1024,
+              "type": "string"
+            }
+          },
+          {
+            "description": "With a server token: the uploader",
+            "explode": false,
+            "in": "query",
+            "name": "user_id",
+            "schema": {
+              "description": "With a server token: the uploader",
+              "maxLength": 255,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "contentMediaType": "application/octet-stream",
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Upload a file to a channel",
+        "tags": [
+          "Files"
+        ]
+      }
+    },
     "/v1/connect": {
       "get": {
         "description": "Upgrade to a WebSocket with subprotocol parley.v1. Send an auth frame {type, api_key, token} within 5 s. The server answers connection.ok, then sends events. Close codes: 1012 restart, 4000 bad request, 4001 authentication, 4003 forbidden, 4008 frame rate, 4009 too many sockets, 4010 slow consumer.",
@@ -7081,6 +7312,81 @@
         "summary": "Get the events that the caller missed since a cursor",
         "tags": [
           "Channels"
+        ]
+      }
+    },
+    "/v1/uploads/{upload_id}": {
+      "get": {
+        "description": "A member of the upload's channel gets the file. With S3 storage the answer is a redirect (302) to a URL that works for 5 minutes.",
+        "operationId": "downloadFile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The file",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Type": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "302": {
+            "description": "A presigned URL of the object store, valid for 5 minutes"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Download an upload",
+        "tags": [
+          "Files"
         ]
       }
     },

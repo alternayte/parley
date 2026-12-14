@@ -11,6 +11,7 @@ import (
 	authdash "github.com/alternayte/parley/internal/dashboard"
 	dashboard "github.com/alternayte/parley/internal/dashboard/migrations"
 	events "github.com/alternayte/parley/internal/events/migrations"
+	files "github.com/alternayte/parley/internal/files/migrations"
 	messages "github.com/alternayte/parley/internal/messages/migrations"
 	users "github.com/alternayte/parley/internal/users/migrations"
 )
@@ -24,6 +25,7 @@ func Sets() []fs.FS {
 		channeltypes.FS,
 		channels.FS,
 		messages.FS,
+		files.FS,
 		dashboard.FS,
 	}
 }

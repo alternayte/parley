@@ -10,6 +10,14 @@
       "readOnly": true,
       "type": "string"
     },
+    "attachments": {
+      "description": "Replaces the attachments when given",
+      "items": {
+        "$ref": "#/components/schemas/AttachmentInput"
+      },
+      "maxItems": 30,
+      "type": "array"
+    },
     "custom": {},
     "text": {
       "maxLength": 20000,

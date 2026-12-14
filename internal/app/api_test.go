@@ -549,7 +549,7 @@ func TestDashboardCookieSecureOnHTTPS(t *testing.T) {
 	srv := httptest.NewUnstartedServer(nil)
 	public := "https://" + srv.Listener.Addr().String()
 	s, err := app.New(ctx, app.Config{DatabaseURL: f.Env.DBT.AppDSN, MasterKey: base64.StdEncoding.EncodeToString(f.Env.Master),
-		PublicURL: public, Role: "api", DispatchPartitions: 4}, testLogger())
+		PublicURL: public, Role: "api", DispatchPartitions: 4, Storage: "disk:" + t.TempDir()}, testLogger())
 	if err != nil {
 		t.Fatal(err)
 	}

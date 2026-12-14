@@ -48,7 +48,7 @@ func Events(ctx context.Context, r events.Row, viewers []ids.UserID) (map[ids.Us
 				for _, v := range viewers {
 					e := base
 					e.Message = &Message{ID: id.String(), CID: r.CID, Seq: r.Seq, Type: messages.TypeDeleted,
-						Attachments: json.RawMessage("[]"), Custom: json.RawMessage("{}")}
+						Attachments: []Attachment{}, Custom: json.RawMessage("{}")}
 					if err := put(v, e); err != nil {
 						return err
 					}
@@ -66,7 +66,7 @@ func Events(ctx context.Context, r events.Row, viewers []ids.UserID) (map[ids.Us
 			if err != nil {
 				return err
 			}
-			if err := set.LoadReactions(ctx, []*messages.Message{m}, viewers...); err != nil {
+			if err := set.LoadMessages(ctx, []*messages.Message{m}, viewers...); err != nil {
 				return err
 			}
 			blocks, err := blocksOf(ctx, r.AppID, viewers, m)
@@ -110,7 +110,7 @@ func Events(ctx context.Context, r events.Row, viewers []ids.UserID) (map[ids.Us
 			if err != nil {
 				return err
 			}
-			if err := set.LoadReactions(ctx, []*messages.Message{m}, viewers...); err != nil {
+			if err := set.LoadMessages(ctx, []*messages.Message{m}, viewers...); err != nil {
 				return err
 			}
 			blocks, err := blocksOf(ctx, r.AppID, viewers, m)

@@ -9,6 +9,8 @@ modules:
     packages: [./internal/channels]
   - name: messages
     packages: [./internal/messages]
+  - name: files
+    packages: [./internal/files]
 output:
   db: ./internal/app/drel_gen.go
 dialect: postgres
