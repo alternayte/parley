@@ -106,5 +106,10 @@ smoke: image
     PARLEY_REPORTS={{reports}} scripts/smoke.sh
     PARLEY_REPORTS={{reports}} scripts/bundle-size.sh
 
+# Optional owner check against real services: a push to a real phone (APNs, FCM) and an email through a real SMTP
+# server. Set the PARLEY_LIVE_* variables of at least one part; TestLive in internal/app names them.
+live:
+    go test -tags live -count=1 -run '^TestLive$' -v ./internal/app/
+
 # The CI gate.
 ci: gen-check fmt-check lint test e2e smoke
