@@ -1,0 +1,70 @@
+# Parley
+
+Parley is an in-app messaging server that you host yourself. It gives your app 1:1 and group chat, history, unread counts and realtime delivery over WebSocket.
+
+Status: early development (`v0.0.x`). The API can change.
+
+## Quickstart
+
+You need Docker with Compose.
+
+1. Start the stack:
+
+   ```sh
+   cd deploy
+   docker compose up -d --build
+   ```
+
+   The first start makes random passwords and keys in a Docker volume. Node 1 serves the dashboard and the API on <http://localhost:8080>. Node 2 serves the API on <http://localhost:8090>.
+
+2. Get the one-time setup link:
+
+   ```sh
+   docker compose logs parley | grep setup
+   ```
+
+3. Open the link. Set a password for `admin@example.com`. Sign in.
+4. Create an app. Copy the API key and the app secret. The dashboard shows the secret only once.
+5. On the app page, add `http://localhost:5173` to the allowed browser origins. Save.
+6. Start the plain HTML example. It needs [Bun](https://bun.sh):
+
+   ```sh
+   bun install
+   cd examples/plain-html
+   PARLEY_API_KEY=<api key> PARLEY_APP_SECRET=<app secret> bun run start
+   ```
+
+7. Open <http://localhost:5173> in two browsers. Sign in as two users, one on node 1 and one on node 2. Open a 1:1 or create a group, then send messages.
+
+## Parts
+
+| Path | What it is | Licence |
+|---|---|---|
+| `cmd/parley`, `internal/` | The server: API, WebSocket, dashboard, worker and operator commands | AGPL-3.0 |
+| `web/dashboard` | The dashboard (React) | AGPL-3.0 |
+| `sdk/client` | `@parley/client` for browsers, Node 22 or later, and React Native | Apache-2.0 |
+| `examples/` | Example apps | Apache-2.0 |
+| `deploy/` | Compose file, QueueBox configuration and database roles | AGPL-3.0 |
+| `api/` | The generated OpenAPI document and JSON Schemas | AGPL-3.0 |
+
+## Operator commands
+
+Run `parley help` for the full list. The main commands:
+
+- `parley serve [--role api|worker|all]` runs a node.
+- `parley migrate` applies the database migrations with the owner role.
+- `parley doctor` runs the readiness checks.
+- `parley admin create-user <email>` makes a dashboard account. It reads the password from standard input.
+- `parley admin reset-password <email>` prints a password reset link.
+- `parley token user <app_id> <user_id>` prints a user token for tests.
+- `parley secrets rotate-master --new-key-file <path>` wraps all data keys under a new master key.
+
+## Development
+
+You need Go 1.26, Bun, Docker and [just](https://github.com/casey/just).
+
+- `just ci` runs code generation checks, formatting, lint, type checks and the tests. The tests start PostgreSQL and QueueBox in containers.
+- `just build` builds the dashboard and the server binary.
+- `just up` builds the image and starts the Compose stack.
+
+See `docs/security.md` for the security model and `docs/problems.md` for the API error types.
