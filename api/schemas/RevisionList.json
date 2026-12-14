@@ -1,0 +1,31 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/RevisionList.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "message_id": {
+      "type": "string"
+    },
+    "revisions": {
+      "items": {
+        "$ref": "#/components/schemas/RevisionView"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "message_id",
+    "revisions"
+  ],
+  "type": "object"
+}

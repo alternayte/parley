@@ -28,7 +28,9 @@ export function Inbox({ client, initial }: { client: ParleyClient; initial?: str
             const lastText = last
               ? last.type === "deleted"
                 ? t("message.deleted")
-                : last.text || (last.attachments?.[0]?.name ?? "")
+                : last.erased
+                  ? t("message.erased")
+                  : last.text || (last.attachments?.[0]?.name ?? "")
               : "";
             return (
               <li key={cid}>

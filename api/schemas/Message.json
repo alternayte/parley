@@ -44,6 +44,10 @@
       "format": "date-time",
       "type": "string"
     },
+    "erased": {
+      "description": "Record channels: the author is erased and the content cannot be read",
+      "type": "boolean"
+    },
     "id": {
       "type": "string"
     },
@@ -102,7 +106,11 @@
       "type": "boolean"
     },
     "text": {
-      "type": "string"
+      "description": "Null when the record content of the message is erased",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "thread_participants": {
       "items": {

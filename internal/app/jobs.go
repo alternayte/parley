@@ -5,9 +5,13 @@ import (
 	"time"
 
 	"github.com/alternayte/drel"
+	"github.com/google/uuid"
+
 	"github.com/alternayte/parley/internal/apps"
 	enrichment "github.com/alternayte/parley/internal/enrichment"
 	jobs "github.com/alternayte/parley/internal/jobs"
+	"github.com/alternayte/parley/internal/privacy"
+	"github.com/alternayte/parley/internal/records/export"
 )
 
 // jobLock keys of the periodic jobs (each runs on one node at a time).
@@ -16,6 +20,9 @@ const (
 	jobAuthClean  int64 = 7283420002
 	jobIdemClean  int64 = 7283420003
 	jobPreviews   int64 = 7283420004
+	jobRetention  int64 = 7283420005
+	jobAnchors    int64 = 7283420006
+	jobExports    int64 = 7283420007
 )
 
 // runJobs runs the periodic jobs of the worker role: an advisory lock keeps two nodes from running a job at the same
@@ -38,6 +45,37 @@ func runJobs(ctx context.Context, s *Server) error {
 		s.job(ctx, jobPreviews, time.Hour, "preview_cache_cleanup", func(ctx context.Context) error {
 			return enrichment.Purge(ctx)
 		})
+		s.appJob(ctx, jobRetention, 24*time.Hour, "retention", func(ctx context.Context, app uuid.UUID) error {
+			objects, err := privacy.Retention(ctx, s.DB.InAppFunc(app), app, time.Now())
+			s.dropObjects(ctx, objects)
+			return err
+		})
+		s.appJob(ctx, jobExports, time.Minute, "exports", func(ctx context.Context, app uuid.UUID) error {
+			var pending []uuid.UUID
+			var expired []string
+			if err := s.DB.InApp(ctx, app, func(ctx context.Context) error {
+				var err error
+				if expired, err = export.Expired(ctx, app); err != nil {
+					return err
+				}
+				// A node that stopped left these: the node that took the request runs it within seconds.
+				pending, err = export.Pending(ctx, app, 2*time.Minute)
+				return err
+			}); err != nil {
+				return err
+			}
+			s.dropObjects(ctx, expired)
+			for _, id := range pending {
+				if err := s.runExport(ctx, app, id); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		s.appJob(ctx, jobAnchors, 24*time.Hour, "record_anchors", func(ctx context.Context, app uuid.UUID) error {
+			_, err := privacy.Anchor(ctx, s.DB.InAppFunc(app), app, s.Anchor)
+			return err
+		})
 		s.job(ctx, jobIdemClean, time.Hour, "idempotency_cleanup", func(ctx context.Context) error {
 			list, err := apps.List(ctx)
 			if err != nil {
@@ -54,6 +92,26 @@ func runJobs(ctx context.Context, s *Server) error {
 		case <-ctx.Done():
 			return nil
 		case <-tick.C:
+		}
+	}
+}
+
+// appJob runs fn for every app once per period. The claim runs in the instance transaction of job; the work runs
+// after its commit, in transactions of its own, so a long run holds no transaction open.
+func (s *Server) appJob(ctx context.Context, key int64, every time.Duration, name string, fn func(ctx context.Context, app uuid.UUID) error) {
+	var list []*apps.App
+	s.job(ctx, key, every, name, func(ctx context.Context) error {
+		var err error
+		list, err = apps.List(ctx)
+		return err
+	})
+	for _, a := range list {
+		if err := fn(ctx, a.ID()); err != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			s.Log.Error("job failed", "job", name, "app_id", a.ID(), "error", err)
+			s.Metrics.JobRuns.WithLabelValues(name, "error").Inc()
 		}
 	}
 }

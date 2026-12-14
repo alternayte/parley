@@ -108,6 +108,26 @@ export type BlocklistRef = {
     name: string;
 };
 
+export type ChainReport = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * The number of anchors checked
+     */
+    anchors: number;
+    broken_rseq?: number;
+    cid: string;
+    /**
+     * The hash of the last row, hex
+     */
+    head: string;
+    reason?: string;
+    rows: number;
+    valid: boolean;
+};
+
 export type Channel = {
     cid: string;
     created_at: string;
@@ -378,6 +398,32 @@ export type EditInBody = {
     text?: string;
 };
 
+export type ErasureList = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    requests: Array<ErasureView> | null;
+};
+
+export type ErasureView = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Record channels under a legal hold where the user's content waits
+     */
+    channels_waiting: Array<string> | null;
+    id: string;
+    mode: 'hard' | 'anonymize';
+    status: 'erasing' | 'pending_hold' | 'done';
+    /**
+     * The user is under a legal hold: the whole delete waits for the release
+     */
+    user_hold: boolean;
+};
+
 export type ErrorDetail = {
     /**
      * Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id'
@@ -429,6 +475,39 @@ export type Event = {
     user?: Participant;
 };
 
+export type ExportBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * With view full in a record channel: add the raw record log and the anchors
+     */
+    include_record?: boolean;
+    /**
+     * full (a server token or an auditor) or member (with as_user). Default: member with as_user, else full.
+     */
+    view?: 'full' | 'member' | '';
+};
+
+export type ExportView = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    cid?: string;
+    /**
+     * A signed URL; present when the job is done and the link has not expired
+     */
+    download?: string;
+    error?: string;
+    expires_at?: string;
+    id: string;
+    kind: 'channel' | 'user';
+    status: 'pending' | 'done' | 'failed';
+    view: 'full' | 'member' | 'user';
+};
+
 export type Features = {
     mutes: boolean;
     presence: boolean;
@@ -465,6 +544,33 @@ export type HistoryPageOutBody = {
      * Newest first
      */
     items: Array<HistoryItem> | null;
+};
+
+export type HoldBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Free text. In record channels it is stored encrypted.
+     */
+    reason?: string;
+    /**
+     * A short plain code, for example litigation. Default legal.
+     */
+    reason_code?: string;
+};
+
+export type HoldState = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * False when the hold was already in this state
+     */
+    changed: boolean;
+    held: boolean;
 };
 
 export type Hook = {
@@ -571,6 +677,10 @@ export type Message = {
     created_at: string;
     custom: unknown;
     deleted_at?: string;
+    /**
+     * Record channels: the author is erased and the content cannot be read
+     */
+    erased?: boolean;
     id: string;
     mentioned_users: Array<Participant> | null;
     /**
@@ -591,7 +701,10 @@ export type Message = {
     seq: number;
     show_in_channel?: boolean;
     silent?: boolean;
-    text: string;
+    /**
+     * Null when the record content of the message is erased
+     */
+    text: string | null;
     thread_participants: Array<Participant> | null;
     type: string;
     updated_at: string;
@@ -833,6 +946,21 @@ export type RepliesOutBody = {
 
 export type Report = {
     removed: Array<string> | null;
+};
+
+export type RevisionList = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    message_id: string;
+    revisions: Array<RevisionView> | null;
+};
+
+export type RevisionView = {
+    custom: unknown;
+    revision: number;
+    text: string;
 };
 
 export type RevokeAllResponse = {
@@ -1287,6 +1415,22 @@ export type BlockInBodyWritable = {
     user_id: string;
 };
 
+export type ChainReportWritable = {
+    /**
+     * The number of anchors checked
+     */
+    anchors: number;
+    broken_rseq?: number;
+    cid: string;
+    /**
+     * The hash of the last row, hex
+     */
+    head: string;
+    reason?: string;
+    rows: number;
+    valid: boolean;
+};
+
 export type ChannelWritable = {
     cid: string;
     created_at: string;
@@ -1441,6 +1585,24 @@ export type EditInBodyWritable = {
     text?: string;
 };
 
+export type ErasureListWritable = {
+    requests: Array<ErasureViewWritable> | null;
+};
+
+export type ErasureViewWritable = {
+    /**
+     * Record channels under a legal hold where the user's content waits
+     */
+    channels_waiting: Array<string> | null;
+    id: string;
+    mode: 'hard' | 'anonymize';
+    status: 'erasing' | 'pending_hold' | 'done';
+    /**
+     * The user is under a legal hold: the whole delete waits for the release
+     */
+    user_hold: boolean;
+};
+
 export type EventWritable = {
     channel?: ChannelWritable;
     cid?: string;
@@ -1470,6 +1632,31 @@ export type EventWritable = {
     user?: ParticipantWritable;
 };
 
+export type ExportBodyWritable = {
+    /**
+     * With view full in a record channel: add the raw record log and the anchors
+     */
+    include_record?: boolean;
+    /**
+     * full (a server token or an auditor) or member (with as_user). Default: member with as_user, else full.
+     */
+    view?: 'full' | 'member' | '';
+};
+
+export type ExportViewWritable = {
+    cid?: string;
+    /**
+     * A signed URL; present when the job is done and the link has not expired
+     */
+    download?: string;
+    error?: string;
+    expires_at?: string;
+    id: string;
+    kind: 'channel' | 'user';
+    status: 'pending' | 'done' | 'failed';
+    view: 'full' | 'member' | 'user';
+};
+
 export type HistoryItemWritable = {
     message?: MessageWritable;
     seq: number;
@@ -1486,6 +1673,25 @@ export type HistoryPageOutBodyWritable = {
      * Newest first
      */
     items: Array<HistoryItemWritable> | null;
+};
+
+export type HoldBodyWritable = {
+    /**
+     * Free text. In record channels it is stored encrypted.
+     */
+    reason?: string;
+    /**
+     * A short plain code, for example litigation. Default legal.
+     */
+    reason_code?: string;
+};
+
+export type HoldStateWritable = {
+    /**
+     * False when the hold was already in this state
+     */
+    changed: boolean;
+    held: boolean;
 };
 
 export type InboxWritable = {
@@ -1529,6 +1735,10 @@ export type MessageWritable = {
     created_at: string;
     custom: unknown;
     deleted_at?: string;
+    /**
+     * Record channels: the author is erased and the content cannot be read
+     */
+    erased?: boolean;
     id: string;
     mentioned_users: Array<ParticipantWritable> | null;
     /**
@@ -1549,7 +1759,10 @@ export type MessageWritable = {
     seq: number;
     show_in_channel?: boolean;
     silent?: boolean;
-    text: string;
+    /**
+     * Null when the record content of the message is erased
+     */
+    text: string | null;
     thread_participants: Array<ParticipantWritable> | null;
     type: string;
     updated_at: string;
@@ -1658,6 +1871,11 @@ export type ReadOutBodyWritable = {
 
 export type RepliesOutBodyWritable = {
     messages: Array<MessageWritable> | null;
+};
+
+export type RevisionListWritable = {
+    message_id: string;
+    revisions: Array<RevisionView> | null;
 };
 
 export type SearchHitWritable = {
@@ -3484,6 +3702,39 @@ export type UpdateChannelResponses = {
 
 export type UpdateChannelResponse = UpdateChannelResponses[keyof UpdateChannelResponses];
 
+export type ExportChannelData = {
+    body: ExportBodyWritable;
+    path: {
+        type: string;
+        id: string;
+    };
+    query?: {
+        /**
+         * With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.
+         */
+        as_user?: string;
+    };
+    url: '/v1/channels/{type}/{id}/export';
+};
+
+export type ExportChannelErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ExportChannelError = ExportChannelErrors[keyof ExportChannelErrors];
+
+export type ExportChannelResponses = {
+    /**
+     * OK
+     */
+    200: ExportView;
+};
+
+export type ExportChannelResponse = ExportChannelResponses[keyof ExportChannelResponses];
+
 export type HideChannelData = {
     body?: never;
     path: {
@@ -3511,6 +3762,62 @@ export type HideChannelResponses = {
 };
 
 export type HideChannelResponse = HideChannelResponses[keyof HideChannelResponses];
+
+export type ReleaseChannelLegalHoldData = {
+    body: HoldBodyWritable;
+    path: {
+        type: string;
+        id: string;
+    };
+    query?: never;
+    url: '/v1/channels/{type}/{id}/legal-hold';
+};
+
+export type ReleaseChannelLegalHoldErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ReleaseChannelLegalHoldError = ReleaseChannelLegalHoldErrors[keyof ReleaseChannelLegalHoldErrors];
+
+export type ReleaseChannelLegalHoldResponses = {
+    /**
+     * OK
+     */
+    200: HoldState;
+};
+
+export type ReleaseChannelLegalHoldResponse = ReleaseChannelLegalHoldResponses[keyof ReleaseChannelLegalHoldResponses];
+
+export type SetChannelLegalHoldData = {
+    body: HoldBodyWritable;
+    path: {
+        type: string;
+        id: string;
+    };
+    query?: never;
+    url: '/v1/channels/{type}/{id}/legal-hold';
+};
+
+export type SetChannelLegalHoldErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type SetChannelLegalHoldError = SetChannelLegalHoldErrors[keyof SetChannelLegalHoldErrors];
+
+export type SetChannelLegalHoldResponses = {
+    /**
+     * OK
+     */
+    200: HoldState;
+};
+
+export type SetChannelLegalHoldResponse = SetChannelLegalHoldResponses[keyof SetChannelLegalHoldResponses];
 
 export type ListChannelMembersData = {
     body?: never;
@@ -3781,6 +4088,34 @@ export type MarkReadResponses = {
 
 export type MarkReadResponse = MarkReadResponses[keyof MarkReadResponses];
 
+export type VerifyRecordChannelData = {
+    body?: never;
+    path: {
+        type: string;
+        id: string;
+    };
+    query?: never;
+    url: '/v1/channels/{type}/{id}/record/verify';
+};
+
+export type VerifyRecordChannelErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type VerifyRecordChannelError = VerifyRecordChannelErrors[keyof VerifyRecordChannelErrors];
+
+export type VerifyRecordChannelResponses = {
+    /**
+     * OK
+     */
+    200: ChainReport;
+};
+
+export type VerifyRecordChannelResponse = VerifyRecordChannelResponses[keyof VerifyRecordChannelResponses];
+
 export type ShowChannelData = {
     body?: never;
     path: {
@@ -3936,6 +4271,89 @@ export type ConnectData = {
     query?: never;
     url: '/v1/connect';
 };
+
+export type ListErasureRequestsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/erasure-requests';
+};
+
+export type ListErasureRequestsErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ListErasureRequestsError = ListErasureRequestsErrors[keyof ListErasureRequestsErrors];
+
+export type ListErasureRequestsResponses = {
+    /**
+     * OK
+     */
+    200: ErasureList;
+};
+
+export type ListErasureRequestsResponse = ListErasureRequestsResponses[keyof ListErasureRequestsResponses];
+
+export type DownloadExportData = {
+    body?: never;
+    path: {
+        app_id: string;
+        export_id: string;
+    };
+    query?: {
+        expires?: number;
+        sig?: string;
+    };
+    url: '/v1/exports/{app_id}/{export_id}/download';
+};
+
+export type DownloadExportErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type DownloadExportError = DownloadExportErrors[keyof DownloadExportErrors];
+
+export type DownloadExportResponses = {
+    /**
+     * The ZIP
+     */
+    200: Blob | File;
+};
+
+export type DownloadExportResponse = DownloadExportResponses[keyof DownloadExportResponses];
+
+export type GetExportData = {
+    body?: never;
+    path: {
+        export_id: string;
+    };
+    query?: never;
+    url: '/v1/exports/{export_id}';
+};
+
+export type GetExportErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetExportError = GetExportErrors[keyof GetExportErrors];
+
+export type GetExportResponses = {
+    /**
+     * OK
+     */
+    200: ExportView;
+};
+
+export type GetExportResponse = GetExportResponses[keyof GetExportResponses];
 
 export type GetInboxData = {
     body?: never;
@@ -4201,6 +4619,33 @@ export type ListRepliesResponses = {
 };
 
 export type ListRepliesResponse = ListRepliesResponses[keyof ListRepliesResponses];
+
+export type GetMessageRevisionsData = {
+    body?: never;
+    path: {
+        message_id: string;
+    };
+    query?: never;
+    url: '/v1/messages/{message_id}/revisions';
+};
+
+export type GetMessageRevisionsErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetMessageRevisionsError = GetMessageRevisionsErrors[keyof GetMessageRevisionsErrors];
+
+export type GetMessageRevisionsResponses = {
+    /**
+     * OK
+     */
+    200: RevisionList;
+};
+
+export type GetMessageRevisionsResponse = GetMessageRevisionsResponses[keyof GetMessageRevisionsResponses];
 
 export type UnmuteData = {
     body?: never;
@@ -4658,6 +5103,38 @@ export type UpsertUsersResponses = {
 
 export type UpsertUsersResponse = UpsertUsersResponses[keyof UpsertUsersResponses];
 
+export type DeleteUserData = {
+    body?: never;
+    path: {
+        user_id: string;
+    };
+    query?: {
+        /**
+         * hard deletes the user's data; anonymize keeps standard messages under a tombstone ID. Default: the app setting on_user_delete.
+         */
+        mode?: 'hard' | 'anonymize' | '';
+    };
+    url: '/v1/users/{user_id}';
+};
+
+export type DeleteUserErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type DeleteUserError = DeleteUserErrors[keyof DeleteUserErrors];
+
+export type DeleteUserResponses = {
+    /**
+     * OK
+     */
+    200: ErasureView;
+};
+
+export type DeleteUserResponse = DeleteUserResponses[keyof DeleteUserResponses];
+
 export type GetUserData = {
     body?: never;
     path: {
@@ -4792,6 +5269,87 @@ export type DeactivateUserResponses = {
 };
 
 export type DeactivateUserResponse = DeactivateUserResponses[keyof DeactivateUserResponses];
+
+export type ExportUserData = {
+    body?: never;
+    path: {
+        user_id: string;
+    };
+    query?: never;
+    url: '/v1/users/{user_id}/export';
+};
+
+export type ExportUserErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ExportUserError = ExportUserErrors[keyof ExportUserErrors];
+
+export type ExportUserResponses = {
+    /**
+     * OK
+     */
+    200: ExportView;
+};
+
+export type ExportUserResponse = ExportUserResponses[keyof ExportUserResponses];
+
+export type ReleaseUserLegalHoldData = {
+    body: HoldBodyWritable;
+    path: {
+        user_id: string;
+    };
+    query?: never;
+    url: '/v1/users/{user_id}/legal-hold';
+};
+
+export type ReleaseUserLegalHoldErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ReleaseUserLegalHoldError = ReleaseUserLegalHoldErrors[keyof ReleaseUserLegalHoldErrors];
+
+export type ReleaseUserLegalHoldResponses = {
+    /**
+     * OK
+     */
+    200: HoldState;
+};
+
+export type ReleaseUserLegalHoldResponse = ReleaseUserLegalHoldResponses[keyof ReleaseUserLegalHoldResponses];
+
+export type SetUserLegalHoldData = {
+    body: HoldBodyWritable;
+    path: {
+        user_id: string;
+    };
+    query?: never;
+    url: '/v1/users/{user_id}/legal-hold';
+};
+
+export type SetUserLegalHoldErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type SetUserLegalHoldError = SetUserLegalHoldErrors[keyof SetUserLegalHoldErrors];
+
+export type SetUserLegalHoldResponses = {
+    /**
+     * OK
+     */
+    200: HoldState;
+};
+
+export type SetUserLegalHoldResponse = SetUserLegalHoldResponses[keyof SetUserLegalHoldResponses];
 
 export type ReactivateUserData = {
     body?: never;

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/alternayte/drel"
 	"github.com/google/uuid"
@@ -251,4 +252,35 @@ func Unindex(ctx context.Context, appID uuid.UUID, messageID uuid.UUID) error {
 		return fmt.Errorf("unindex record message: %w", err)
 	}
 	return nil
+}
+
+// DeleteSubject destroys a subject's content key and mapping row, and its search rows (D-22, §16). Nothing that
+// remains links the subject to the user.
+func DeleteSubject(ctx context.Context, appID uuid.UUID, cid, subject string) error {
+	tx := drel.MustFromContext(ctx)
+	if _, err := tx.Exec(ctx, `DELETE FROM record_search WHERE app_id = $1 AND cid = $2 AND subject_id = $3`, appID, cid, subject); err != nil {
+		return fmt.Errorf("delete subject search rows: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM record_subjects WHERE app_id = $1 AND cid = $2 AND subject_id = $3`, appID, cid, subject); err != nil {
+		return fmt.Errorf("delete subject: %w", err)
+	}
+	return nil
+}
+
+// LastActivity returns the time of the newest record row of a channel.
+func LastActivity(ctx context.Context, appID uuid.UUID, cid string) (time.Time, error) {
+	var at *time.Time
+	err := drel.MustFromContext(ctx).QueryRow(ctx, `SELECT max(created_at) FROM record_log WHERE app_id = $1 AND cid = $2`, appID, cid).Scan(&at)
+	if err != nil || at == nil {
+		return time.Time{}, err
+	}
+	return *at, nil
+}
+
+// SystemSubjectExists reports whether a record channel still has its system subject.
+func SystemSubjectExists(ctx context.Context, appID uuid.UUID, cid string) (bool, error) {
+	var ok bool
+	err := drel.MustFromContext(ctx).QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM record_subjects WHERE app_id = $1 AND cid = $2 AND subject_id = $3)`,
+		appID, cid, System).Scan(&ok)
+	return ok, err
 }

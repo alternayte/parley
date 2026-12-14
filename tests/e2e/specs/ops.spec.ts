@@ -84,13 +84,13 @@ test("SCN-OPS-003 two nodes behind a round-robin balancer need no stickiness, an
     expect(httpNodes.size).toBe(2);
     for (const c of clients) {
       await until(
-        () => (c.store.channel(`messaging:${id}`)?.messages ?? []).filter((m) => m.text.startsWith("rr ")).length === 6,
+        () => (c.store.channel(`messaging:${id}`)?.messages ?? []).filter((m) => (m.text ?? "").startsWith("rr ")).length === 6,
         10_000,
         "every socket gets the six messages",
       );
       const texts = c.store
         .channel(`messaging:${id}`)!
-        .messages.filter((m) => m.text.startsWith("rr "))
+        .messages.filter((m) => (m.text ?? "").startsWith("rr "))
         .map((m) => m.text);
       expect(texts).toEqual([0, 1, 2, 3, 4, 5].map((i) => `rr ${i}`));
     }

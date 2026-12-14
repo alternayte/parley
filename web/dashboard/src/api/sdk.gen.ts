@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddAppSecretData, AddAppSecretErrors, AddAppSecretResponses, AddChannelMembersData, AddChannelMembersErrors, AddChannelMembersResponses, AddPolicyVersionData, AddPolicyVersionErrors, AddPolicyVersionResponses, AddReactionData, AddReactionErrors, AddReactionResponses, BeginPasskeyRegistrationData, BeginPasskeyRegistrationErrors, BeginPasskeyRegistrationResponses, BeginPasskeySignInData, BeginPasskeySignInErrors, BeginPasskeySignInResponses, BlockData, BlockErrors, BlockResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, ConnectData, CreateAppData, CreateAppErrors, CreateAppResponses, CreateChannelData, CreateChannelErrors, CreateChannelResponses, CreateChannelTypeData, CreateChannelTypeErrors, CreateChannelTypeResponses, CreateDevUserTokenData, CreateDevUserTokenErrors, CreateDevUserTokenResponses, CreatePolicyTemplateData, CreatePolicyTemplateErrors, CreatePolicyTemplateResponses, DeactivateUserData, DeactivateUserErrors, DeactivateUserResponses, DeleteChannelData, DeleteChannelErrors, DeleteChannelResponses, DeleteChannelTypeData, DeleteChannelTypeErrors, DeleteChannelTypeResponses, DeleteMessageData, DeleteMessageErrors, DeleteMessageResponses, DeletePasskeyData, DeletePasskeyErrors, DeletePasskeyResponses, DownloadFileData, DownloadFileResponses, EmailChangeData, EmailChangeErrors, EmailChangeResponses, EmailChangeVerifyData, EmailChangeVerifyErrors, EmailChangeVerifyResponses, EmailVerificationSendData, EmailVerificationSendErrors, EmailVerificationSendResponses, EmailVerificationVerifyData, EmailVerificationVerifyErrors, EmailVerificationVerifyResponses, FinishPasskeyRegistrationData, FinishPasskeyRegistrationErrors, FinishPasskeyRegistrationResponses, FinishPasskeySignInData, FinishPasskeySignInErrors, FinishPasskeySignInResponses, GetAccountData, GetAccountErrors, GetAccountResponses, GetAppData, GetAppErrors, GetAppResponses, GetChannelData, GetChannelErrors, GetChannelResponses, GetChannelTypeData, GetChannelTypeDefaultsData, GetChannelTypeDefaultsErrors, GetChannelTypeDefaultsResponses, GetChannelTypeErrors, GetChannelTypeResponses, GetHistoryData, GetHistoryErrors, GetHistoryResponses, GetInboxData, GetInboxErrors, GetInboxResponses, GetMeData, GetMediaData, GetMediaErrors, GetMediaResponses, GetMeErrors, GetMeResponses, GetMessageData, GetMessageErrors, GetMessageResponses, GetPolicyTemplateData, GetPolicyTemplateErrors, GetPolicyTemplateResponses, GetPolicyVersionData, GetPolicyVersionErrors, GetPolicyVersionResponses, GetSessionData, GetSessionResponses, GetSetupStatusData, GetSetupStatusErrors, GetSetupStatusResponses, GetUploadReportData, GetUploadReportErrors, GetUploadReportResponses, GetUserContactsData, GetUserContactsErrors, GetUserContactsResponses, GetUserData, GetUserErrors, GetUserResponses, HideChannelData, HideChannelErrors, HideChannelResponses, ListAppsData, ListAppSecretsData, ListAppSecretsErrors, ListAppSecretsResponses, ListAppsErrors, ListAppSettingsHistoryData, ListAppSettingsHistoryErrors, ListAppSettingsHistoryResponses, ListAppsResponses, ListChannelMembersData, ListChannelMembersErrors, ListChannelMembersResponses, ListChannelsData, ListChannelsErrors, ListChannelsResponses, ListChannelTypesData, ListChannelTypesErrors, ListChannelTypesResponses, ListPasskeysData, ListPasskeysErrors, ListPasskeysResponses, ListPolicyPresetsData, ListPolicyPresetsErrors, ListPolicyPresetsResponses, ListPolicyTemplatesData, ListPolicyTemplatesErrors, ListPolicyTemplatesResponses, ListPolicyVersionsData, ListPolicyVersionsErrors, ListPolicyVersionsResponses, ListRepliesData, ListRepliesErrors, ListRepliesResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, MarkReadData, MarkReadErrors, MarkReadResponses, MoveChannelStageData, MoveChannelStageErrors, MoveChannelStageResponses, MuteData, MuteErrors, MuteResponses, PasswordChangeData, PasswordChangeErrors, PasswordChangeResponses, PasswordForgotData, PasswordForgotErrors, PasswordForgotResponses, PasswordResetData, PasswordResetErrors, PasswordResetResponses, ReactivateUserData, ReactivateUserErrors, ReactivateUserResponses, RemoveChannelMemberData, RemoveChannelMemberErrors, RemoveChannelMemberResponses, RemoveReactionData, RemoveReactionErrors, RemoveReactionResponses, RevokeAllSessionsData, RevokeAllSessionsErrors, RevokeAllSessionsResponses, RevokeAppSecretData, RevokeAppSecretErrors, RevokeAppSecretResponses, RevokeAppTokensData, RevokeAppTokensErrors, RevokeAppTokensResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, RevokeUserTokensData, RevokeUserTokensErrors, RevokeUserTokensResponses, SearchMessagesData, SearchMessagesErrors, SearchMessagesResponses, SendMessageData, SendMessageErrors, SendMessageResponses, SetChannelMemberPartyData, SetChannelMemberPartyErrors, SetChannelMemberPartyResponses, SetChannelMemberRoleData, SetChannelMemberRoleErrors, SetChannelMemberRoleResponses, SetUserContactsData, SetUserContactsErrors, SetUserContactsResponses, ShowChannelData, ShowChannelErrors, ShowChannelResponses, SignChannelData, SignChannelErrors, SignChannelResponses, SignInEmailData, SignInEmailErrors, SignInEmailResponses, SignOutData, SignOutErrors, SignOutResponses, SyncData, SyncErrors, SyncResponses, TotpConfirmData, TotpConfirmErrors, TotpConfirmResponses, TotpDisableData, TotpDisableErrors, TotpDisableResponses, TotpEnrolData, TotpEnrolErrors, TotpEnrolResponses, TotpRecoveryData, TotpRecoveryErrors, TotpRecoveryResponses, TotpRegenerateRecoveryCodesData, TotpRegenerateRecoveryCodesErrors, TotpRegenerateRecoveryCodesResponses, TotpVerifyData, TotpVerifyErrors, TotpVerifyResponses, TruncateChannelData, TruncateChannelErrors, TruncateChannelResponses, UnblockData, UnblockErrors, UnblockResponses, UnmuteData, UnmuteErrors, UnmuteResponses, UpdateAppData, UpdateAppErrors, UpdateAppResponses, UpdateAppSettingsData, UpdateAppSettingsErrors, UpdateAppSettingsResponses, UpdateChannelData, UpdateChannelErrors, UpdateChannelResponses, UpdateChannelTypeData, UpdateChannelTypeErrors, UpdateChannelTypeResponses, UpdateMessageData, UpdateMessageErrors, UpdateMessageResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses, UpgradeChannelPolicyData, UpgradeChannelPolicyErrors, UpgradeChannelPolicyResponses, UploadFileData, UploadFileErrors, UploadFileResponses, UpsertUsersData, UpsertUsersErrors, UpsertUsersResponses, UserDeleteData, UserDeleteErrors, UserDeleteResponses, UserDeleteVerifyData, UserDeleteVerifyErrors, UserDeleteVerifyResponses, ValidatePolicyData, ValidatePolicyErrors, ValidatePolicyResponses } from './types.gen';
+import type { AddAppSecretData, AddAppSecretErrors, AddAppSecretResponses, AddChannelMembersData, AddChannelMembersErrors, AddChannelMembersResponses, AddPolicyVersionData, AddPolicyVersionErrors, AddPolicyVersionResponses, AddReactionData, AddReactionErrors, AddReactionResponses, BeginPasskeyRegistrationData, BeginPasskeyRegistrationErrors, BeginPasskeyRegistrationResponses, BeginPasskeySignInData, BeginPasskeySignInErrors, BeginPasskeySignInResponses, BlockData, BlockErrors, BlockResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, ConnectData, CreateAppData, CreateAppErrors, CreateAppResponses, CreateChannelData, CreateChannelErrors, CreateChannelResponses, CreateChannelTypeData, CreateChannelTypeErrors, CreateChannelTypeResponses, CreateDevUserTokenData, CreateDevUserTokenErrors, CreateDevUserTokenResponses, CreatePolicyTemplateData, CreatePolicyTemplateErrors, CreatePolicyTemplateResponses, DeactivateUserData, DeactivateUserErrors, DeactivateUserResponses, DeleteChannelData, DeleteChannelErrors, DeleteChannelResponses, DeleteChannelTypeData, DeleteChannelTypeErrors, DeleteChannelTypeResponses, DeleteMessageData, DeleteMessageErrors, DeleteMessageResponses, DeletePasskeyData, DeletePasskeyErrors, DeletePasskeyResponses, DeleteUserData, DeleteUserErrors, DeleteUserResponses, DownloadExportData, DownloadExportErrors, DownloadExportResponses, DownloadFileData, DownloadFileResponses, EmailChangeData, EmailChangeErrors, EmailChangeResponses, EmailChangeVerifyData, EmailChangeVerifyErrors, EmailChangeVerifyResponses, EmailVerificationSendData, EmailVerificationSendErrors, EmailVerificationSendResponses, EmailVerificationVerifyData, EmailVerificationVerifyErrors, EmailVerificationVerifyResponses, ExportChannelData, ExportChannelErrors, ExportChannelResponses, ExportUserData, ExportUserErrors, ExportUserResponses, FinishPasskeyRegistrationData, FinishPasskeyRegistrationErrors, FinishPasskeyRegistrationResponses, FinishPasskeySignInData, FinishPasskeySignInErrors, FinishPasskeySignInResponses, GetAccountData, GetAccountErrors, GetAccountResponses, GetAppData, GetAppErrors, GetAppResponses, GetChannelData, GetChannelErrors, GetChannelResponses, GetChannelTypeData, GetChannelTypeDefaultsData, GetChannelTypeDefaultsErrors, GetChannelTypeDefaultsResponses, GetChannelTypeErrors, GetChannelTypeResponses, GetExportData, GetExportErrors, GetExportResponses, GetHistoryData, GetHistoryErrors, GetHistoryResponses, GetInboxData, GetInboxErrors, GetInboxResponses, GetMeData, GetMediaData, GetMediaErrors, GetMediaResponses, GetMeErrors, GetMeResponses, GetMessageData, GetMessageErrors, GetMessageResponses, GetMessageRevisionsData, GetMessageRevisionsErrors, GetMessageRevisionsResponses, GetPolicyTemplateData, GetPolicyTemplateErrors, GetPolicyTemplateResponses, GetPolicyVersionData, GetPolicyVersionErrors, GetPolicyVersionResponses, GetSessionData, GetSessionResponses, GetSetupStatusData, GetSetupStatusErrors, GetSetupStatusResponses, GetUploadReportData, GetUploadReportErrors, GetUploadReportResponses, GetUserContactsData, GetUserContactsErrors, GetUserContactsResponses, GetUserData, GetUserErrors, GetUserResponses, HideChannelData, HideChannelErrors, HideChannelResponses, ListAppsData, ListAppSecretsData, ListAppSecretsErrors, ListAppSecretsResponses, ListAppsErrors, ListAppSettingsHistoryData, ListAppSettingsHistoryErrors, ListAppSettingsHistoryResponses, ListAppsResponses, ListChannelMembersData, ListChannelMembersErrors, ListChannelMembersResponses, ListChannelsData, ListChannelsErrors, ListChannelsResponses, ListChannelTypesData, ListChannelTypesErrors, ListChannelTypesResponses, ListErasureRequestsData, ListErasureRequestsErrors, ListErasureRequestsResponses, ListPasskeysData, ListPasskeysErrors, ListPasskeysResponses, ListPolicyPresetsData, ListPolicyPresetsErrors, ListPolicyPresetsResponses, ListPolicyTemplatesData, ListPolicyTemplatesErrors, ListPolicyTemplatesResponses, ListPolicyVersionsData, ListPolicyVersionsErrors, ListPolicyVersionsResponses, ListRepliesData, ListRepliesErrors, ListRepliesResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, MarkReadData, MarkReadErrors, MarkReadResponses, MoveChannelStageData, MoveChannelStageErrors, MoveChannelStageResponses, MuteData, MuteErrors, MuteResponses, PasswordChangeData, PasswordChangeErrors, PasswordChangeResponses, PasswordForgotData, PasswordForgotErrors, PasswordForgotResponses, PasswordResetData, PasswordResetErrors, PasswordResetResponses, ReactivateUserData, ReactivateUserErrors, ReactivateUserResponses, ReleaseChannelLegalHoldData, ReleaseChannelLegalHoldErrors, ReleaseChannelLegalHoldResponses, ReleaseUserLegalHoldData, ReleaseUserLegalHoldErrors, ReleaseUserLegalHoldResponses, RemoveChannelMemberData, RemoveChannelMemberErrors, RemoveChannelMemberResponses, RemoveReactionData, RemoveReactionErrors, RemoveReactionResponses, RevokeAllSessionsData, RevokeAllSessionsErrors, RevokeAllSessionsResponses, RevokeAppSecretData, RevokeAppSecretErrors, RevokeAppSecretResponses, RevokeAppTokensData, RevokeAppTokensErrors, RevokeAppTokensResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, RevokeUserTokensData, RevokeUserTokensErrors, RevokeUserTokensResponses, SearchMessagesData, SearchMessagesErrors, SearchMessagesResponses, SendMessageData, SendMessageErrors, SendMessageResponses, SetChannelLegalHoldData, SetChannelLegalHoldErrors, SetChannelLegalHoldResponses, SetChannelMemberPartyData, SetChannelMemberPartyErrors, SetChannelMemberPartyResponses, SetChannelMemberRoleData, SetChannelMemberRoleErrors, SetChannelMemberRoleResponses, SetUserContactsData, SetUserContactsErrors, SetUserContactsResponses, SetUserLegalHoldData, SetUserLegalHoldErrors, SetUserLegalHoldResponses, ShowChannelData, ShowChannelErrors, ShowChannelResponses, SignChannelData, SignChannelErrors, SignChannelResponses, SignInEmailData, SignInEmailErrors, SignInEmailResponses, SignOutData, SignOutErrors, SignOutResponses, SyncData, SyncErrors, SyncResponses, TotpConfirmData, TotpConfirmErrors, TotpConfirmResponses, TotpDisableData, TotpDisableErrors, TotpDisableResponses, TotpEnrolData, TotpEnrolErrors, TotpEnrolResponses, TotpRecoveryData, TotpRecoveryErrors, TotpRecoveryResponses, TotpRegenerateRecoveryCodesData, TotpRegenerateRecoveryCodesErrors, TotpRegenerateRecoveryCodesResponses, TotpVerifyData, TotpVerifyErrors, TotpVerifyResponses, TruncateChannelData, TruncateChannelErrors, TruncateChannelResponses, UnblockData, UnblockErrors, UnblockResponses, UnmuteData, UnmuteErrors, UnmuteResponses, UpdateAppData, UpdateAppErrors, UpdateAppResponses, UpdateAppSettingsData, UpdateAppSettingsErrors, UpdateAppSettingsResponses, UpdateChannelData, UpdateChannelErrors, UpdateChannelResponses, UpdateChannelTypeData, UpdateChannelTypeErrors, UpdateChannelTypeResponses, UpdateMessageData, UpdateMessageErrors, UpdateMessageResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses, UpgradeChannelPolicyData, UpgradeChannelPolicyErrors, UpgradeChannelPolicyResponses, UploadFileData, UploadFileErrors, UploadFileResponses, UpsertUsersData, UpsertUsersErrors, UpsertUsersResponses, UserDeleteData, UserDeleteErrors, UserDeleteResponses, UserDeleteVerifyData, UserDeleteVerifyErrors, UserDeleteVerifyResponses, ValidatePolicyData, ValidatePolicyErrors, ValidatePolicyResponses, VerifyRecordChannelData, VerifyRecordChannelErrors, VerifyRecordChannelResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -704,6 +704,29 @@ export const updateChannel = <ThrowOnError extends boolean = false>(options: Opt
 });
 
 /**
+ * Export the transcript of a channel as NDJSON and HTML in a ZIP
+ *
+ * The export is a job: read its state with getExport. view full needs a server token or an auditor; view member renders the channel as the member of as_user. Each export writes an audit row.
+ */
+export const exportChannel = <ThrowOnError extends boolean = false>(options: Options<ExportChannelData, ThrowOnError>): RequestResult<ExportChannelResponses, ExportChannelErrors, ThrowOnError> => (options.client ?? client).post<ExportChannelResponses, ExportChannelErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/channels/{type}/{id}/export',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Hide the channel for the caller until a new message arrives
  */
 export const hideChannel = <ThrowOnError extends boolean = false>(options: Options<HideChannelData, ThrowOnError>): RequestResult<HideChannelResponses, HideChannelErrors, ThrowOnError> => (options.client ?? client).post<HideChannelResponses, HideChannelErrors, ThrowOnError>({
@@ -718,6 +741,48 @@ export const hideChannel = <ThrowOnError extends boolean = false>(options: Optio
     ],
     url: '/v1/channels/{type}/{id}/hide',
     ...options
+});
+
+/**
+ * Release the legal hold of a channel; waiting erasures run
+ */
+export const releaseChannelLegalHold = <ThrowOnError extends boolean = false>(options: Options<ReleaseChannelLegalHoldData, ThrowOnError>): RequestResult<ReleaseChannelLegalHoldResponses, ReleaseChannelLegalHoldErrors, ThrowOnError> => (options.client ?? client).delete<ReleaseChannelLegalHoldResponses, ReleaseChannelLegalHoldErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/channels/{type}/{id}/legal-hold',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Set a legal hold on a channel
+ */
+export const setChannelLegalHold = <ThrowOnError extends boolean = false>(options: Options<SetChannelLegalHoldData, ThrowOnError>): RequestResult<SetChannelLegalHoldResponses, SetChannelLegalHoldErrors, ThrowOnError> => (options.client ?? client).post<SetChannelLegalHoldResponses, SetChannelLegalHoldErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/channels/{type}/{id}/legal-hold',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**
@@ -898,6 +963,23 @@ export const markRead = <ThrowOnError extends boolean = false>(options: Options<
 });
 
 /**
+ * Check the hash chain and the anchors of a record channel (a server token or an auditor)
+ */
+export const verifyRecordChannel = <ThrowOnError extends boolean = false>(options: Options<VerifyRecordChannelData, ThrowOnError>): RequestResult<VerifyRecordChannelResponses, VerifyRecordChannelErrors, ThrowOnError> => (options.client ?? client).get<VerifyRecordChannelResponses, VerifyRecordChannelErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/channels/{type}/{id}/record/verify',
+    ...options
+});
+
+/**
  * Show a hidden channel again
  */
 export const showChannel = <ThrowOnError extends boolean = false>(options: Options<ShowChannelData, ThrowOnError>): RequestResult<ShowChannelResponses, ShowChannelErrors, ThrowOnError> => (options.client ?? client).post<ShowChannelResponses, ShowChannelErrors, ThrowOnError>({
@@ -999,6 +1081,45 @@ export const uploadFile = <ThrowOnError extends boolean = false>(options: Option
  * Upgrade to a WebSocket with subprotocol parley.v1. Send an auth frame {type, api_key, token} within 5 s. The server answers connection.ok, then sends events. Close codes: 1012 restart, 4000 bad request, 4001 authentication, 4003 forbidden, 4008 frame rate, 4009 too many sockets, 4010 slow consumer.
  */
 export const connect = <ThrowOnError extends boolean = false>(options?: Options<ConnectData, ThrowOnError>): RequestResult<unknown, unknown, ThrowOnError> => (options?.client ?? client).get<unknown, unknown, ThrowOnError>({ url: '/v1/connect', ...options });
+
+/**
+ * List the erasure requests of the app (a server token or an auditor)
+ */
+export const listErasureRequests = <ThrowOnError extends boolean = false>(options?: Options<ListErasureRequestsData, ThrowOnError>): RequestResult<ListErasureRequestsResponses, ListErasureRequestsErrors, ThrowOnError> => (options?.client ?? client).get<ListErasureRequestsResponses, ListErasureRequestsErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/erasure-requests',
+    ...options
+});
+
+/**
+ * Download an export with its signed link
+ */
+export const downloadExport = <ThrowOnError extends boolean = false>(options: Options<DownloadExportData, ThrowOnError>): RequestResult<DownloadExportResponses, DownloadExportErrors, ThrowOnError> => (options.client ?? client).get<DownloadExportResponses, DownloadExportErrors, ThrowOnError>({ url: '/v1/exports/{app_id}/{export_id}/download', ...options });
+
+/**
+ * Read the state of an export job and its download link
+ */
+export const getExport = <ThrowOnError extends boolean = false>(options: Options<GetExportData, ThrowOnError>): RequestResult<GetExportResponses, GetExportErrors, ThrowOnError> => (options.client ?? client).get<GetExportResponses, GetExportErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/exports/{export_id}',
+    ...options
+});
 
 /**
  * Get the unread totals and the newest channels of the caller
@@ -1148,6 +1269,23 @@ export const listReplies = <ThrowOnError extends boolean = false>(options: Optio
         }
     ],
     url: '/v1/messages/{message_id}/replies',
+    ...options
+});
+
+/**
+ * Read every revision of a record message (auditors, when the policy keeps edit history for them)
+ */
+export const getMessageRevisions = <ThrowOnError extends boolean = false>(options: Options<GetMessageRevisionsData, ThrowOnError>): RequestResult<GetMessageRevisionsResponses, GetMessageRevisionsErrors, ThrowOnError> => (options.client ?? client).get<GetMessageRevisionsResponses, GetMessageRevisionsErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/messages/{message_id}/revisions',
     ...options
 });
 
@@ -1454,6 +1592,25 @@ export const upsertUsers = <ThrowOnError extends boolean = false>(options: Optio
 });
 
 /**
+ * Delete or anonymize a user and erase the user's record content
+ *
+ * Standard data changes at once. Record content in channels under a legal hold waits until the hold is released. Under a user hold the whole delete waits.
+ */
+export const deleteUser = <ThrowOnError extends boolean = false>(options: Options<DeleteUserData, ThrowOnError>): RequestResult<DeleteUserResponses, DeleteUserErrors, ThrowOnError> => (options.client ?? client).delete<DeleteUserResponses, DeleteUserErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/users/{user_id}',
+    ...options
+});
+
+/**
  * Get a user
  */
 export const getUser = <ThrowOnError extends boolean = false>(options: Options<GetUserData, ThrowOnError>): RequestResult<GetUserResponses, GetUserErrors, ThrowOnError> => (options.client ?? client).get<GetUserResponses, GetUserErrors, ThrowOnError>({
@@ -1544,6 +1701,67 @@ export const deactivateUser = <ThrowOnError extends boolean = false>(options: Op
     ],
     url: '/v1/users/{user_id}/deactivate',
     ...options
+});
+
+/**
+ * Export a user's data as NDJSON
+ *
+ * A job: the profile, memberships, the user's messages, reactions and uploads metadata. Other people appear as the user saw them. Read the state with getExport.
+ */
+export const exportUser = <ThrowOnError extends boolean = false>(options: Options<ExportUserData, ThrowOnError>): RequestResult<ExportUserResponses, ExportUserErrors, ThrowOnError> => (options.client ?? client).get<ExportUserResponses, ExportUserErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/users/{user_id}/export',
+    ...options
+});
+
+/**
+ * Release the legal hold of a user; a waiting delete runs
+ */
+export const releaseUserLegalHold = <ThrowOnError extends boolean = false>(options: Options<ReleaseUserLegalHoldData, ThrowOnError>): RequestResult<ReleaseUserLegalHoldResponses, ReleaseUserLegalHoldErrors, ThrowOnError> => (options.client ?? client).delete<ReleaseUserLegalHoldResponses, ReleaseUserLegalHoldErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/users/{user_id}/legal-hold',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Set a legal hold on a user
+ */
+export const setUserLegalHold = <ThrowOnError extends boolean = false>(options: Options<SetUserLegalHoldData, ThrowOnError>): RequestResult<SetUserLegalHoldResponses, SetUserLegalHoldErrors, ThrowOnError> => (options.client ?? client).post<SetUserLegalHoldResponses, SetUserLegalHoldErrors, ThrowOnError>({
+    security: [
+        { name: 'Parley-Api-Key', type: 'apiKey' },
+        { scheme: 'bearer', type: 'http' },
+        {
+            in: 'cookie',
+            name: 'parley.session',
+            type: 'apiKey'
+        }
+    ],
+    url: '/v1/users/{user_id}/legal-hold',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**

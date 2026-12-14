@@ -169,8 +169,30 @@ var crawlList = map[string]leakOp{
 		}
 		return out
 	}},
-	"truncateChannel": {final: true, crawl: chPath("POST", "/truncate", map[string]any{})},
-	"deleteChannel":   {final: true, crawl: chPath("DELETE", "", nil)},
+	"truncateChannel":     {final: true, crawl: chPath("POST", "/truncate", map[string]any{})},
+	"deleteChannel":       {final: true, crawl: chPath("DELETE", "", nil)},
+	"verifyRecordChannel": {crawl: chPath("GET", "/record/verify", nil)},
+	"getMessageRevisions": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
+		var out []leakCall
+		for _, id := range lc.messageIDs() {
+			out = append(out, leakCall{"GET", "/v1/messages/" + id + "/revisions", nil})
+		}
+		return out
+	}},
+	"setChannelLegalHold":     {crawl: chPath("POST", "/legal-hold", map[string]any{"reason": "crawl"})},
+	"releaseChannelLegalHold": {crawl: chPath("DELETE", "/legal-hold", map[string]any{})},
+	"listErasureRequests":     {crawl: get("/v1/erasure-requests")},
+	// A member asks for an export itself (refused); the crawl then captures the export as that member (SCN-SEC-005).
+	"exportChannel": {crawl: chPath("POST", "/export", map[string]any{"view": "full"})},
+	"getExport": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
+		lc.mu.Lock()
+		defer lc.mu.Unlock()
+		var out []leakCall
+		for _, id := range lc.exports {
+			out = append(out, leakCall{"GET", "/v1/exports/" + id, nil})
+		}
+		return out
+	}},
 }
 
 // leakEvents lists every event type of Appendix C.3 and the socket frames. The session makes each one that a
@@ -263,6 +285,8 @@ type leakChannel struct {
 	messages   []string
 	parents    []string
 	uploads    []string
+	exports    []string
+	recordType bool
 	first      string
 	fault      [2]ids.UserID // the fault pass: this viewer must see this subject as hidden
 	phase      int
@@ -356,8 +380,10 @@ func newLeakSuite(t *testing.T) *leakSuite {
 	for i, preset := range disclosure.PresetNames {
 		tpl := rf.Server.must(http.StatusCreated, "POST", "/v1/policy-templates", map[string]any{"name": "leak-" + preset, "preset": preset}).JSON(t)
 		typ := fmt.Sprintf("leak%d", i)
-		rf.Server.must(http.StatusCreated, "POST", "/v1/channel-types", map[string]any{"name": typ, "policy_template_id": tpl["id"]})
-		lc := &leakChannel{preset: preset, typ: typ, cid: typ + ":c1", template: tpl["id"].(string), def: disclosure.Preset(preset),
+		// Every other preset runs in a record channel: subjects, encrypted content and exports take the same passes.
+		record := i%2 == 1
+		rf.Server.must(http.StatusCreated, "POST", "/v1/channel-types", map[string]any{"name": typ, "policy_template_id": tpl["id"], "record": record})
+		lc := &leakChannel{preset: preset, typ: typ, cid: typ + ":c1", template: tpl["id"].(string), def: disclosure.Preset(preset), recordType: record,
 			viewers: map[ids.UserID]*leakViewer{}, signed: map[ids.UserID]bool{}, outsider: outsider}
 		lc.stage = lc.def.Stages[0]
 		var ms []map[string]any
@@ -588,10 +614,26 @@ func (ls *leakSuite) crawl(t *testing.T, lc *leakChannel, final bool) {
 				lc.check(t, v.id, n+" "+c.method+" "+c.path, body)
 			}
 		}
+		if !final {
+			ls.captureExport(t, lc, v)
+		}
 	}
 }
 
-func TestSCN_SEC_001_LeakSuite(t *testing.T) {
+// captureExport exports the channel as one member and checks every byte of every file (SCN-SEC-005).
+func (ls *leakSuite) captureExport(t *testing.T, lc *leakChannel, v *leakViewer) {
+	server := ls.N.server(t, ls.Acme)
+	id, files := exportFiles(t, server, lc.path()+"/export?as_user="+string(v.id), map[string]any{"view": "member"})
+	lc.mu.Lock()
+	lc.exports = append(lc.exports, id)
+	lc.mu.Unlock()
+	for name, b := range files {
+		lc.check(t, v.id, "export as member "+name, b)
+	}
+}
+
+// The suite also captures exports as each member (SCN-SEC-005).
+func TestSCN_SEC_001_SCN_SEC_005_LeakSuite(t *testing.T) {
 	ls := newLeakSuite(t)
 	for _, lc := range ls.channels {
 		t.Run(lc.preset, func(t *testing.T) {

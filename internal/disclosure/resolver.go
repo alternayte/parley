@@ -255,6 +255,9 @@ func (r ParticipantRef) ID() string { return r.id }
 // Level returns the rendered level.
 func (r ParticipantRef) Level() Level { return r.level }
 
+// Name returns the rendered name: the profile name at full, the alias below it, or the hidden label.
+func (r ParticipantRef) Name() string { return r.name }
+
 // IsZero reports whether r was never resolved.
 func (r ParticipantRef) IsZero() bool { return r.level == "" }
 

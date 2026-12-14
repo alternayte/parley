@@ -57,9 +57,11 @@ export function MessageItem({ client, message: m, myId, policy, onThread }: Prop
         </div>
         {deleted ? (
           <div class="pl-m-deleted">{t("message.deleted")}</div>
+        ) : m.erased ? (
+          <div class="pl-m-deleted">{t("message.erased")}</div>
         ) : editing ? (
           <EditBox
-            text={m.text}
+            text={m.text ?? ""}
             onCancel={() => setEditing(false)}
             onSave={(text) => {
               setEditing(false);

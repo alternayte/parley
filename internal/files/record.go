@@ -164,7 +164,7 @@ func DecryptReader(key []byte, appID, id uuid.UUID, in io.Reader) (io.Reader, er
 				return
 			}
 			if eof {
-				pw.Close()
+				_ = pw.Close() // a pipe writer's Close always returns nil
 				return
 			}
 			have = copy(buf, buf[chunk:have])

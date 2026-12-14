@@ -267,6 +267,10 @@ func TestSCN_SEC_004_ServerOnlyRoutes(t *testing.T) {
 		{"GET", "/v1/search?query=xx&as_user=" + string(rae), nil},
 		{"POST", "/v1/users", map[string]any{"users": []map[string]any{{"id": string(eve), "name": "Eve"}}}},
 		{"PATCH", "/v1/users/" + string(rae), map[string]any{"name": "Rae"}},
+		{"POST", "/v1/channels/review-rec/r1/legal-hold", map[string]any{"reason": "x"}},
+		{"DELETE", "/v1/channels/review-rec/r1/legal-hold", map[string]any{}},
+		{"POST", "/v1/users/" + string(rae) + "/legal-hold", map[string]any{"reason": "x"}},
+		{"DELETE", "/v1/users/" + string(rae), nil},
 	} {
 		r := eveC.do(c.method, c.path, c.body)
 		if r.Status != http.StatusForbidden {

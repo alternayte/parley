@@ -150,6 +150,7 @@
   "channels.system": "System",
   "channels.restricted": "Only {parties} see this message",
   "channels.deleted": "This message was deleted",
+  "channels.erased": "The content of this message is erased",
   "channels.skipped": "Message {seq} is not visible to this member.",
   "channels.json": "The JSON that the member's client gets"
 }

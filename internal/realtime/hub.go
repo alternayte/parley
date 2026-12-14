@@ -277,11 +277,15 @@ func (h *Hub) recipients(ctx context.Context, r events.Row) ([]ids.UserID, error
 			return nil, err
 		}
 		if r.Kind == events.MemberRemoved {
-			ch, err := channels.Get(ctx, r.AppID, ids.CID(r.CID))
-			if err != nil {
-				return nil, err
-			}
-			m, err := render.RefUser(ctx, r.AppID, ch, r.Refs["member"])
+			var m ids.UserID
+			err := h.DB.InApp(ctx, r.AppID, func(ctx context.Context) error {
+				ch, err := channels.Get(ctx, r.AppID, ids.CID(r.CID))
+				if err != nil {
+					return err
+				}
+				m, err = render.RefUser(ctx, r.AppID, ch, r.Refs["member"])
+				return err
+			}, drel.WithReadOnly())
 			if err != nil {
 				return nil, err
 			}

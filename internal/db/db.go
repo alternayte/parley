@@ -125,3 +125,8 @@ func (d *DB) run(ctx context.Context, app string, reader bool, fn func(ctx conte
 	}
 	return err
 }
+
+// InAppFunc returns a function that runs fn in a transaction of one app.
+func (d *DB) InAppFunc(appID uuid.UUID) func(context.Context, func(context.Context) error) error {
+	return func(ctx context.Context, fn func(context.Context) error) error { return d.InApp(ctx, appID, fn) }
+}

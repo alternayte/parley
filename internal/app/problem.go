@@ -16,6 +16,8 @@ import (
 	"github.com/alternayte/parley/internal/disclosure"
 	files "github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/messages"
+	"github.com/alternayte/parley/internal/privacy"
+	"github.com/alternayte/parley/internal/records/export"
 	"github.com/alternayte/parley/internal/timeline"
 	"github.com/alternayte/parley/internal/users"
 )
@@ -75,6 +77,8 @@ var Codes = map[string]struct {
 	"record_channel":            {409, "A record channel keeps every event", "Delete the message without hard; to remove content, erase the user. Use a standard channel type for content that may be removed."},
 	"not_record_channel":        {400, "The channel is not a record channel", "Use a channel of a channel type with record set to true."},
 	"legal_hold":                {409, "A legal hold applies", "Release the legal hold first, with a server token or an app admin."},
+	"export_link_invalid":       {403, "The download link is not valid", "Read the export again with getExport for a new link. A link works for 1 hour after the export is done."},
+	"invalid_delete_mode":       {400, "The delete mode is not known", "Send mode hard or anonymize, or leave it out to use the app setting on_user_delete."},
 	"too_many_members":          {400, "The channel has the most members its type allows", "Remove a member, or raise max_members on the channel type."},
 	"distinct_refused":          {400, "The channel type does not allow distinct channels", "Create the channel with an ID, or use a type that allows distinct channels."},
 	"message_too_long":          {400, "The message text is too long", "Shorten the text, or raise max_message_length on the channel type."},
@@ -220,6 +224,12 @@ func toProblem(err error) error {
 		return NewProblem("record_channel", err.Error(), "")
 	case errors.Is(err, channels.ErrHeld):
 		return NewProblem("legal_hold", err.Error(), "")
+	case errors.Is(err, export.ErrBadLink):
+		return NewProblem("export_link_invalid", err.Error(), "sig")
+	case errors.Is(err, export.ErrNotFound):
+		return NewProblem("not_found", err.Error(), "export_id")
+	case errors.Is(err, privacy.ErrInvalidMode):
+		return NewProblem("invalid_delete_mode", err.Error(), "mode")
 	case errors.Is(err, messages.ErrFrozen), errors.Is(err, channels.ErrFrozen):
 		return NewProblem("channel_frozen", err.Error(), "")
 	case errors.Is(err, messages.ErrTooLong):

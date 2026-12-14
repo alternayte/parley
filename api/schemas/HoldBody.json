@@ -1,0 +1,26 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/HoldBody.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "reason": {
+      "description": "Free text. In record channels it is stored encrypted.",
+      "maxLength": 2000,
+      "type": "string"
+    },
+    "reason_code": {
+      "description": "A short plain code, for example litigation. Default legal.",
+      "maxLength": 64,
+      "pattern": "^[a-z0-9_]*$",
+      "type": "string"
+    }
+  },
+  "type": "object"
+}

@@ -1,0 +1,19 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "custom": {},
+    "revision": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "text": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "revision",
+    "text",
+    "custom"
+  ],
+  "type": "object"
+}

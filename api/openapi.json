@@ -307,6 +307,54 @@
         ],
         "type": "object"
       },
+      "ChainReport": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/ChainReport.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "anchors": {
+            "description": "The number of anchors checked",
+            "format": "int64",
+            "type": "integer"
+          },
+          "broken_rseq": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cid": {
+            "type": "string"
+          },
+          "head": {
+            "description": "The hash of the last row, hex",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "rows": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "valid": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cid",
+          "rows",
+          "head",
+          "anchors",
+          "valid"
+        ],
+        "type": "object"
+      },
       "Channel": {
         "additionalProperties": false,
         "properties": {
@@ -1118,6 +1166,87 @@
         },
         "type": "object"
       },
+      "ErasureList": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/ErasureList.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/ErasureView"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "requests"
+        ],
+        "type": "object"
+      },
+      "ErasureView": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/ErasureView.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "channels_waiting": {
+            "description": "Record channels under a legal hold where the user's content waits",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "hard",
+              "anonymize"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "erasing",
+              "pending_hold",
+              "done"
+            ],
+            "type": "string"
+          },
+          "user_hold": {
+            "description": "The user is under a legal hold: the whole delete waits for the release",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "mode",
+          "user_hold",
+          "channels_waiting"
+        ],
+        "type": "object"
+      },
       "ErrorDetail": {
         "additionalProperties": false,
         "properties": {
@@ -1214,6 +1343,95 @@
         },
         "required": [
           "type"
+        ],
+        "type": "object"
+      },
+      "ExportBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/ExportBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "include_record": {
+            "description": "With view full in a record channel: add the raw record log and the anchors",
+            "type": "boolean"
+          },
+          "view": {
+            "description": "full (a server token or an auditor) or member (with as_user). Default: member with as_user, else full.",
+            "enum": [
+              "full",
+              "member",
+              ""
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ExportView": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/ExportView.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "cid": {
+            "type": "string"
+          },
+          "download": {
+            "description": "A signed URL; present when the job is done and the link has not expired",
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "channel",
+              "user"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "done",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "view": {
+            "enum": [
+              "full",
+              "member",
+              "user"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "view",
+          "status"
         ],
         "type": "object"
       },
@@ -1341,6 +1559,58 @@
         "required": [
           "cid",
           "items"
+        ],
+        "type": "object"
+      },
+      "HoldBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/HoldBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "reason": {
+            "description": "Free text. In record channels it is stored encrypted.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "reason_code": {
+            "description": "A short plain code, for example litigation. Default legal.",
+            "maxLength": 64,
+            "pattern": "^[a-z0-9_]*$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "HoldState": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/HoldState.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "changed": {
+            "description": "False when the hold was already in this state",
+            "type": "boolean"
+          },
+          "held": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "held",
+          "changed"
         ],
         "type": "object"
       },
@@ -1678,6 +1948,10 @@
             "format": "date-time",
             "type": "string"
           },
+          "erased": {
+            "description": "Record channels: the author is erased and the content cannot be read",
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -1736,7 +2010,11 @@
             "type": "boolean"
           },
           "text": {
-            "type": "string"
+            "description": "Null when the record content of the message is erased",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "thread_participants": {
             "items": {
@@ -2486,6 +2764,56 @@
         },
         "required": [
           "removed"
+        ],
+        "type": "object"
+      },
+      "RevisionList": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/RevisionList.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "message_id": {
+            "type": "string"
+          },
+          "revisions": {
+            "items": {
+              "$ref": "#/components/schemas/RevisionView"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "message_id",
+          "revisions"
+        ],
+        "type": "object"
+      },
+      "RevisionView": {
+        "additionalProperties": false,
+        "properties": {
+          "custom": {},
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "text",
+          "custom"
         ],
         "type": "object"
       },
@@ -6776,6 +7104,90 @@
         "x-parley-caller": "app"
       }
     },
+    "/v1/channels/{type}/{id}/export": {
+      "post": {
+        "description": "The export is a job: read its state with getExport. view full needs a server token or an auditor; view member renders the channel as the member of as_user. Each export writes an audit row.",
+        "operationId": "exportChannel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.",
+            "explode": false,
+            "in": "query",
+            "name": "as_user",
+            "schema": {
+              "description": "With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.",
+              "maxLength": 255,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Export the transcript of a channel as NDJSON and HTML in a ZIP",
+        "tags": [
+          "Records"
+        ],
+        "x-parley-caller": "app"
+      }
+    },
     "/v1/channels/{type}/{id}/hide": {
       "post": {
         "operationId": "hideChannel",
@@ -6829,6 +7241,148 @@
           "Channels"
         ],
         "x-parley-caller": "user"
+      }
+    },
+    "/v1/channels/{type}/{id}/legal-hold": {
+      "delete": {
+        "operationId": "releaseChannelLegalHold",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HoldBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldState"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Release the legal hold of a channel; waiting erasures run",
+        "tags": [
+          "Records"
+        ],
+        "x-parley-caller": "app"
+      },
+      "post": {
+        "operationId": "setChannelLegalHold",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HoldBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldState"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Set a legal hold on a channel",
+        "tags": [
+          "Records"
+        ],
+        "x-parley-caller": "app"
       }
     },
     "/v1/channels/{type}/{id}/members": {
@@ -7530,6 +8084,68 @@
         "x-parley-caller": "user"
       }
     },
+    "/v1/channels/{type}/{id}/record/verify": {
+      "get": {
+        "operationId": "verifyRecordChannel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChainReport"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Check the hash chain and the anchors of a record channel (a server token or an auditor)",
+        "tags": [
+          "Records"
+        ],
+        "x-parley-caller": "app"
+      }
+    },
     "/v1/channels/{type}/{id}/show": {
       "post": {
         "operationId": "showChannel",
@@ -7902,6 +8518,181 @@
         "tags": [
           "Realtime"
         ]
+      }
+    },
+    "/v1/erasure-requests": {
+      "get": {
+        "operationId": "listErasureRequests",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErasureList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "List the erasure requests of the app (a server token or an auditor)",
+        "tags": [
+          "Records"
+        ],
+        "x-parley-caller": "app"
+      }
+    },
+    "/v1/exports/{app_id}/{export_id}/download": {
+      "get": {
+        "operationId": "downloadExport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "expires",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "sig",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "The ZIP",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Type": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [],
+        "summary": "Download an export with its signed link",
+        "tags": [
+          "Records"
+        ],
+        "x-parley-caller": "public"
+      }
+    },
+    "/v1/exports/{export_id}": {
+      "get": {
+        "operationId": "getExport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Read the state of an export job and its download link",
+        "tags": [
+          "Records"
+        ],
+        "x-parley-caller": "app"
       }
     },
     "/v1/inbox": {
@@ -8463,6 +9254,59 @@
         "summary": "List the replies of a thread, oldest first",
         "tags": [
           "Messages"
+        ],
+        "x-parley-caller": "app"
+      }
+    },
+    "/v1/messages/{message_id}/revisions": {
+      "get": {
+        "operationId": "getMessageRevisions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Read every revision of a record message (auditors, when the policy keeps edit history for them)",
+        "tags": [
+          "Records"
         ],
         "x-parley-caller": "app"
       }
@@ -9421,6 +10265,74 @@
       }
     },
     "/v1/users/{user_id}": {
+      "delete": {
+        "description": "Standard data changes at once. Record content in channels under a legal hold waits until the hold is released. Under a user hold the whole delete waits.",
+        "operationId": "deleteUser",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "hard deletes the user's data; anonymize keeps standard messages under a tombstone ID. Default: the app setting on_user_delete.",
+            "explode": false,
+            "in": "query",
+            "name": "mode",
+            "schema": {
+              "description": "hard deletes the user's data; anonymize keeps standard messages under a tombstone ID. Default: the app setting on_user_delete.",
+              "enum": [
+                "hard",
+                "anonymize",
+                ""
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErasureView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Delete or anonymize a user and erase the user's record content",
+        "tags": [
+          "Users"
+        ],
+        "x-parley-caller": "server"
+      },
       "get": {
         "operationId": "getUser",
         "parameters": [
@@ -9702,6 +10614,187 @@
         "summary": "Stop a user from using the app",
         "tags": [
           "Users"
+        ],
+        "x-parley-caller": "server"
+      }
+    },
+    "/v1/users/{user_id}/export": {
+      "get": {
+        "description": "A job: the profile, memberships, the user's messages, reactions and uploads metadata. Other people appear as the user saw them. Read the state with getExport.",
+        "operationId": "exportUser",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Export a user's data as NDJSON",
+        "tags": [
+          "Users"
+        ],
+        "x-parley-caller": "server"
+      }
+    },
+    "/v1/users/{user_id}/legal-hold": {
+      "delete": {
+        "operationId": "releaseUserLegalHold",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HoldBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldState"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Release the legal hold of a user; a waiting delete runs",
+        "tags": [
+          "Records"
+        ],
+        "x-parley-caller": "server"
+      },
+      "post": {
+        "operationId": "setUserLegalHold",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HoldBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldState"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Set a legal hold on a user",
+        "tags": [
+          "Records"
         ],
         "x-parley-caller": "server"
       }

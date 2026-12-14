@@ -6,6 +6,7 @@ import (
 	"github.com/alternayte/parley/internal/audit"
 	"github.com/alternayte/parley/internal/channels"
 	"github.com/alternayte/parley/internal/ids"
+	"github.com/alternayte/parley/internal/records"
 )
 
 // AsUser is the view-as parameter of the routes that return channel content (§9.10).
@@ -27,14 +28,22 @@ func (s *Server) viewAs(ctx context.Context, c *Caller, a AsUser, cid ids.CID) (
 	if err != nil {
 		return nil, NewProblem("validation_failed", "as_user is not a valid user ID", "as_user")
 	}
-	target := "channels"
+	target, who := "channels", string(u)
 	if cid != "" {
 		if _, err := channels.GetMember(ctx, c.App.ID(), cid, u); err != nil {
 			return nil, err
 		}
 		target = string(cid)
+		ch, err := channels.Get(ctx, c.App.ID(), cid)
+		if err != nil {
+			return nil, err
+		}
+		// An audit row about a record channel names the member by subject (§10.1).
+		if who, err = records.Ref(ctx, s.Keys, c.App.ID(), string(cid), ch.Record, u); err != nil {
+			return nil, err
+		}
 	}
-	if err := audit.App(ctx, c.App.ID(), c.Actor(), "channel.view_as", target, map[string]any{"user_id": string(u)}); err != nil {
+	if err := audit.App(ctx, c.App.ID(), c.Actor(), "channel.view_as", target, map[string]any{"user_id": who}); err != nil {
 		return nil, err
 	}
 	as := *c

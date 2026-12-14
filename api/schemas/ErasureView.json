@@ -1,0 +1,54 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/ErasureView.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "channels_waiting": {
+      "description": "Record channels under a legal hold where the user's content waits",
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "id": {
+      "type": "string"
+    },
+    "mode": {
+      "enum": [
+        "hard",
+        "anonymize"
+      ],
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "erasing",
+        "pending_hold",
+        "done"
+      ],
+      "type": "string"
+    },
+    "user_hold": {
+      "description": "The user is under a legal hold: the whole delete waits for the release",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "id",
+    "status",
+    "mode",
+    "user_hold",
+    "channels_waiting"
+  ],
+  "type": "object"
+}

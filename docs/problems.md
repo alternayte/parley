@@ -71,6 +71,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Title: The channel type does not allow distinct channels
 - Next action: Create the channel with an ID, or use a type that allows distinct channels.
 
+## export-link-invalid
+
+- Code: `export_link_invalid`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#export-link-invalid`
+- Status: 403
+- Title: The download link is not valid
+- Next action: Read the export again with getExport for a new link. A link works for 1 hour after the export is done.
+
 ## file-type-refused
 
 - Code: `file_type_refused`
@@ -102,6 +110,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Status: 500
 - Title: The server failed
 - Next action: Send the request again. If it fails again, give the request ID to the operator.
+
+## invalid-delete-mode
+
+- Code: `invalid_delete_mode`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#invalid-delete-mode`
+- Status: 400
+- Title: The delete mode is not known
+- Next action: Send mode hard or anonymize, or leave it out to use the app setting on_user_delete.
 
 ## last-secret
 

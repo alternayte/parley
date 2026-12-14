@@ -164,7 +164,13 @@ function Rendered({ view }: { view: { channel: ChannelItem; items: HistoryItem[]
                       <p>{it.message.text}</p>
                     </div>
                   ) : (
-                    <p>{it.message.type === "deleted" ? t("channels.deleted") : it.message.text}</p>
+                    <p>
+                      {it.message.type === "deleted"
+                        ? t("channels.deleted")
+                        : it.message.erased
+                          ? t("channels.erased")
+                          : it.message.text}
+                    </p>
                   )}
                 </div>
               </li>

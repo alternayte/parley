@@ -19,6 +19,7 @@
   "message.delete": "Delete",
   "message.confirmDelete": "Delete this message?",
   "message.deleted": "This message was deleted",
+  "message.erased": "The content of this message is erased",
   "message.edited": "edited",
   "message.reply": "Reply in thread",
   "message.replies.one": "1 reply",

@@ -63,6 +63,8 @@ func (s *Server) routes(api huma.API) {
 	s.policyRoutes(api)
 	s.stageRoutes(api)
 	s.recordRoutes(api)
+	s.privacyRoutes(api)
+	s.exportRoutes(api)
 	s.messageRoutes(api)
 	s.muteRoutes(api)
 	s.syncRoutes(api)

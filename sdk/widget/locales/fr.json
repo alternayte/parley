@@ -19,6 +19,7 @@
   "message.delete": "Supprimer",
   "message.confirmDelete": "Supprimer ce message ?",
   "message.deleted": "Ce message a été supprimé",
+  "message.erased": "Le contenu de ce message est effacé",
   "message.edited": "modifié",
   "message.reply": "Répondre dans le fil",
   "message.replies.one": "1 réponse",

@@ -244,13 +244,16 @@ func (s *Server) uploadRoutes(api huma.API) {
 			}
 			out := &downloadOut{ContentType: u.MIME, ContentDisposition: files.Disposition(name),
 				CacheControl: "private, no-store", XContentTypeOpts: "nosniff"}
-			if objectKey != nil {
-				// A record upload is decrypted while it streams: no presigned URL.
-			} else if link, err := s.Store.Presign(ctx, u.ObjectKey, name); err != nil {
-				return nil, err
-			} else if link != "" {
-				return &downloadOut{Location: link, CacheControl: "private, no-store",
-					Body: func(hc huma.Context) { hc.SetStatus(http.StatusFound) }}, nil
+			// A record upload is decrypted while it streams: it never gets a presigned URL.
+			if objectKey == nil {
+				link, err := s.Store.Presign(ctx, u.ObjectKey, name)
+				if err != nil {
+					return nil, err
+				}
+				if link != "" {
+					return &downloadOut{Location: link, CacheControl: "private, no-store",
+						Body: func(hc huma.Context) { hc.SetStatus(http.StatusFound) }}, nil
+				}
 			}
 			obj, err := s.Store.Get(ctx, u.ObjectKey)
 			if errors.Is(err, files.ErrNoObject) {

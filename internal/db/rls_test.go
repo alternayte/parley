@@ -21,7 +21,9 @@ import (
 	"github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
+	"github.com/alternayte/parley/internal/privacy"
 	"github.com/alternayte/parley/internal/records"
+	"github.com/alternayte/parley/internal/records/export"
 	"github.com/alternayte/parley/internal/testkit"
 	"github.com/alternayte/parley/internal/users"
 )
@@ -134,6 +136,16 @@ func TestSCN_CORE_011_RowLevelSecurityIsolatesApps(t *testing.T) {
 				return err
 			}
 			if _, err := records.AnchorHead(ctx, a.ID(), string(rc.Channel.CID()), ed25519.NewKeyFromSeed(make([]byte, ed25519.SeedSize))); err != nil {
+				return err
+			}
+			if _, err := export.Create(ctx, f.Keys, a.ID(), rc.Channel, true, "", true, "server"); err != nil {
+				return err
+			}
+			gone := "Gone"
+			if _, err := users.Upsert(ctx, a.ID(), []users.Input{{ID: "rls-gone", Name: &gone}}); err != nil {
+				return err
+			}
+			if _, _, err := privacy.DeleteUser(ctx, f.Keys, a.ID(), "rls-gone", privacy.ModeHard, "server"); err != nil {
 				return err
 			}
 			if err := audit.App(ctx, a.ID(), "server", "test.row", "rls", nil); err != nil {
