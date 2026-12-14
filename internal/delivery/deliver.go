@@ -141,6 +141,14 @@ func (d *Deliverer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		err = d.webhook(r.Context(), rowID, j)
+	case TopicPush:
+		var j PushJob
+		if err := json.Unmarshal(body, &j); err != nil || j.AppID == uuid.Nil || j.UserID == "" {
+			d.Log.Error("deliver: bad push payload", "row", rowID)
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		err = d.push(r.Context(), rowID, j)
 	default:
 		d.Log.Error("deliver: unknown topic", "topic", topic, "row", rowID)
 		w.WriteHeader(http.StatusNoContent)

@@ -336,6 +336,13 @@ const (
 	MetadataTypingRendered MetadataTyping = "rendered"
 )
 
+// Defines values for NotifyLevelInBodyLevel.
+const (
+	NotifyLevelInBodyLevelAll      NotifyLevelInBodyLevel = "all"
+	NotifyLevelInBodyLevelMentions NotifyLevelInBodyLevel = "mentions"
+	NotifyLevelInBodyLevelNone     NotifyLevelInBodyLevel = "none"
+)
+
 // Defines values for ParticipantLevel.
 const (
 	ParticipantLevelAlias  ParticipantLevel = "alias"
@@ -1877,6 +1884,16 @@ type NotificationPrefs struct {
 	Preferences *[]NotificationPref `json:"preferences"`
 }
 
+// NotifyLevelInBody defines model for NotifyLevelInBody.
+type NotifyLevelInBody struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string                `json:"$schema,omitempty"`
+	Level  NotifyLevelInBodyLevel `json:"level"`
+}
+
+// NotifyLevelInBodyLevel defines model for NotifyLevelInBody.Level.
+type NotifyLevelInBodyLevel string
+
 // Participant defines model for Participant.
 type Participant struct {
 	// Schema A URL to the JSON Schema for this object.
@@ -3185,6 +3202,9 @@ type SetChannelMemberPartyJSONRequestBody = SetPartyInBody
 // SendMessageJSONRequestBody defines body for SendMessage for application/json ContentType.
 type SendMessageJSONRequestBody = SendInBody
 
+// SetNotifyLevelJSONRequestBody defines body for SetNotifyLevel for application/json ContentType.
+type SetNotifyLevelJSONRequestBody = NotifyLevelInBody
+
 // UpgradeChannelPolicyJSONRequestBody defines body for UpgradeChannelPolicy for application/json ContentType.
 type UpgradeChannelPolicyJSONRequestBody = UpgradeInBody
 
@@ -3650,6 +3670,11 @@ type ClientInterface interface {
 	SendMessageWithBody(ctx context.Context, pType string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	SendMessage(ctx context.Context, pType string, id string, body SendMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetNotifyLevelWithBody request with any body
+	SetNotifyLevelWithBody(ctx context.Context, pType string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	SetNotifyLevel(ctx context.Context, pType string, id string, body SetNotifyLevelJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpgradeChannelPolicyWithBody request with any body
 	UpgradeChannelPolicyWithBody(ctx context.Context, pType string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5302,6 +5327,30 @@ func (c *Client) SendMessageWithBody(ctx context.Context, pType string, id strin
 
 func (c *Client) SendMessage(ctx context.Context, pType string, id string, body SendMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSendMessageRequest(c.Server, pType, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SetNotifyLevelWithBody(ctx context.Context, pType string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetNotifyLevelRequestWithBody(c.Server, pType, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SetNotifyLevel(ctx context.Context, pType string, id string, body SetNotifyLevelJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetNotifyLevelRequest(c.Server, pType, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9891,6 +9940,60 @@ func NewSendMessageRequestWithBody(server string, pType string, id string, conte
 	return req, nil
 }
 
+// NewSetNotifyLevelRequest calls the generic SetNotifyLevel builder with application/json body
+func NewSetNotifyLevelRequest(server string, pType string, id string, body SetNotifyLevelJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetNotifyLevelRequestWithBody(server, pType, id, "application/json", bodyReader)
+}
+
+// NewSetNotifyLevelRequestWithBody generates requests for SetNotifyLevel with any type of body
+func NewSetNotifyLevelRequestWithBody(server string, pType string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "type", runtime.ParamLocationPath, pType)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/channels/%s/%s/notify-level", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PUT", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewUpgradeChannelPolicyRequest calls the generic UpgradeChannelPolicy builder with application/json body
 func NewUpgradeChannelPolicyRequest(server string, pType string, id string, body UpgradeChannelPolicyJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -13859,6 +13962,11 @@ type ClientWithResponsesInterface interface {
 
 	SendMessageWithResponse(ctx context.Context, pType string, id string, body SendMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*SendMessageResponse, error)
 
+	// SetNotifyLevelWithBodyWithResponse request with any body
+	SetNotifyLevelWithBodyWithResponse(ctx context.Context, pType string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetNotifyLevelResponse, error)
+
+	SetNotifyLevelWithResponse(ctx context.Context, pType string, id string, body SetNotifyLevelJSONRequestBody, reqEditors ...RequestEditorFn) (*SetNotifyLevelResponse, error)
+
 	// UpgradeChannelPolicyWithBodyWithResponse request with any body
 	UpgradeChannelPolicyWithBodyWithResponse(ctx context.Context, pType string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpgradeChannelPolicyResponse, error)
 
@@ -15884,6 +15992,28 @@ func (r SendMessageResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r SendMessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type SetNotifyLevelResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r SetNotifyLevelResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetNotifyLevelResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -18773,6 +18903,23 @@ func (c *ClientWithResponses) SendMessageWithResponse(ctx context.Context, pType
 		return nil, err
 	}
 	return ParseSendMessageResponse(rsp)
+}
+
+// SetNotifyLevelWithBodyWithResponse request with arbitrary body returning *SetNotifyLevelResponse
+func (c *ClientWithResponses) SetNotifyLevelWithBodyWithResponse(ctx context.Context, pType string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetNotifyLevelResponse, error) {
+	rsp, err := c.SetNotifyLevelWithBody(ctx, pType, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetNotifyLevelResponse(rsp)
+}
+
+func (c *ClientWithResponses) SetNotifyLevelWithResponse(ctx context.Context, pType string, id string, body SetNotifyLevelJSONRequestBody, reqEditors ...RequestEditorFn) (*SetNotifyLevelResponse, error) {
+	rsp, err := c.SetNotifyLevel(ctx, pType, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetNotifyLevelResponse(rsp)
 }
 
 // UpgradeChannelPolicyWithBodyWithResponse request with arbitrary body returning *UpgradeChannelPolicyResponse
@@ -22429,6 +22576,32 @@ func ParseSendMessageResponse(rsp *http.Response) (*SendMessageResponse, error) 
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetNotifyLevelResponse parses an HTTP response from a SetNotifyLevelWithResponse call
+func ParseSetNotifyLevelResponse(rsp *http.Response) (*SetNotifyLevelResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetNotifyLevelResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Problem
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {

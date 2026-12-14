@@ -21,6 +21,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/alternayte/parley/internal/app"
 	"github.com/alternayte/parley/internal/auth"
 	"github.com/alternayte/parley/internal/db/dbtest"
 	"github.com/alternayte/parley/internal/disclosure"
@@ -192,10 +193,13 @@ var crawlList = map[string]leakOp{
 	"markNotificationsRead":      {crawl: fixedCall("POST", "/v1/notifications/read", map[string]any{"all": true})},
 	"deleteNotification":         {crawl: fixedCall("DELETE", "/v1/notifications/00000000-0000-4000-8000-000000000000", nil)},
 	"getNotificationPreferences": {crawl: get("/v1/notification-preferences")},
-	"registerDevice":             {crawl: fixedCall("POST", "/v1/devices", map[string]any{"kind": "fcm", "token": "leak-crawl-token"})},
-	"listDevices":                {crawl: get("/v1/devices")},
-	"getWebPushKey":              {crawl: get("/v1/push/webpush-key")},
-	"removeDevice":               {crawl: fixedCall("DELETE", "/v1/devices/00000000-0000-4000-8000-000000000000", nil)},
+	"registerDevice": {crawl: func(_ *leakChannel, v *leakViewer) []leakCall {
+		return []leakCall{{"POST", "/v1/devices", map[string]any{"kind": "fcm", "token": pushToken(v.id)}}}
+	}},
+	"setNotifyLevel": {crawl: chPath("PUT", "/notify-level", map[string]any{"level": "all"})},
+	"listDevices":    {crawl: get("/v1/devices")},
+	"getWebPushKey":  {crawl: get("/v1/push/webpush-key")},
+	"removeDevice":   {crawl: fixedCall("DELETE", "/v1/devices/00000000-0000-4000-8000-000000000000", nil)},
 	"setNotificationPreferences": {crawl: fixedCall("PUT", "/v1/notification-preferences", map[string]any{"preferences": []map[string]any{
 		{"category": "review", "in_app": true, "push": false, "email": true}}})},
 	"getExport": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
@@ -275,9 +279,10 @@ func TestLeakSuiteCoversEveryRouteAndEvent(t *testing.T) {
 }
 
 type leakMember struct {
-	id    ids.UserID
-	tok   string
-	party string
+	id      ids.UserID
+	tok     string
+	party   string
+	offline bool // no socket: the member gets pushes (§13.2)
 }
 
 type leakViewer struct {
@@ -313,6 +318,15 @@ type leakChannel struct {
 	fault      [2]ids.UserID // the fault pass: this viewer must see this subject as hidden
 	phase      int
 	frames     []leakFrame
+	phases     []pushPhase
+	hiddenPush bool // the channel type keeps push content mode hidden
+}
+
+// pushPhase is the time span of one phase (stage or signature) and what each offline member may not see in it. A
+// push renders at send time, so the capture checks it against every phase whose span holds its arrival.
+type pushPhase struct {
+	from, to time.Time // to is zero for the current phase
+	forbid   map[ids.UserID][]string
 }
 
 type leakFrame struct {
@@ -337,6 +351,11 @@ func (lc *leakChannel) messageIDs() []string {
 func (lc *leakChannel) forbidden(viewer ids.UserID) []string {
 	lc.mu.Lock()
 	defer lc.mu.Unlock()
+	return append(lc.forbiddenMembers(viewer), lc.forbiddenFaults(viewer)...)
+}
+
+// forbiddenMembers returns the canaries of the members that the viewer sees below full now. The caller holds mu.
+func (lc *leakChannel) forbiddenMembers(viewer ids.UserID) []string {
 	vp := lc.partyOf(viewer)
 	var out []string
 	for _, m := range lc.members {
@@ -347,6 +366,14 @@ func (lc *leakChannel) forbidden(viewer ids.UserID) []string {
 			out = append(out, m.tok)
 		}
 	}
+	return out
+}
+
+// forbiddenFaults returns the content of restricted messages outside the viewer's audience, and the canary of the
+// fault pass subject. The caller holds mu.
+func (lc *leakChannel) forbiddenFaults(viewer ids.UserID) []string {
+	vp := lc.partyOf(viewer)
+	var out []string
 	for _, r := range lc.restricted {
 		if r.sender != viewer && !slices.Contains(r.audience, vp) {
 			out = append(out, r.tok)
@@ -394,8 +421,8 @@ type leakSuite struct {
 	jpeg     []byte
 }
 
-func newLeakSuite(t *testing.T) *leakSuite {
-	rf := newReviewFixture(t)
+func newLeakSuite(t *testing.T, tunes ...func(*app.Server)) *leakSuite {
+	rf := newReviewFixture(t, tunes...)
 	ls := &leakSuite{reviewFixture: rf, t: t, jpeg: testkit.ExifJPEG(t)}
 	outsider := ids.UserID("u_" + token("out"))
 	ls.upsertUser(outsider, token("out"))
@@ -405,7 +432,16 @@ func newLeakSuite(t *testing.T) *leakSuite {
 		// Every other preset runs in a record channel: subjects, encrypted content and exports take the same passes.
 		record := i%2 == 1
 		rf.Server.must(http.StatusCreated, "POST", "/v1/channel-types", map[string]any{"name": typ, "policy_template_id": tpl["id"], "record": record})
-		lc := &leakChannel{preset: preset, typ: typ, cid: typ + ":c1", template: tpl["id"].(string), def: disclosure.Preset(preset), recordType: record,
+		// Two of every three presets show the sender and the text in pushes, so the capture sees names rendered
+		// through the resolver; the rest keep the hidden default of policy channels (SI-19).
+		hidden := i%3 == 0
+		if !hidden {
+			var ct struct{ Config map[string]any }
+			rf.Server.must(http.StatusOK, "GET", "/v1/channel-types/"+typ, nil).Decode(t, &ct)
+			ct.Config["push_content_mode"], ct.Config["push_template"] = "full", "{{sender}}: {{text}}"
+			rf.Server.must(http.StatusOK, "PUT", "/v1/channel-types/"+typ, map[string]any{"config": ct.Config})
+		}
+		lc := &leakChannel{hiddenPush: hidden, preset: preset, typ: typ, cid: typ + ":c1", template: tpl["id"].(string), def: disclosure.Preset(preset), recordType: record,
 			viewers: map[ids.UserID]*leakViewer{}, signed: map[ids.UserID]bool{}, outsider: outsider}
 		lc.stage = lc.def.Stages[0]
 		var ms []map[string]any
@@ -418,10 +454,22 @@ func newLeakSuite(t *testing.T) *leakSuite {
 				ms = append(ms, map[string]any{"user_id": string(m.id), "party": p.Name})
 			}
 		}
+		// One offline member in every party, after the others: no socket, an FCM device, so it gets pushes.
+		for _, p := range lc.def.Parties {
+			tok := token("lk")
+			m := leakMember{id: ids.UserID("u_" + tok), tok: tok, party: p.Name, offline: true}
+			ls.upsertUser(m.id, tok)
+			lc.members = append(lc.members, m)
+			ms = append(ms, map[string]any{"user_id": string(m.id), "party": p.Name})
+		}
 		rf.Server.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": typ, "id": "c1", "members": ms})
 		for _, m := range lc.members {
 			lc.viewers[m.id] = ls.viewer(lc, m)
+			if m.offline {
+				lc.viewers[m.id].c.must(http.StatusCreated, "POST", "/v1/devices", map[string]any{"kind": "fcm", "token": pushToken(m.id)})
+			}
 		}
+		lc.startPushPhase()
 		ls.channels = append(ls.channels, lc)
 	}
 	return ls
@@ -441,6 +489,9 @@ func (ls *leakSuite) viewer(lc *leakChannel, m leakMember) *leakViewer {
 		t.Fatal(err)
 	}
 	v := &leakViewer{leakMember: m, c: ls.N.as(t, ls.Acme, tok)}
+	if m.offline {
+		return v
+	}
 	s := dialSocket(t, ls.N, "")
 	s.send(map[string]string{"type": "auth", "api_key": ls.Acme.APIKey, "token": tok})
 	ok := s.next(5 * time.Second)
@@ -498,6 +549,43 @@ func (lc *leakChannel) next(stage string, signer ids.UserID) {
 	if signer != "" {
 		lc.signed[signer] = true
 	}
+	lc.startPushPhase()
+}
+
+// startPushPhase ends the current push phase and starts one with the forbidden strings of now. The caller holds mu.
+func (lc *leakChannel) startPushPhase() {
+	now := time.Now()
+	if n := len(lc.phases); n > 0 {
+		lc.phases[n-1].to = now
+	}
+	p := pushPhase{from: now, forbid: map[ids.UserID][]string{}}
+	for _, m := range lc.members {
+		if m.offline {
+			p.forbid[m.id] = lc.forbiddenMembers(m.id)
+		}
+	}
+	lc.phases = append(lc.phases, p)
+}
+
+// pushForbidden returns what an offline member may not see in a push that arrived at a time: the canaries forbidden
+// in every phase that could have rendered it, and restricted content outside the member's audience.
+func (lc *leakChannel) pushForbidden(viewer ids.UserID, at time.Time) []string {
+	const slack = 5 * time.Second // render to arrival, and the stage change after next
+	lc.mu.Lock()
+	defer lc.mu.Unlock()
+	var out []string
+	first := true
+	for _, p := range lc.phases {
+		if at.Before(p.from) || (!p.to.IsZero() && at.After(p.to.Add(slack))) {
+			continue
+		}
+		if first {
+			out, first = slices.Clone(p.forbid[viewer]), false
+			continue
+		}
+		out = slices.DeleteFunc(out, func(s string) bool { return !slices.Contains(p.forbid[viewer], s) })
+	}
+	return append(out, lc.forbiddenFaults(viewer)...)
 }
 
 func (lc *leakChannel) record(id string, parent bool) {
@@ -564,6 +652,9 @@ func (ls *leakSuite) session(t *testing.T, lc *leakChannel) {
 		}
 		ws := v.ws
 		for _, typ := range []string{"typing.start", "typing.stop"} {
+			if ws == nil {
+				break
+			}
 			b, _ := json.Marshal(map[string]string{"type": typ, "cid": lc.cid})
 			_ = ws.Write(context.Background(), websocket.MessageText, b)
 		}
@@ -664,11 +755,14 @@ func (ls *leakSuite) captureExport(t *testing.T, lc *leakChannel, v *leakViewer)
 	}
 }
 
-// The suite also captures exports as each member (SCN-SEC-005) and every payload of a handles webhook (§24.5 step 3).
-func TestSCN_SEC_001_SCN_SEC_005_LeakSuite(t *testing.T) {
+// The suite also captures exports as each member (SCN-SEC-005), every payload of a handles webhook and every push
+// to the offline members (SCN-SEC-006) (§24.5 step 3).
+func TestSCN_SEC_001_SCN_SEC_005_SCN_SEC_006_LeakSuite(t *testing.T) {
 	t.Parallel()
-	ls := newLeakSuite(t)
+	fk := newPushFakes(t)
+	ls := newLeakSuite(t, fk.tune, func(s *app.Server) { s.Dispatcher.PushWindow = time.Nanosecond })
 	ls.captureHandlesWebhook(t)
+	ls.capturePush(t, fk)
 	for _, lc := range ls.channels {
 		t.Run(lc.preset, func(t *testing.T) {
 			t.Parallel()
@@ -738,6 +832,66 @@ func (ls *leakSuite) captureHandlesWebhook(t *testing.T) {
 			}
 		}
 		t.Logf("handles webhook capture: %d payloads checked", len(got))
+	})
+}
+
+// pushToken is the FCM token of a member's device: the capture finds the member from it.
+func pushToken(id ids.UserID) string { return "pt-" + string(id) }
+
+// capturePush points push delivery at the fake FCM and checks after the run that no push to an offline member holds
+// a canary that the member saw below full when the push was rendered, or restricted content outside the member's
+// audience; in a channel with the default content mode every message push shows the hidden text (SCN-SEC-006).
+func (ls *leakSuite) capturePush(t *testing.T, fk *pushFakes) {
+	fk.providers(t, ls.Server)
+	owners := map[string]*leakChannel{}
+	for _, lc := range ls.channels {
+		for _, m := range lc.members {
+			owners[pushToken(m.id)] = lc
+		}
+	}
+	t.Cleanup(func() {
+		conn := dbtest.Conn(t, ls.DBT.AdminDSN)
+		last := -1
+		waitUntil(t, 3*time.Minute, func() bool {
+			var pending int
+			_ = conn.QueryRow(context.Background(), `SELECT count(*) FROM queuebox.outbox WHERE topic = 'deliver.push' AND state IN ('pending', 'processing')`).Scan(&pending)
+			n := len(fk.FCM.Deliveries())
+			done := pending == 0 && n == last
+			last = n
+			return done
+		}, "the push deliveries do not finish")
+		got := fk.FCM.Deliveries()
+		messages, hiddenSeen := 0, 0
+		for _, d := range got {
+			tok, _ := d.Message["token"].(string)
+			lc := owners[tok]
+			if lc == nil {
+				t.Errorf("a push went to a token of no leak member: %s", tok)
+				continue
+			}
+			viewer := ids.UserID(strings.TrimPrefix(tok, "pt-"))
+			for _, f := range lc.pushForbidden(viewer, d.At) {
+				if strings.Contains(string(d.Body), f) {
+					t.Errorf("%s: a push to %s (%s) holds %s: %.400s", lc.preset, viewer, lc.partyOf(viewer), f, d.Body)
+				}
+			}
+			data, _ := d.Message["data"].(map[string]any)
+			n, _ := d.Message["notification"].(map[string]any)
+			if data["message_id"] == nil || n == nil {
+				continue
+			}
+			messages++
+			if lc.hiddenPush {
+				hiddenSeen++
+				if body, _ := n["body"].(string); !strings.HasPrefix(body, "New message in ") {
+					t.Errorf("%s: the default push text of a policy channel is %q, not the hidden text", lc.preset, body)
+				}
+			}
+		}
+		if messages < 50 || hiddenSeen == 0 {
+			t.Fatalf("the push capture got %d message pushes (%d in hidden mode); the run sends hundreds", messages, hiddenSeen)
+		}
+		t.Logf("push capture: %d payloads checked, %d message pushes, %d in hidden mode", len(got), messages, hiddenSeen)
 	})
 }
 

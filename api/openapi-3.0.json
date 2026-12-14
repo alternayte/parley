@@ -3695,6 +3695,30 @@
         ],
         "type": "object"
       },
+      "NotifyLevelInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/NotifyLevelInBody.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "all",
+              "mentions",
+              "none"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "level"
+        ],
+        "type": "object"
+      },
       "Participant": {
         "additionalProperties": false,
         "properties": {
@@ -10558,6 +10582,72 @@
           "Messages"
         ],
         "x-parley-caller": "app"
+      }
+    },
+    "/v1/channels/{type}/{id}/notify-level": {
+      "put": {
+        "description": "all: every message; mentions: messages that mention the caller; none: no push. Mutes and notification preferences apply as well.",
+        "operationId": "setNotifyLevel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotifyLevelInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Set which new messages of the channel push to the caller",
+        "tags": [
+          "Channels"
+        ],
+        "x-parley-caller": "user"
       }
     },
     "/v1/channels/{type}/{id}/policy/upgrade": {

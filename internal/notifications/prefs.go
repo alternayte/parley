@@ -75,3 +75,33 @@ func SetPrefs(ctx context.Context, appID uuid.UUID, user ids.UserID, list []Pref
 	}
 	return nil
 }
+
+// Off returns the users among list who turned one delivery channel (push or email) off for a category.
+func Off(ctx context.Context, appID uuid.UUID, list []ids.UserID, category, channel string) (map[ids.UserID]bool, error) {
+	out := map[ids.UserID]bool{}
+	if len(list) == 0 {
+		return out, nil
+	}
+	col := map[string]string{"push": "push", "email": "email", "in_app": "in_app"}[channel]
+	if col == "" {
+		return nil, fmt.Errorf("%w: delivery channel %q", ErrInvalid, channel)
+	}
+	raw := make([]string, len(list))
+	for i, u := range list {
+		raw[i] = string(u)
+	}
+	rows, err := drel.MustFromContext(ctx).Query(ctx, `SELECT user_id FROM notification_prefs
+		WHERE app_id = $1 AND category = $2 AND user_id = ANY($3) AND NOT `+col, appID, category, raw)
+	if err != nil {
+		return nil, fmt.Errorf("load preferences: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var u string
+		if err := rows.Scan(&u); err != nil {
+			return nil, err
+		}
+		out[ids.UserID(u)] = true
+	}
+	return out, rows.Err()
+}

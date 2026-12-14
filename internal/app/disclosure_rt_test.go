@@ -142,10 +142,15 @@ func TestSCN_DSC_010_MetadataControlsOnEveryPath(t *testing.T) {
 
 func TestSCN_DSC_011_AudienceRestrictedMessages(t *testing.T) {
 	t.Parallel()
-	rf := newReviewFixture(t)
+	fk := newPushFakes(t)
+	rf := newReviewFixture(t, fk.tune)
+	_, port := testkit.ListenAll(t, rf.N.S.Deliverer)
+	testkit.StartQueueBox(t, rf.DBT, testkit.HostURL(port), testDeliverToken, nil)
+	fk.providers(t, rf.Server)
 	anaS := connect(t, rf.N, rf.Acme, ana)
 	eveS := connect(t, rf.N, rf.Acme, eve)
 	raeC, anaC, rexC, eveC := rf.user(t, rae), rf.user(t, ana), rf.user(t, rex), rf.user(t, eve)
+	rexC.must(http.StatusCreated, "POST", "/v1/devices", map[string]any{"kind": "fcm", "token": "fcm-rex"}) // rex stays offline
 	open := raeC.must(http.StatusOK, "POST", "/v1/channels/review/m1/messages", map[string]any{"text": "open"}).JSON(t)
 	anaS.waitFor("message.new", 5*time.Second)
 	eveS.waitFor("message.new", 5*time.Second)
@@ -184,12 +189,21 @@ func TestSCN_DSC_011_AudienceRestrictedMessages(t *testing.T) {
 	if st, _, _ := eveC.download("/v1/uploads/" + upID); st != http.StatusOK {
 		t.Fatalf("eve downloads: %d", st)
 	}
+	// Push: rex, offline and outside the audience, gets nothing for the restricted message. The next open message
+	// is inside the 10 s window of the first, so it updates the badge only; a push for the restricted message would
+	// show as one more.
+	raeC.must(http.StatusOK, "POST", "/v1/channels/review/m1/messages", map[string]any{"text": "open again"})
+	waitFor(t, 20*time.Second, func() bool { return len(pushMessageIDs(fk, "fcm-rex")) >= 2 })
+	time.Sleep(time.Second)
+	if got := pushMessageIDs(fk, "fcm-rex"); len(got) != 2 || got[0] != open["id"] || got[1] != "" {
+		t.Fatalf("rex's pushes %q, want an alert for %v and one badge update", got, open["id"])
+	}
 	// Unread counts: the restricted message counts only for the audience.
 	waitFor(t, 5*time.Second, func() bool {
-		return unread(t, rf, eve, "review:m1") == 2
+		return unread(t, rf, eve, "review:m1") == 3
 	})
-	if n := unread(t, rf, ana, "review:m1"); n != 1 {
-		t.Fatalf("ana's unread count is %d, want 1", n)
+	if n := unread(t, rf, ana, "review:m1"); n != 2 {
+		t.Fatalf("ana's unread count is %d, want 2", n)
 	}
 	// Replies keep the audience; another audience is refused.
 	reply := eveC.must(http.StatusOK, "POST", "/v1/channels/review/m1/messages", map[string]any{"text": "noted", "parent_id": sid}).JSON(t)

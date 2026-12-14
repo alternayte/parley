@@ -8,10 +8,12 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 )
@@ -20,6 +22,8 @@ import (
 type Delivery struct {
 	Project string
 	Message map[string]any
+	Body    []byte // the request body as sent
+	At      time.Time
 }
 
 // Server is a running fake FCM. URL serves both the token endpoint (/token) and the send API.
@@ -134,7 +138,8 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		Message      map[string]any `json:"message"`
 		ValidateOnly bool           `json:"validate_only"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Message == nil {
+	raw, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if err := json.Unmarshal(raw, &body); err != nil || body.Message == nil {
 		fail(w, http.StatusBadRequest, "INVALID_ARGUMENT", "INVALID_ARGUMENT")
 		return
 	}
@@ -152,7 +157,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	if !body.ValidateOnly {
 		s.mu.Lock()
-		s.log = append(s.log, Delivery{Project: project, Message: body.Message})
+		s.log = append(s.log, Delivery{Project: project, Message: body.Message, Body: raw, At: time.Now()})
 		s.mu.Unlock()
 	}
 	w.Header().Set("Content-Type", "application/json")

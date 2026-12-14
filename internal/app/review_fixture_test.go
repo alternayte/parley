@@ -49,7 +49,7 @@ func observerPolicy() *disclosure.Definition {
 
 // newReviewFixture builds the review, review-rec, review-sb, review-obs and market types and the channels review:m1,
 // review:m2, review-rec:r1, review-sb:s1 and review-obs:o1 through the API.
-func newReviewFixture(t *testing.T) *reviewFixture {
+func newReviewFixture(t *testing.T, tunes ...func(*app.Server)) *reviewFixture {
 	t.Helper()
 	f := testkit.NewFixture(t)
 	tools := testkit.ScrubTools(t)
@@ -64,6 +64,9 @@ func newReviewFixture(t *testing.T) *reviewFixture {
 		s.Enricher.Guard = &outbound.Guard{Lookup: fx.Lookup, Dial: fx.Dial, RootCAs: fx.RootCAs()}
 		s.Deliverer.Token = testDeliverToken
 		s.Deliverer.Guard.AllowPrivate = true // the webhook receiver listens on loopback
+		for _, tune := range tunes {
+			tune(s)
+		}
 	})
 	rf := &reviewFixture{Fixture: f, N: n, Server: n.server(t, f.Acme), Templates: map[string]string{}, Web: fx}
 	for name, body := range map[string]map[string]any{

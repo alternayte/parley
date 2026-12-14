@@ -124,12 +124,21 @@ func TestSCN_RT_003_TwoNodesWithAndWithoutNotify(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer watch.Close(context.Background())
 	if _, err := watch.Exec(ctx, "LISTEN parley_wake"); err != nil {
+		watch.Close(context.Background())
 		t.Fatal(err)
 	}
 	senders := make(chan uint32, 1000)
+	stopped := make(chan struct{})
+	// The connection closes only after the listener goroutine has returned: pgx connections are not safe for
+	// concurrent use.
+	defer func() {
+		cancel()
+		<-stopped
+		watch.Close(context.Background())
+	}()
 	go func() {
+		defer close(stopped)
 		for {
 			nt, err := watch.WaitForNotification(ctx)
 			if err != nil {

@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -11,9 +12,11 @@ import (
 	"github.com/alternayte/drel"
 
 	"github.com/alternayte/parley/internal/app"
+	"github.com/alternayte/parley/internal/db/dbtest"
 	"github.com/alternayte/parley/internal/fakes/apns"
 	"github.com/alternayte/parley/internal/fakes/fcm"
 	"github.com/alternayte/parley/internal/fakes/webpush"
+	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/outbound"
 	"github.com/alternayte/parley/internal/testkit"
 )
@@ -144,3 +147,215 @@ func TestSCN_NTF_004_PushProvidersAndTests(t *testing.T) {
 
 // jsonRaw embeds a JSON document in a request body as JSON, not as a string.
 func jsonRaw(b []byte) json.RawMessage { return json.RawMessage(b) }
+
+// pushNode starts a node with the push fakes and QueueBox, which calls the node's deliver endpoint.
+func pushNode(t *testing.T, f *testkit.Fixture, fk *pushFakes, role string) (*node, *testkit.QueueBox) {
+	t.Helper()
+	testkit.Secret("deliver token", testDeliverToken)
+	n := startNode(t, f.Env, role, func(s *app.Server) {
+		fk.tune(s)
+		s.Deliverer.Token = testDeliverToken
+		s.Deliverer.Schedule = []time.Duration{time.Second, time.Second}
+	})
+	_, port := testkit.ListenAll(t, n.S.Deliverer)
+	qb := testkit.StartQueueBox(t, f.DBT, testkit.HostURL(port), testDeliverToken, nil)
+	return n, qb
+}
+
+// pushMessageIDs returns the message or notification IDs of the FCM pushes to a token, in arrival order; a
+// badge-only push gives "".
+func pushMessageIDs(fk *pushFakes, token string) []string {
+	var out []string
+	for _, d := range fk.FCM.Deliveries() {
+		if d.Message["token"] != token {
+			continue
+		}
+		data, _ := d.Message["data"].(map[string]any)
+		id, _ := data["message_id"].(string)
+		if id == "" {
+			id, _ = data["notification_id"].(string)
+		}
+		out = append(out, id)
+	}
+	return out
+}
+
+// alerts returns the APNs deliveries to a token that show an alert, and those that only set the badge.
+func alerts(list []apns.Delivery, token string) (alert, badgeOnly []apns.Delivery) {
+	for _, d := range list {
+		if d.Token != token {
+			continue
+		}
+		if _, ok := d.Payload["aps"].(map[string]any)["alert"]; ok {
+			alert = append(alert, d)
+		} else {
+			badgeOnly = append(badgeOnly, d)
+		}
+	}
+	return alert, badgeOnly
+}
+
+func TestSCN_NTF_005_PushRulesThrottleBadgeAndInvalidTokens(t *testing.T) {
+	t.Parallel()
+	f := testkit.NewFixture(t)
+	fk := newPushFakes(t)
+	n, _ := pushNode(t, f, fk, "all")
+	srv := n.server(t, f.Acme)
+	fk.providers(t, srv)
+	ana, ben := testkit.ID("ana"), testkit.ID("ben")
+	srv.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": "messaging", "id": "t1", "name": "Launch", "members": members("ana", "ben")})
+	benC := n.user(t, f.Acme, ben)
+	apnsToken := strings.Repeat("be", 32)
+	benC.must(http.StatusCreated, "POST", "/v1/devices", map[string]any{"kind": "apns", "token": apnsToken})
+	benC.must(http.StatusCreated, "POST", "/v1/devices", map[string]any{"kind": "fcm", "token": "fcm-ben"})
+	anaC := n.user(t, f.Acme, ana)
+
+	// ben is offline: one push per device with the template text and the badge.
+	anaC.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": "first note"})
+	waitUntil(t, 20*time.Second, func() bool {
+		a, _ := alerts(fk.APNs.Deliveries(), apnsToken)
+		return len(a) == 1 && len(fk.FCM.Deliveries()) == 1
+	}, "one alert on each device")
+	a, _ := alerts(fk.APNs.Deliveries(), apnsToken)
+	aps := a[0].Payload["aps"].(map[string]any)
+	alert := aps["alert"].(map[string]any)
+	if alert["title"] != "Launch" || alert["body"] != testkit.People["ana"].Name+": first note" || aps["badge"] != 1.0 {
+		t.Fatalf("APNs payload %v", a[0].Payload)
+	}
+	if a[0].Payload["cid"] != "messaging:t1" || a[0].Topic != "test.acme.app" {
+		t.Fatalf("APNs data %v", a[0])
+	}
+	fm := fk.FCM.Deliveries()[0].Message
+	if fm["token"] != "fcm-ben" || fm["notification"].(map[string]any)["body"] != testkit.People["ana"].Name+": first note" {
+		t.Fatalf("FCM message %v", fm)
+	}
+
+	// 5 more messages within 10 s make no new alert: they update the badge only.
+	for i := range 5 {
+		anaC.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": fmt.Sprintf("more %d", i)})
+	}
+	waitUntil(t, 20*time.Second, func() bool {
+		_, b := alerts(fk.APNs.Deliveries(), apnsToken)
+		return len(b) == 5
+	}, "five badge updates")
+	a, b := alerts(fk.APNs.Deliveries(), apnsToken)
+	if len(a) != 1 || b[4].Payload["aps"].(map[string]any)["badge"] != 6.0 {
+		t.Fatalf("after 5 more: %d alerts, last badge %v", len(a), b[4].Payload)
+	}
+
+	// An APNs 410 removes that device.
+	fk.APNs.Answer(apnsToken, apns.Answer{Status: http.StatusGone, Reason: "Unregistered"})
+	anaC.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": "gone device"})
+	waitUntil(t, 20*time.Second, func() bool {
+		var l struct{ Devices []map[string]any }
+		benC.must(http.StatusOK, "GET", "/v1/devices", nil).Decode(t, &l)
+		return len(l.Devices) == 1 && l.Devices[0]["kind"] == "fcm"
+	}, "the APNs device is removed")
+
+	// A connected member gets no push.
+	sock := connect(t, n, f.Acme, ben)
+	before := len(fk.FCM.Deliveries())
+	anaC.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": "while online"})
+	sock.waitFor("message.new", 5*time.Second)
+	time.Sleep(2 * time.Second)
+	if got := len(fk.FCM.Deliveries()); got != before {
+		t.Fatalf("an online member got %d pushes", got-before)
+	}
+}
+
+func TestSCN_NTF_005_DispatcherWritesPushRowsOutsideTheSend(t *testing.T) {
+	t.Parallel()
+	f := testkit.NewFixture(t)
+	fk := newPushFakes(t)
+	api, _ := pushNode(t, f, fk, "api") // no dispatcher on this node
+	srv := api.server(t, f.Acme)
+	fk.providers(t, srv)
+	var list []map[string]any
+	for i := range 500 {
+		list = append(list, map[string]any{"id": fmt.Sprintf("g%03d", i), "name": fmt.Sprintf("Member %d", i)})
+	}
+	for i := 0; i < 500; i += 100 {
+		srv.must(http.StatusOK, "POST", "/v1/users", map[string]any{"users": list[i : i+100]})
+	}
+	ms := []map[string]string{}
+	for i := range 500 {
+		ms = append(ms, map[string]string{"user_id": fmt.Sprintf("g%03d", i)})
+	}
+	srv.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": "messaging", "id": "big", "members": ms})
+	for i := 1; i <= 10; i++ {
+		u := api.user(t, f.Acme, ids.UserID(fmt.Sprintf("g%03d", i)))
+		u.must(http.StatusCreated, "POST", "/v1/devices", map[string]any{"kind": "fcm", "token": fmt.Sprintf("fcm-g%03d", i)})
+	}
+	sender := api.user(t, f.Acme, "g000")
+	sender.must(http.StatusOK, "POST", "/v1/channels/messaging/big/messages", map[string]any{"text": "to all"})
+	conn := dbtest.Conn(t, f.DBT.AdminDSN)
+	count := func() int {
+		var c int
+		if err := conn.QueryRow(context.Background(), `SELECT count(*) FROM queuebox.outbox WHERE topic = 'deliver.push'`).Scan(&c); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	time.Sleep(500 * time.Millisecond)
+	if c := count(); c != 0 {
+		t.Fatalf("%d push rows exist before a dispatcher ran", c)
+	}
+	startNode(t, f.Env, "worker", fk.tune)
+	waitUntil(t, 20*time.Second, func() bool { return count() == 10 }, "the dispatcher writes 10 push rows")
+	waitUntil(t, 30*time.Second, func() bool { return len(fk.FCM.Deliveries()) == 10 }, "10 pushes reach FCM")
+}
+
+func TestSCN_NTF_002_PreferencesNotifyLevelsAndMutes(t *testing.T) {
+	t.Parallel()
+	f := testkit.NewFixture(t)
+	fk := newPushFakes(t)
+	n, _ := pushNode(t, f, fk, "all")
+	srv := n.server(t, f.Acme)
+	fk.providers(t, srv)
+	ben := testkit.ID("ben")
+	srv.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": "messaging", "id": "t1", "members": members("ana", "ben", "mia")})
+	benC, anaC, miaC := n.user(t, f.Acme, ben), n.user(t, f.Acme, testkit.ID("ana")), n.user(t, f.Acme, testkit.ID("mia"))
+	benC.must(http.StatusCreated, "POST", "/v1/devices", map[string]any{"kind": "fcm", "token": "fcm-ben"})
+	benC.must(http.StatusOK, "PUT", "/v1/notification-preferences", map[string]any{"preferences": []map[string]any{
+		{"category": "billing", "in_app": true, "push": false, "email": true}}})
+	benC.must(http.StatusNoContent, "PUT", "/v1/channels/messaging/t1/notify-level", map[string]any{"level": "mentions"})
+	benC.must(http.StatusNoContent, "POST", "/v1/mutes", map[string]any{"user_id": string(testkit.ID("ana"))})
+	miaC.must(http.StatusNotFound, "PUT", "/v1/channels/messaging/none/notify-level", map[string]any{"level": "all"})
+
+	bill := srv.must(http.StatusCreated, "POST", "/v1/notifications", map[string]any{"user_ids": []string{string(ben)}, "category": "billing", "title": "Invoice"}).JSON(t)
+	if bill["created"] != 1.0 {
+		t.Fatalf("billing notification: %v", bill)
+	}
+	miaC.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": "no mention"})
+	anaC.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": "from a muted user", "mentions": []string{string(ben)}})
+	want := miaC.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": "a mention", "mentions": []string{string(ben)}}).JSON(t)["id"]
+	// The dispatcher handles events in order: once the last message pushes, the others had their turn.
+	waitUntil(t, 20*time.Second, func() bool { return len(pushMessageIDs(fk, "fcm-ben")) > 0 }, "the mention by another user pushes")
+	time.Sleep(time.Second)
+	if got := pushMessageIDs(fk, "fcm-ben"); len(got) != 1 || got[0] != want {
+		t.Fatalf("pushes %v, want only %v", got, want)
+	}
+	// Another category still pushes.
+	srv.must(http.StatusCreated, "POST", "/v1/notifications", map[string]any{"user_ids": []string{string(ben)}, "category": "orders", "title": "Shipped"})
+	waitUntil(t, 20*time.Second, func() bool { return len(pushMessageIDs(fk, "fcm-ben")) == 2 }, "a notification of another category pushes")
+}
+
+func TestSCN_CHAT_015_SilentMessagesMakeNoPush(t *testing.T) {
+	t.Parallel()
+	f := testkit.NewFixture(t)
+	fk := newPushFakes(t)
+	n, _ := pushNode(t, f, fk, "all")
+	srv := n.server(t, f.Acme)
+	fk.providers(t, srv)
+	srv.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": "messaging", "id": "t1", "members": members("ana", "ben")})
+	n.user(t, f.Acme, testkit.ID("ben")).must(http.StatusCreated, "POST", "/v1/devices", map[string]any{"kind": "fcm", "token": "fcm-ben"})
+	ana := n.user(t, f.Acme, testkit.ID("ana"))
+	ana.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": "quiet", "silent": true})
+	srv.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": "quiet system", "system": true, "silent": true})
+	loud := ana.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": "loud"}).JSON(t)["id"]
+	waitUntil(t, 20*time.Second, func() bool { return len(pushMessageIDs(fk, "fcm-ben")) > 0 }, "the normal message pushes")
+	time.Sleep(time.Second)
+	if got := pushMessageIDs(fk, "fcm-ben"); len(got) != 1 || got[0] != loud {
+		t.Fatalf("pushes %v, want only the normal message %v", got, loud)
+	}
+}

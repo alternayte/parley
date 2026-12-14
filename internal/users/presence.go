@@ -177,3 +177,27 @@ func presenceOnVisibility(ctx context.Context, appID uuid.UUID, user ids.UserID,
 	}
 	return appendPresence(ctx, appID, user, !invisible)
 }
+
+// Connected returns the users among list who have an open socket on a live node, invisible users included: they
+// read messages as they arrive, so they get no push (§13.2).
+func Connected(ctx context.Context, appID uuid.UUID, list []ids.UserID) (map[ids.UserID]bool, error) {
+	out := map[ids.UserID]bool{}
+	if len(list) == 0 {
+		return out, nil
+	}
+	rows, err := drel.MustFromContext(ctx).Query(ctx, `SELECT DISTINCT p.user_id FROM presence p
+		JOIN nodes n ON n.id = p.node_id AND n.heartbeat_at > now() - interval '15 seconds'
+		WHERE p.app_id = $1 AND p.user_id = ANY($2) AND p.sockets > 0`, appID, rawIDs(list))
+	if err != nil {
+		return nil, fmt.Errorf("connected users: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var u string
+		if err := rows.Scan(&u); err != nil {
+			return nil, fmt.Errorf("connected users: %w", err)
+		}
+		out[ids.UserID(u)] = true
+	}
+	return out, rows.Err()
+}

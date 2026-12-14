@@ -162,3 +162,22 @@ func DropDevice(ctx context.Context, appID, id uuid.UUID) error {
 	}
 	return nil
 }
+
+// HaveDevices returns the users among list who have at least one device.
+func HaveDevices(ctx context.Context, appID uuid.UUID, list []ids.UserID) (map[ids.UserID]bool, error) {
+	out := map[ids.UserID]bool{}
+	rows, err := drel.MustFromContext(ctx).Query(ctx, `SELECT DISTINCT user_id FROM devices WHERE app_id = $1 AND user_id = ANY($2)`,
+		appID, rawIDs(list))
+	if err != nil {
+		return nil, fmt.Errorf("load devices: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var u string
+		if err := rows.Scan(&u); err != nil {
+			return nil, err
+		}
+		out[ids.UserID(u)] = true
+	}
+	return out, rows.Err()
+}

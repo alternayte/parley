@@ -2,6 +2,7 @@
 package delivery
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -41,6 +42,9 @@ type Dispatcher struct {
 	Log  *slog.Logger
 	Wake <-chan struct{} // optional: a NOTIFY wake-up
 	Poll time.Duration   // default 25 ms
+	// PushWindow is the push throttle per user and channel; default PushWindow. A test sets it to 1 ns so that
+	// every message makes an alert.
+	PushWindow time.Duration
 }
 
 func lockKey(partition int) int64 {
@@ -145,9 +149,15 @@ func (d *Dispatcher) Batch(ctx context.Context, partition int) (int, error) {
 // apply runs the effects of one event and returns the number of rows it wrote.
 func (d *Dispatcher) apply(ctx context.Context, hooks map[uuid.UUID][]target, bridges []string, r events.Row) (int, error) {
 	n := 0
-	if r.Kind == events.MessageNew {
+	switch r.Kind {
+	case events.MessageNew:
 		var err error
 		if n, err = d.applyMessageNew(ctx, r); err != nil {
+			return n, err
+		}
+	case events.NotificationNew:
+		var err error
+		if n, err = pushForNotification(ctx, r); err != nil {
 			return n, err
 		}
 	}
@@ -212,7 +222,8 @@ func (d *Dispatcher) applyMessageNew(ctx context.Context, r events.Row) (int, er
 	if err != nil {
 		return 0, fmt.Errorf("update counters: %w", err)
 	}
-	return int(n), nil
+	p, err := pushForMessage(ctx, d.Keys, r, msg, sender, skip, cmp.Or(d.PushWindow, PushWindow))
+	return int(n) + p, err
 }
 
 // effectiveBlockers returns the members who blocked the sender of a message and for whom the block applies:

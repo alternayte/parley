@@ -455,6 +455,17 @@ func (s *Server) channelRoutes(api huma.API) {
 				})
 			})
 	}
+	handle(s, api, needUser, huma.Operation{OperationID: "setNotifyLevel", Method: http.MethodPut, Path: "/v1/channels/{type}/{id}/notify-level",
+		Tags: tags, Summary: "Set which new messages of the channel push to the caller", DefaultStatus: http.StatusNoContent,
+		Description: "all: every message; mentions: messages that mention the caller; none: no push. Mutes and notification preferences apply as well."},
+		func(ctx context.Context, c *Caller, in *notifyLevelIn) (*emptyOut, error) {
+			return &emptyOut{}, s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
+				if _, err := loadChannel(ctx, c, in.cid(), channeltypes.ReadChannel); err != nil {
+					return err
+				}
+				return channels.SetNotifyLevel(ctx, c.App.ID(), in.cid(), c.UserID, in.Body.Level)
+			})
+		})
 	handle(s, api, needUser, huma.Operation{OperationID: "markRead", Method: http.MethodPost, Path: "/v1/channels/{type}/{id}/read", Tags: tags,
 		Summary: "Mark the channel read up to a seq or the latest message"},
 		func(ctx context.Context, c *Caller, in *readIn) (*readOut, error) {
@@ -492,4 +503,11 @@ func (s *Server) renderMembers(ctx context.Context, c *Caller, ch *channels.Chan
 		return nil, err
 	}
 	return set.Members(c.Viewer(), ms), nil
+}
+
+type notifyLevelIn struct {
+	ChannelPath
+	Body struct {
+		Level string `json:"level" enum:"all,mentions,none"`
+	}
 }

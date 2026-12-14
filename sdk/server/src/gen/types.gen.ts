@@ -1445,6 +1445,14 @@ export type NotificationPrefs = {
     preferences: Array<NotificationPref> | null;
 };
 
+export type NotifyLevelInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    level: 'all' | 'mentions' | 'none';
+};
+
 export type Participant = {
     /**
      * A URL to the JSON Schema for this object.
@@ -3229,6 +3237,10 @@ export type NotificationPageWritable = {
 
 export type NotificationPrefsWritable = {
     preferences: Array<NotificationPref> | null;
+};
+
+export type NotifyLevelInBodyWritable = {
+    level: 'all' | 'mentions' | 'none';
 };
 
 export type ParticipantWritable = {
@@ -5944,6 +5956,34 @@ export type SendMessageResponses = {
 };
 
 export type SendMessageResponse = SendMessageResponses[keyof SendMessageResponses];
+
+export type SetNotifyLevelData = {
+    body: NotifyLevelInBodyWritable;
+    path: {
+        type: string;
+        id: string;
+    };
+    query?: never;
+    url: '/v1/channels/{type}/{id}/notify-level';
+};
+
+export type SetNotifyLevelErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type SetNotifyLevelError = SetNotifyLevelErrors[keyof SetNotifyLevelErrors];
+
+export type SetNotifyLevelResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type SetNotifyLevelResponse = SetNotifyLevelResponses[keyof SetNotifyLevelResponses];
 
 export type UpgradeChannelPolicyData = {
     body: UpgradeInBodyWritable;

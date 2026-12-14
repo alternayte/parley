@@ -172,6 +172,10 @@ func TestSCN_CORE_011_RowLevelSecurityIsolatesApps(t *testing.T) {
 			if _, err := delivery.CreateProvider(ctx, f.Keys, a.ID(), users.DeviceWebPush, delivery.ProviderInput{Subject: &subject}, "test"); err != nil {
 				return err
 			}
+			if _, err := drel.MustFromContext(ctx).Exec(ctx, `INSERT INTO push_state (app_id, user_id, cid, last_alert_at)
+				VALUES ($1, $2, 'messaging:rls', now())`, a.ID(), string(user)); err != nil {
+				return err
+			}
 			if err := notifications.SetPrefs(ctx, a.ID(), user, []notifications.Pref{{Category: "rls", InApp: true}}); err != nil {
 				return err
 			}
