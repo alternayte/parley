@@ -1,0 +1,35 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/DeviceDecideInBody.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "app_id": {
+      "description": "An app token for this app; leave out for an instance token (instance admins only)",
+      "type": "string"
+    },
+    "approve": {
+      "type": "boolean"
+    },
+    "scopes": {
+      "description": "The scopes of the token; needed to approve",
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "approve"
+  ],
+  "type": "object"
+}

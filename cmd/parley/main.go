@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"encoding/base64"
@@ -48,6 +49,10 @@ var commands = []command{
 	{"record", "record verify <cid> --app <id> | verify --export <dir> [--public-key <base64>] | public-key: check record chains", recordCmd},
 	{"secrets", "secrets rotate-master --new-key <base64> | --new-key-file <path>: re-wrap all data keys", secrets},
 	{"token", "token user <app_id> <user_id> [--ttl 1h] | token server <app_id>: print a token for tests", token},
+	{"login", "login <url> [--token <pk_...> | --token-file <path> | --token -] [--context name] [--app app]: sign in the remote CLI (without a token: approve a code in the dashboard)", login},
+	{"logout", "logout [--context name]: forget a login", logout},
+	{"context", "context [list] | use <name> [--app app]: the instances that the CLI knows", contextCmd},
+	{"api", "api <METHOD> </path> [--data <json>|@file|-] [--app app] [--dry-run]: call any route and print the answer", apiCmd},
 	{"version", "version: print the version", func(context.Context, []string) error { fmt.Println(app.Version); return nil }},
 }
 
@@ -58,9 +63,16 @@ func main() {
 		usage(os.Stdout)
 		return
 	}
-	for _, c := range commands {
+	for _, c := range allCommands() {
 		if c.name == os.Args[1] {
 			if err := c.run(ctx, os.Args[2:]); err != nil {
+				var ee *exitError
+				if errors.As(err, &ee) {
+					if ee.msg != "" {
+						fmt.Fprintln(os.Stderr, "parley "+c.name+": "+ee.msg)
+					}
+					os.Exit(ee.code)
+				}
 				fmt.Fprintln(os.Stderr, "parley "+c.name+": "+err.Error())
 				os.Exit(1)
 			}
@@ -72,6 +84,15 @@ func main() {
 	os.Exit(2)
 }
 
+// allCommands adds the remote resource commands to the server commands.
+func allCommands() []command {
+	out := append([]command{}, commands...)
+	for name := range resources {
+		out = append(out, command{name: name, run: resourceCmd(name)})
+	}
+	return out
+}
+
 func usage(w io.Writer) {
 	fmt.Fprintln(w, "Usage: parley <command> [arguments]")
 	fmt.Fprintln(w)
@@ -79,7 +100,13 @@ func usage(w io.Writer) {
 		fmt.Fprintln(w, "  parley "+c.usage)
 	}
 	fmt.Fprintln(w)
-	fmt.Fprintln(w, "Configuration comes from PARLEY_* environment variables.")
+	fmt.Fprintln(w, "Remote commands (after parley login), with exit codes 0 ok, 2 usage, 3 not found, 4 conflict, 5 permission, 6 server:")
+	for _, u := range resourceUsage() {
+		fmt.Fprintln(w, "  parley "+u)
+	}
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "Server commands take PARLEY_* environment variables. Remote commands read the login of parley login,")
+	fmt.Fprintln(w, "or PARLEY_URL and PARLEY_TOKEN.")
 }
 
 func logger() *slog.Logger {
@@ -182,6 +209,18 @@ func openapi(ctx context.Context, args []string) error {
 		return err
 	}
 	if err := os.WriteFile(filepath.Join(*out, "openapi.json"), append(doc, '\n'), 0o644); err != nil {
+		return err
+	}
+	// The Go and .NET server SDK generators read OpenAPI 3.0.
+	down, err := s.API.OpenAPI().Downgrade()
+	if err != nil {
+		return fmt.Errorf("make the OpenAPI 3.0 document: %w", err)
+	}
+	var pretty bytes.Buffer
+	if err := json.Indent(&pretty, down, "", "  "); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(*out, "openapi-3.0.json"), append(pretty.Bytes(), '\n'), 0o644); err != nil {
 		return err
 	}
 	schemas := s.API.OpenAPI().Components.Schemas.Map()

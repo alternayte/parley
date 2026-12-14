@@ -1,0 +1,20 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/DeviceCodeInBody.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "client_name": {
+      "description": "Shown to the person who approves, for example the host name",
+      "maxLength": 64,
+      "type": "string"
+    }
+  },
+  "type": "object"
+}

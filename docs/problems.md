@@ -15,6 +15,22 @@ A problem body has these members:
 
 Each code below has its own section, so the `type` URI links to it.
 
+## access-denied
+
+- Code: `access_denied`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#access-denied`
+- Status: 403
+- Title: The login request was denied
+- Next action: Run parley login again and approve the new code in the dashboard.
+
+## authorization-pending
+
+- Code: `authorization_pending`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#authorization-pending`
+- Status: 400
+- Title: The login waits for approval
+- Next action: Approve the code in the dashboard page that parley login printed, then poll again after the interval.
+
 ## cannot-sign
 
 - Code: `cannot_sign`
@@ -70,6 +86,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Status: 400
 - Title: The channel type does not allow distinct channels
 - Next action: Create the channel with an ID, or use a type that allows distinct channels.
+
+## expired-token
+
+- Code: `expired_token`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#expired-token`
+- Status: 400
+- Title: The login request expired or was used
+- Next action: Run parley login again for a new code.
 
 ## export-link-invalid
 
@@ -278,6 +302,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Status: 415
 - Title: The file cannot be cleaned of its metadata
 - Next action: Remove the parts that the detail names, or upload another file type.
+
+## slow-down
+
+- Code: `slow_down`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#slow-down`
+- Status: 400
+- Title: The CLI polls too fast
+- Next action: Wait 5 seconds more between polls.
 
 ## stage-not-forward
 

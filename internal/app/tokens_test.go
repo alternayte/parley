@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/alternayte/parley/internal/db/dbtest"
 	"github.com/alternayte/parley/internal/testkit"
@@ -116,3 +117,51 @@ func TestSCN_AGT_002_AccessTokens(t *testing.T) {
 		}
 	})
 }
+
+func TestDeviceLoginIssuesATokenOnceAfterApproval(t *testing.T) {
+	f := testkit.NewFixture(t)
+	n := startNode(t, f.Env, "all", nil)
+	admin := dashboardClient(t, n, "ops@example.com", true)
+	// The test process shares one cookie jar with the dashboard client; the CLI sends no cookie.
+	public := &client{t: t, base: n.URL, header: http.Header{"Origin": {n.URL}}}
+
+	var dc struct {
+		DeviceCode string `json:"device_code"`
+		UserCode   string `json:"user_code"`
+		URI        string `json:"verification_uri_complete"`
+	}
+	public.must(http.StatusOK, "POST", "/v1/device/code", map[string]any{"client_name": "laptop"}).Decode(t, &dc)
+	testkit.Secret("device code", dc.DeviceCode)
+	if !strings.HasSuffix(dc.URI, "/device?code="+dc.UserCode) {
+		t.Fatalf("verification URI %q", dc.URI)
+	}
+	poll := func() response {
+		return public.do("POST", "/v1/device/token", map[string]any{"device_code": dc.DeviceCode})
+	}
+	if r := poll(); r.Status != http.StatusBadRequest || r.JSON(t)["code"] != "authorization_pending" {
+		t.Fatalf("first poll: %d %s", r.Status, r.Body)
+	}
+	if r := poll(); r.JSON(t)["code"] != "slow_down" {
+		t.Fatalf("a fast poll: %d %s", r.Status, r.Body)
+	}
+	got := admin.must(http.StatusOK, "GET", "/v1/device/requests/"+strings.ToLower(strings.ReplaceAll(dc.UserCode, "-", "")), nil).JSON(t)
+	if got["client_name"] != "laptop" || got["status"] != "pending" {
+		t.Fatalf("request %v", got)
+	}
+	admin.must(http.StatusNoContent, "POST", "/v1/device/requests/"+dc.UserCode, map[string]any{"approve": true, "scopes": []string{"read"},
+		"app_id": f.Acme.ID().String()})
+	time.Sleep(tokensInterval)
+	r := poll()
+	if r.Status != http.StatusOK {
+		t.Fatalf("poll after approval: %d %s", r.Status, r.Body)
+	}
+	secret := r.JSON(t)["access_token"].(string)
+	testkit.Secret("access token", secret)
+	(&client{t: t, base: n.URL, token: secret, header: http.Header{}}).must(http.StatusOK, "GET", "/v1/channel-types", nil)
+	time.Sleep(tokensInterval)
+	if r := poll(); r.JSON(t)["code"] != "expired_token" {
+		t.Fatalf("a second token for one approval: %d %s", r.Status, r.Body)
+	}
+}
+
+const tokensInterval = 5 * time.Second

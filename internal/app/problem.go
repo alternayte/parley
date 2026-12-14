@@ -106,6 +106,10 @@ var Codes = map[string]struct {
 	"scrub_refused":             {415, "The file cannot be cleaned of its metadata", "Remove the parts that the detail names, or upload another file type."},
 	"hook_rejected":             {422, "The before-send hook refused the message", "Change the message as the detail says, or ask the app owner why the hook refuses it."},
 	"too_many_webhooks":         {409, "The app has the most webhooks it may have", "Delete a webhook you no longer use, or send more event types to one webhook."},
+	"authorization_pending":     {400, "The login waits for approval", "Approve the code in the dashboard page that parley login printed, then poll again after the interval."},
+	"slow_down":                 {400, "The CLI polls too fast", "Wait 5 seconds more between polls."},
+	"expired_token":             {400, "The login request expired or was used", "Run parley login again for a new code."},
+	"access_denied":             {403, "The login request was denied", "Run parley login again and approve the new code in the dashboard."},
 	"resync_required":           {409, "The sync cursor is too old or too far behind", "Reload the channel list and the history, then sync with the cursor of the next connection.ok."},
 }
 
@@ -278,6 +282,14 @@ func toProblem(err error) error {
 		return NewProblem("validation_failed", err.Error(), "")
 	case errors.Is(err, messages.ErrHookRejected):
 		return NewProblem("hook_rejected", err.Error(), "")
+	case errors.Is(err, tokens.ErrPending):
+		return NewProblem("authorization_pending", err.Error(), "device_code")
+	case errors.Is(err, tokens.ErrSlowDown):
+		return NewProblem("slow_down", err.Error(), "device_code")
+	case errors.Is(err, tokens.ErrExpired):
+		return NewProblem("expired_token", err.Error(), "device_code")
+	case errors.Is(err, tokens.ErrDenied):
+		return NewProblem("access_denied", err.Error(), "device_code")
 	case errors.Is(err, tokens.ErrNotFound):
 		return NewProblem("not_found", err.Error(), "token_id")
 	case errors.Is(err, tokens.ErrInvalid):

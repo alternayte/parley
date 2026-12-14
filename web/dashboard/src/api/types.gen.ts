@@ -471,6 +471,88 @@ export type DevTokenInBody = {
     user_id: string;
 };
 
+export type DeviceCode = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * The CLI polls with this code
+     */
+    device_code: string;
+    /**
+     * Seconds
+     */
+    expires_in: number;
+    /**
+     * Seconds between polls
+     */
+    interval: number;
+    /**
+     * The person types or checks this code in the dashboard
+     */
+    user_code: string;
+    verification_uri: string;
+    verification_uri_complete: string;
+};
+
+export type DeviceCodeInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Shown to the person who approves, for example the host name
+     */
+    client_name?: string;
+};
+
+export type DeviceDecideInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * An app token for this app; leave out for an instance token (instance admins only)
+     */
+    app_id?: string;
+    approve: boolean;
+    /**
+     * The scopes of the token; needed to approve
+     */
+    scopes?: Array<string> | null;
+};
+
+export type DeviceRequestView = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    client_name: string;
+    created_at: string;
+    expires_at: string;
+    status: 'pending' | 'approved' | 'denied' | 'used';
+    user_code: string;
+};
+
+export type DeviceToken = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    access_token: string;
+    token: AccessTokenView;
+    token_type: 'Bearer';
+};
+
+export type DeviceTokenInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    device_code: string;
+};
+
 export type EditInBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -1944,6 +2026,64 @@ export type DevTokenInBodyWritable = {
      */
     ttl_s?: number;
     user_id: string;
+};
+
+export type DeviceCodeWritable = {
+    /**
+     * The CLI polls with this code
+     */
+    device_code: string;
+    /**
+     * Seconds
+     */
+    expires_in: number;
+    /**
+     * Seconds between polls
+     */
+    interval: number;
+    /**
+     * The person types or checks this code in the dashboard
+     */
+    user_code: string;
+    verification_uri: string;
+    verification_uri_complete: string;
+};
+
+export type DeviceCodeInBodyWritable = {
+    /**
+     * Shown to the person who approves, for example the host name
+     */
+    client_name?: string;
+};
+
+export type DeviceDecideInBodyWritable = {
+    /**
+     * An app token for this app; leave out for an instance token (instance admins only)
+     */
+    app_id?: string;
+    approve: boolean;
+    /**
+     * The scopes of the token; needed to approve
+     */
+    scopes?: Array<string> | null;
+};
+
+export type DeviceRequestViewWritable = {
+    client_name: string;
+    created_at: string;
+    expires_at: string;
+    status: 'pending' | 'approved' | 'denied' | 'used';
+    user_code: string;
+};
+
+export type DeviceTokenWritable = {
+    access_token: string;
+    token: AccessTokenView;
+    token_type: 'Bearer';
+};
+
+export type DeviceTokenInBodyWritable = {
+    device_code: string;
 };
 
 export type EditInBodyWritable = {
@@ -5044,6 +5184,110 @@ export type ConnectData = {
     query?: never;
     url: '/v1/connect';
 };
+
+export type StartDeviceLoginData = {
+    body: DeviceCodeInBodyWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/device/code';
+};
+
+export type StartDeviceLoginErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type StartDeviceLoginError = StartDeviceLoginErrors[keyof StartDeviceLoginErrors];
+
+export type StartDeviceLoginResponses = {
+    /**
+     * OK
+     */
+    200: DeviceCode;
+};
+
+export type StartDeviceLoginResponse = StartDeviceLoginResponses[keyof StartDeviceLoginResponses];
+
+export type GetDeviceLoginData = {
+    body?: never;
+    path: {
+        user_code: string;
+    };
+    query?: never;
+    url: '/v1/device/requests/{user_code}';
+};
+
+export type GetDeviceLoginErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetDeviceLoginError = GetDeviceLoginErrors[keyof GetDeviceLoginErrors];
+
+export type GetDeviceLoginResponses = {
+    /**
+     * OK
+     */
+    200: DeviceRequestView;
+};
+
+export type GetDeviceLoginResponse = GetDeviceLoginResponses[keyof GetDeviceLoginResponses];
+
+export type DecideDeviceLoginData = {
+    body: DeviceDecideInBodyWritable;
+    path: {
+        user_code: string;
+    };
+    query?: never;
+    url: '/v1/device/requests/{user_code}';
+};
+
+export type DecideDeviceLoginErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type DecideDeviceLoginError = DecideDeviceLoginErrors[keyof DecideDeviceLoginErrors];
+
+export type DecideDeviceLoginResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DecideDeviceLoginResponse = DecideDeviceLoginResponses[keyof DecideDeviceLoginResponses];
+
+export type PollDeviceLoginData = {
+    body: DeviceTokenInBodyWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/device/token';
+};
+
+export type PollDeviceLoginErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type PollDeviceLoginError = PollDeviceLoginErrors[keyof PollDeviceLoginErrors];
+
+export type PollDeviceLoginResponses = {
+    /**
+     * OK
+     */
+    200: DeviceToken;
+};
+
+export type PollDeviceLoginResponse = PollDeviceLoginResponses[keyof PollDeviceLoginResponses];
 
 export type ListErasureRequestsData = {
     body?: never;

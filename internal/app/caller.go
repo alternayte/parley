@@ -360,6 +360,7 @@ var scopeOverrides = map[string]string{
 	"createDevUserToken": tokens.ScopeAdmin, "testAppJWKS": tokens.ScopeAdmin, "getInstanceSettings": tokens.ScopeAdmin,
 	"updateInstanceSettings": tokens.ScopeAdmin, "getDeadDeliveries": tokens.ScopeAdmin, "replayDeliveries": tokens.ScopeAdmin,
 	"createAccessToken": tokens.ScopeAdmin, "listAccessTokens": tokens.ScopeAdmin, "revokeAccessToken": tokens.ScopeAdmin,
+	"getDeviceLogin": tokens.ScopeAdmin, "decideDeviceLogin": tokens.ScopeAdmin,
 	// records: record content, exports, legal holds and erasure
 	"exportChannel": tokens.ScopeRecords, "getExport": tokens.ScopeRecords, "downloadExport": tokens.ScopeRecords,
 	"exportUser": tokens.ScopeRecords, "verifyRecordChannel": tokens.ScopeRecords, "setChannelLegalHold": tokens.ScopeRecords,

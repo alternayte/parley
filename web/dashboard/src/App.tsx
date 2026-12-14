@@ -4,6 +4,7 @@ import { t } from "./copy";
 import { AccountPage } from "./pages/Account";
 import { AppPage } from "./pages/AppPage";
 import { AppsPage } from "./pages/Apps";
+import { DevicePage } from "./pages/Device";
 import { ResetPasswordPage } from "./pages/ResetPassword";
 import { SetupPage } from "./pages/Setup";
 import { SignInPage } from "./pages/SignIn";
@@ -45,6 +46,7 @@ export function App() {
   let page;
   if (parts[0] === "apps" && parts[1]) page = <AppPage id={parts[1]} account={account} section={parts[2]} sub={parts[3]} />;
   else if (parts[0] === "account") page = <AccountPage />;
+  else if (parts[0] === "device") page = <DevicePage code={url.searchParams.get("code") ?? ""} account={account} />;
   else page = <AppsPage account={account} onChange={load} />;
 
   return (

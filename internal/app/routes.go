@@ -76,4 +76,5 @@ func (s *Server) routes(api huma.API) {
 	s.hookRoutes(api)
 	s.instanceRoutes(api)
 	s.tokenRoutes(api)
+	s.deviceRoutes(api)
 }
