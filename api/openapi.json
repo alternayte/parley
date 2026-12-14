@@ -2482,6 +2482,52 @@
         ],
         "type": "object"
       },
+      "SearchHit": {
+        "additionalProperties": false,
+        "properties": {
+          "cid": {
+            "type": "string"
+          },
+          "message": {
+            "$ref": "#/components/schemas/Message"
+          }
+        },
+        "required": [
+          "cid",
+          "message"
+        ],
+        "type": "object"
+      },
+      "SearchOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/SearchOutBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "next_cursor": {
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/SearchHit"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
       "SecretView": {
         "additionalProperties": false,
         "properties": {
@@ -8748,6 +8794,131 @@
         "summary": "Get one version of a policy template",
         "tags": [
           "Policy templates"
+        ]
+      }
+    },
+    "/v1/search": {
+      "get": {
+        "operationId": "searchMessages",
+        "parameters": [
+          {
+            "description": "With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.",
+            "explode": false,
+            "in": "query",
+            "name": "as_user",
+            "schema": {
+              "description": "With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.",
+              "maxLength": 255,
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "query",
+            "required": true,
+            "schema": {
+              "maxLength": 500,
+              "minLength": 2,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Search one channel",
+            "explode": false,
+            "in": "query",
+            "name": "cid",
+            "schema": {
+              "description": "Search one channel",
+              "maxLength": 130,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Messages of one user: a user ID, or in a policy channel a handle of that channel",
+            "explode": false,
+            "in": "query",
+            "name": "user_id",
+            "schema": {
+              "description": "Messages of one user: a user ID, or in a policy channel a handle of that channel",
+              "maxLength": 255,
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 20,
+              "format": "int64",
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Search the messages that the caller can see",
+        "tags": [
+          "Search"
         ]
       }
     },

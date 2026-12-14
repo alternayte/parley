@@ -164,6 +164,9 @@ func TestSCN_DSC_011_AudienceRestrictedMessages(t *testing.T) {
 			t.Fatalf("%s history: %s", name, page.Body)
 		}
 		c.must(http.StatusNotFound, "GET", "/v1/messages/"+sid, nil)
+		if hits := c.must(http.StatusOK, "GET", "/v1/search?query=confidential", nil); strings.Contains(string(hits.Body), "confidential") {
+			t.Fatalf("%s finds the restricted message: %s", name, hits.Body)
+		}
 		if st, _, _ := c.download("/v1/uploads/" + upID); st != http.StatusNotFound {
 			t.Fatalf("%s downloads the restricted upload: %d", name, st)
 		}

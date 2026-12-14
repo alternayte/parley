@@ -835,6 +835,20 @@ export type RevokeAllResponse = {
     revoked: number;
 };
 
+export type SearchHit = {
+    cid: string;
+    message: Message;
+};
+
+export type SearchOutBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    next_cursor?: string;
+    results: Array<SearchHit> | null;
+};
+
 export type SecretView = {
     created_at: string;
     id: string;
@@ -1625,6 +1639,16 @@ export type ReadOutBodyWritable = {
 
 export type RepliesOutBodyWritable = {
     messages: Array<MessageWritable> | null;
+};
+
+export type SearchHitWritable = {
+    cid: string;
+    message: MessageWritable;
+};
+
+export type SearchOutBodyWritable = {
+    next_cursor?: string;
+    results: Array<SearchHitWritable> | null;
 };
 
 export type SecretsOutBodyWritable = {
@@ -4385,6 +4409,49 @@ export type GetPolicyVersionResponses = {
 };
 
 export type GetPolicyVersionResponse = GetPolicyVersionResponses[keyof GetPolicyVersionResponses];
+
+export type SearchMessagesData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.
+         */
+        as_user?: string;
+        query: string;
+        /**
+         * Search one channel
+         */
+        cid?: string;
+        /**
+         * Messages of one user: a user ID, or in a policy channel a handle of that channel
+         */
+        user_id?: string;
+        from?: string;
+        to?: string;
+        limit?: number;
+        cursor?: string;
+    };
+    url: '/v1/search';
+};
+
+export type SearchMessagesErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type SearchMessagesError = SearchMessagesErrors[keyof SearchMessagesErrors];
+
+export type SearchMessagesResponses = {
+    /**
+     * OK
+     */
+    200: SearchOutBody;
+};
+
+export type SearchMessagesResponse = SearchMessagesResponses[keyof SearchMessagesResponses];
 
 export type GetSetupStatusData = {
     body?: never;

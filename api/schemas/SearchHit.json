@@ -1,0 +1,16 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "cid": {
+      "type": "string"
+    },
+    "message": {
+      "$ref": "#/components/schemas/Message"
+    }
+  },
+  "required": [
+    "cid",
+    "message"
+  ],
+  "type": "object"
+}
