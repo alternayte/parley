@@ -229,3 +229,28 @@ func TestSCN_APP_006_GrantsInAPolicyChannel(t *testing.T) {
 	rf.Server.must(http.StatusOK, "PUT", "/v1/channel-types/review", map[string]any{"config": ct.Config})
 	eveC.must(http.StatusOK, "POST", "/v1/channels/review/m1/stage", map[string]any{"stage": "decided"})
 }
+
+// SCN-SEC-004: the routes that change who sees whom act for the customer's backend only. Legal holds (S4) and
+// notification create (S6) join this list with their routes.
+func TestSCN_SEC_004_ServerOnlyRoutes(t *testing.T) {
+	rf := newReviewFixture(t)
+	eveC := rf.user(t, eve) // the editor: the most trusted member
+	for _, c := range []struct {
+		method, path string
+		body         any
+	}{
+		{"PUT", "/v1/channels/review/m1/members/" + string(rae) + "/party", map[string]any{"party": "editor"}},
+		{"POST", "/v1/channels/review/m1/stage", map[string]any{"stage": "decision"}},
+		{"POST", "/v1/channels/review/m1/policy/upgrade", map[string]any{}},
+		{"GET", "/v1/channels/review/m1/messages?as_user=" + string(rae), nil},
+		{"GET", "/v1/channels/review/m1?as_user=" + string(rae), nil},
+		{"GET", "/v1/search?query=xx&as_user=" + string(rae), nil},
+		{"POST", "/v1/users", map[string]any{"users": []map[string]any{{"id": string(eve), "name": "Eve"}}}},
+		{"PATCH", "/v1/users/" + string(rae), map[string]any{"name": "Rae"}},
+	} {
+		r := eveC.do(c.method, c.path, c.body)
+		if r.Status != http.StatusForbidden {
+			t.Errorf("%s %s with a user token: %d %s", c.method, c.path, r.Status, r.Body)
+		}
+	}
+}
