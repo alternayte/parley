@@ -41,7 +41,8 @@ export interface AppState {
 export interface State {
   acme: AppState;
   other: AppState;
-  operator: { email: string; password: string };
+  /** The operator; cookie is a session from global setup, so specs do not use up the sign-in limit. */
+  operator: { email: string; password: string; cookie: string };
 }
 
 export function state(): State {
@@ -227,19 +228,9 @@ export class ExtraNode {
   }
 }
 
-/** Signs in as the stack operator and returns the session cookie. */
+/** The session cookie of the stack operator, made once by global setup. */
 export async function sessionCookie(): Promise<string> {
-  const { operator } = state();
-  const res = await fetch(node1 + "/auth/sign-in/email", {
-    method: "POST",
-    headers: { Origin: node1, "Content-Type": "application/json" },
-    body: JSON.stringify({ email: operator.email, password: operator.password }),
-  });
-  if (!res.ok) throw new Error(`sign-in failed: ${res.status}`);
-  return res.headers
-    .getSetCookie()
-    .map((c) => c.split(";")[0])
-    .join("; ");
+  return state().operator.cookie;
 }
 
 /** Creates an access token with a dashboard session and returns its secret. */

@@ -46,7 +46,7 @@ export default async function globalSetup(): Promise<void> {
   await server(acme, "POST", "/v1/users", { users: [people.ana, people.ben, people.rae] });
   await server(other, "POST", "/v1/users", { users: [people.mallory] });
 
-  const s: State = { acme, other, operator };
+  const s: State = { acme, other, operator: { ...operator, cookie } };
   mkdirSync(dirname(statePath), { recursive: true });
   writeFileSync(statePath, JSON.stringify(s, null, 2));
 }
