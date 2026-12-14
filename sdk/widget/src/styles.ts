@@ -5,7 +5,7 @@
 // ignores declarations with !important.
 
 const tokens = `
-:where(parley-inbox, parley-channel, parley-launcher) {
+:where(parley-inbox, parley-channel, parley-launcher, parley-notifications) {
   --pl-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --pl-canvas: #F3F4F6; --pl-surface: #FFFFFF; --pl-sunk: #F7F8F9; --pl-ink: #1C2026; --pl-muted: #5F6873; --pl-faint: #8A929C;
   --pl-line: #E2E5E9; --pl-accent: #2F5D8A; --pl-accent-ink: #FFFFFF; --pl-accent-soft: #E7EEF6;
@@ -99,6 +99,24 @@ const rules = `
 .pl-item-p { color: var(--pl-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
 .pl-time { font-size: 12px; color: var(--pl-faint); font-weight: 400; }
 .pl-root .pl-back { display: none; }
+.pl-tabs { display: flex; gap: 2px; padding: 6px 8px; border-bottom-width: 1px; }
+.pl-tabs button { padding: 6px 10px; font-weight: 600; font-size: 13px; color: var(--pl-muted); }
+.pl-tabs button[aria-selected=true] { color: var(--pl-ink); background: var(--pl-sunk); }
+.pl-tabs .pl-badge { height: 18px; min-width: 18px; font-size: 10px; }
+.pl-inbox-ntf { display: flex; flex-direction: column; }
+.pl-ntf-pane { flex: 1; min-height: 0; overflow-y: auto; }
+.pl-ntf { display: flex; flex-direction: column; min-height: 0; }
+.pl-ntf-head { display: flex; align-items: center; gap: var(--pl-space); padding: 8px 16px; border-bottom-width: 1px; }
+.pl-ntf-head h2 { font-size: 15px; font-weight: 600; flex: 1; }
+.pl-ntf-row { position: relative; display: flex; align-items: stretch; border-bottom-width: 1px; }
+.pl-ntf-row .pl-item { border-bottom-width: 0; flex: 1; color: var(--pl-ink); text-decoration: none; }
+.pl-ntf-row[data-read=false] .pl-item-n > span:first-child { color: var(--pl-ink); }
+.pl-ntf-row[data-read=true] .pl-item-n { font-weight: 400; color: var(--pl-muted); }
+.pl-ntf-body { color: var(--pl-muted); font-size: 13px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pl-dot { position: absolute; left: 5px; top: 22px; width: 6px; height: 6px; border-radius: 50%; background: var(--pl-accent); }
+.pl-ntf-del { align-self: center; margin-right: 8px; }
+.pl-av-sys { background: var(--pl-sunk); color: var(--pl-muted); }
+.pl-ntf-more { margin: 8px auto; }
 @container parley (max-width: 640px) {
   .pl-inbox { grid-template-columns: 1fr; }
   .pl-inbox[data-open=true] .pl-list { display: none; }

@@ -5,6 +5,8 @@ import type {
   Event,
   HistoryItem,
   Message,
+  Notification,
+  NotificationPref,
   Participant,
   Problem,
   SeqSkip,
@@ -136,6 +138,7 @@ export class ParleyClient {
     this.#stopped = false;
     const me = await this.#call(api.getMe({ client: this.#api }));
     this.store.setMe(me.user, me.total_unread_count);
+    this.store.setNotificationCounts(me.unseen_notifications, me.unread_notifications);
     await this.queryChannels({ limit: 30 }, true);
     await new Promise<void>((resolve, reject) => this.#open(resolve, reject));
   }
@@ -377,6 +380,54 @@ export class ParleyClient {
     await this.#call(api.unblock({ client: this.#api, query: { user_id: userId } }));
   }
 
+  /**
+   * Loads a page of the user's notifications, newest first. Without a cursor the page replaces the list in the store;
+   * with the cursor of the store it adds the next page. It also reads the inbox counts.
+   */
+  async loadNotifications(q: { category?: string; unread?: boolean; cursor?: string; limit?: number } = {}): Promise<Notification[]> {
+    const [page, inbox] = await Promise.all([
+      this.#call(api.listNotifications({ client: this.#api, query: q })),
+      q.cursor ? undefined : this.#call(api.getMe({ client: this.#api })),
+    ]);
+    this.store.setNotifications(page.notifications ?? [], page.next || undefined, Boolean(q.cursor));
+    if (inbox) this.store.setNotificationCounts(inbox.unseen_notifications, inbox.unread_notifications);
+    return page.notifications ?? [];
+  }
+
+  /** Marks notifications read: the given IDs, or every notification of the user. */
+  async markNotificationsRead(ids: string[] | "all"): Promise<void> {
+    const body = ids === "all" ? { all: true } : { ids };
+    await this.#call(api.markNotificationsRead({ client: this.#api, body }));
+    if (ids === "all") this.store.readNotification(undefined);
+    else for (const id of ids) this.store.readNotification(id);
+  }
+
+  /** Marks notifications seen, for example when the user opens the list. They stay unread. */
+  async markNotificationsSeen(ids: string[] | "all" = "all"): Promise<void> {
+    const body = ids === "all" ? { all: true } : { ids };
+    await this.#call(api.markNotificationsSeen({ client: this.#api, body }));
+    if (ids === "all") this.store.seeNotifications();
+    else {
+      const me = await this.#call(api.getMe({ client: this.#api }));
+      this.store.setNotificationCounts(me.unseen_notifications, me.unread_notifications);
+    }
+  }
+
+  async deleteNotification(id: string): Promise<void> {
+    await this.#call(api.deleteNotification({ client: this.#api, path: { notification_id: id } }));
+    this.store.removeNotification(id);
+  }
+
+  /** The user's stored notification preferences. A category that the list does not name has every channel on. */
+  async getNotificationPreferences(): Promise<NotificationPref[]> {
+    return (await this.#call(api.getNotificationPreferences({ client: this.#api }))).preferences ?? [];
+  }
+
+  /** Stores preferences for the listed categories. Use the category "messages" for chat message push and email. */
+  async setNotificationPreferences(preferences: NotificationPref[]): Promise<NotificationPref[]> {
+    return (await this.#call(api.setNotificationPreferences({ client: this.#api, body: { preferences } }))).preferences ?? [];
+  }
+
   async #refreshTotal(): Promise<void> {
     const me = await this.#call(api.getMe({ client: this.#api }));
     this.store.setTotalUnread(me.total_unread_count);
@@ -576,6 +627,15 @@ export class ParleyClient {
       case "typing.stop":
         if (e.cid && e.user) this.store.setTyping(e.cid, e.user, e.parent_id ?? "", frame.type === "typing.start");
         break;
+      case "notification.new":
+        if (e.notification) this.store.addNotification(e.notification);
+        break;
+      case "notification.read":
+        this.store.readNotification(e.all ? undefined : e.notification_id);
+        break;
+      case "notification.deleted":
+        if (e.notification_id) this.store.removeNotification(e.notification_id);
+        break;
       case "token.expiring":
         try {
           this.#token = await this.#o.tokenProvider();
@@ -652,6 +712,7 @@ export class ParleyClient {
     try {
       const me = await this.#call(api.getMe({ client: this.#api }));
       this.store.setTotalUnread(me.total_unread_count);
+      this.store.setNotificationCounts(me.unseen_notifications, me.unread_notifications);
     } catch (err) {
       this.#o.onError?.(err);
     }

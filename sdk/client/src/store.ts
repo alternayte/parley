@@ -1,4 +1,4 @@
-import type { Channel, ChannelItem, Member, Membership, Message, Participant } from "./gen/types.gen.ts";
+import type { Channel, ChannelItem, Member, Membership, Message, Notification, Participant } from "./gen/types.gen.ts";
 
 /** A message in the store. A pending message has no seq yet; a failed one stopped retrying. */
 export type StoredMessage = Message & { status: "sent" | "pending" | "failed" };
@@ -22,9 +22,19 @@ export interface ChannelState {
   typing: Map<string, { user: Participant; parentId: string }>;
 }
 
+/** The in-app notifications that this client knows, newest first, and the inbox counts. */
+export interface NotificationState {
+  items: Notification[];
+  /** The cursor of the next page, if the server has more. */
+  next?: string;
+  unseen: number;
+  unread: number;
+}
+
 export interface StoreSnapshot {
   me?: Participant;
   totalUnread: number;
+  notifications: NotificationState;
   channels: ReadonlyMap<string, ChannelState>;
   /** Channel IDs in list order: newest activity first. */
   order: readonly string[];
@@ -38,6 +48,7 @@ export class Store {
   #order: string[] = [];
   #me?: Participant;
   #totalUnread = 0;
+  #notifications: NotificationState = { items: [], unseen: 0, unread: 0 };
   #listeners = new Set<Listener>();
   #scheduled = false;
 
@@ -48,7 +59,13 @@ export class Store {
   }
 
   snapshot(): StoreSnapshot {
-    return { me: this.#me, totalUnread: this.#totalUnread, channels: this.#channels, order: this.#order };
+    return {
+      me: this.#me,
+      totalUnread: this.#totalUnread,
+      notifications: this.#notifications,
+      channels: this.#channels,
+      order: this.#order,
+    };
   }
 
   channel(cid: string): ChannelState | undefined {
@@ -63,6 +80,66 @@ export class Store {
 
   setTotalUnread(n: number): void {
     this.#totalUnread = n;
+    this.#emit();
+  }
+
+  /** Sets the inbox counts of notifications. */
+  setNotificationCounts(unseen: number, unread: number): void {
+    this.#notifications = { ...this.#notifications, unseen, unread };
+    this.#emit();
+  }
+
+  /** Puts a page of notifications in the list: the first page replaces it, a later page adds to its end. */
+  setNotifications(items: Notification[], next: string | undefined, append: boolean): void {
+    const known = append ? this.#notifications.items : [];
+    const seen = new Set(known.map((n) => n.id));
+    this.#notifications = { ...this.#notifications, items: [...known, ...items.filter((n) => !seen.has(n.id))], next };
+    this.#emit();
+  }
+
+  /** Adds a new notification at the top. */
+  addNotification(n: Notification): void {
+    if (this.#notifications.items.some((x) => x.id === n.id)) return;
+    const st = this.#notifications;
+    this.#notifications = { ...st, items: [n, ...st.items], unseen: st.unseen + 1, unread: st.unread + 1 };
+    this.#emit();
+  }
+
+  /** Marks one notification read, or all of them when id is undefined. */
+  readNotification(id: string | undefined, at = new Date().toISOString()): void {
+    const st = this.#notifications;
+    let changed = 0;
+    const items = st.items.map((n) => {
+      if ((id === undefined || n.id === id) && !n.read_at) {
+        changed++;
+        return { ...n, read_at: at, seen_at: n.seen_at ?? at };
+      }
+      return n;
+    });
+    const unread = id === undefined ? 0 : Math.max(0, st.unread - changed);
+    const unseen = id === undefined ? 0 : Math.min(st.unseen, unread);
+    this.#notifications = { ...st, items, unread, unseen };
+    this.#emit();
+  }
+
+  /** Marks every notification seen: the unseen count becomes 0. */
+  seeNotifications(at = new Date().toISOString()): void {
+    const st = this.#notifications;
+    this.#notifications = { ...st, items: st.items.map((n) => (n.seen_at ? n : { ...n, seen_at: at })), unseen: 0 };
+    this.#emit();
+  }
+
+  /** Removes a notification. */
+  removeNotification(id: string): void {
+    const st = this.#notifications;
+    const gone = st.items.find((n) => n.id === id);
+    if (!gone) return;
+    this.#notifications = {
+      ...st,
+      items: st.items.filter((n) => n.id !== id),
+      unread: gone.read_at ? st.unread : Math.max(0, st.unread - 1),
+      unseen: gone.read_at || gone.seen_at ? st.unseen : Math.max(0, st.unseen - 1),
+    };
     this.#emit();
   }
 

@@ -1,8 +1,8 @@
-import { Store, type ChannelItem, type Message, type ParleyClient } from "@parley/client";
+import { Store, type ChannelItem, type Message, type Notification, type ParleyClient } from "@parley/client";
 import { act, render, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
-import { ParleyProvider, useChannel, useChannels, useInbox, useMessages, useThread, useTyping } from "../src/index.ts";
+import { ParleyProvider, useChannel, useChannels, useInbox, useMessages, useNotifications, useThread, useTyping } from "../src/index.ts";
 
 const ana = { id: "ana", name: "Ana", level: "full" as const };
 const ben = { id: "ben", name: "Ben", level: "full" as const };
@@ -28,6 +28,10 @@ function message(seq: number, text: string, extra: Partial<Message> = {}): Messa
     updated_at: at,
     ...extra,
   } as Message;
+}
+
+function notification(id: string, title: string): Notification {
+  return { id, category: "billing", title, body: "", data: {}, created_at: "2026-01-01T00:00:00Z", expires_at: "2026-04-01T00:00:00Z" };
 }
 
 function item(cid: string, lastSeq: number): ChannelItem {
@@ -86,6 +90,15 @@ function fakeClient() {
       const list = history.filter((m) => m.parent_id === parentId);
       for (const m of list) store.applyMessage(m.cid, m, false);
       return list;
+    },
+    async loadNotifications() {
+      store.setNotifications([notification("n1", "First")], undefined, false);
+      store.setNotificationCounts(1, 1);
+      return [];
+    },
+    async markNotificationsRead(ids: string[] | "all") {
+      if (ids === "all") store.readNotification(undefined);
+      else for (const id of ids) store.readNotification(id);
     },
     sendMessage(cid: string, input: { text?: string; parent_id?: string }) {
       sent.push({ cid, ...input });
@@ -180,5 +193,20 @@ describe("@parley/react", () => {
       setState("reconnecting");
     });
     await waitFor(() => expect(view.getByTestId("b").textContent).toBe("Ana 3 reconnecting"));
+  });
+
+  it("SCN-UX-004 useNotifications loads notifications and updates on notification events", async () => {
+    const { client, store } = fakeClient();
+    const { result } = renderHook(() => useNotifications(), { wrapper: wrapper(client) });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.notifications.map((n) => n.title)).toEqual(["First"]);
+    expect(result.current.unseen).toBe(1);
+    act(() => store.addNotification(notification("n2", "Second")));
+    await waitFor(() => expect(result.current.notifications.map((n) => n.title)).toEqual(["Second", "First"]));
+    expect(result.current.unread).toBe(2);
+    await act(() => result.current.markRead(["n2"]));
+    expect(result.current.unread).toBe(1);
+    act(() => store.removeNotification("n1"));
+    await waitFor(() => expect(result.current.notifications.map((n) => n.id)).toEqual(["n2"]));
   });
 });

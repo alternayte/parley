@@ -5,6 +5,7 @@ import { injectStyles } from "./styles.ts";
 import { ChannelView } from "./ui/Channel.tsx";
 import { Inbox } from "./ui/Inbox.tsx";
 import { Launcher } from "./ui/Launcher.tsx";
+import { NotificationList } from "./ui/Notifications.tsx";
 import { NotReady, Root } from "./ui/Root.tsx";
 
 /** A light-DOM custom element that renders a Preact view when Parley.init has a client. */
@@ -61,6 +62,12 @@ export class ParleyLauncher extends ParleyElement {
   }
 }
 
+export class ParleyNotifications extends ParleyElement {
+  view(client: ParleyClient): ComponentChild {
+    return h(NotificationList, { client });
+  }
+}
+
 /** Registers the custom elements once. */
 export function defineElements(): void {
   if (typeof customElements === "undefined") return;
@@ -68,6 +75,7 @@ export function defineElements(): void {
     ["parley-inbox", ParleyInbox],
     ["parley-channel", ParleyChannel],
     ["parley-launcher", ParleyLauncher],
+    ["parley-notifications", ParleyNotifications],
   ];
   for (const [name, ctor] of defs) if (!customElements.get(name)) customElements.define(name, ctor);
 }

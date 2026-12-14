@@ -1136,6 +1136,14 @@ export type MeOutBody = {
      */
     readonly $schema?: string;
     total_unread_count: number;
+    /**
+     * Notifications that are not read
+     */
+    unread_notifications: number;
+    /**
+     * Notifications that are not seen and not read
+     */
+    unseen_notifications: number;
     user: Participant;
 };
 
@@ -2851,6 +2859,14 @@ export type JwksTestInBodyWritable = {
 
 export type MeOutBodyWritable = {
     total_unread_count: number;
+    /**
+     * Notifications that are not read
+     */
+    unread_notifications: number;
+    /**
+     * Notifications that are not seen and not read
+     */
+    unseen_notifications: number;
     user: ParticipantWritable;
 };
 

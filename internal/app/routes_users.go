@@ -11,6 +11,7 @@ import (
 	"github.com/alternayte/parley/internal/channels"
 	"github.com/alternayte/parley/internal/disclosure"
 	"github.com/alternayte/parley/internal/ids"
+	"github.com/alternayte/parley/internal/notifications"
 	"github.com/alternayte/parley/internal/users"
 )
 
@@ -123,8 +124,10 @@ type updateUserIn struct {
 
 type meOut struct {
 	Body struct {
-		User        disclosure.ParticipantRef `json:"user"`
-		TotalUnread int                       `json:"total_unread_count"`
+		User                disclosure.ParticipantRef `json:"user"`
+		TotalUnread         int                       `json:"total_unread_count"`
+		UnseenNotifications int                       `json:"unseen_notifications" doc:"Notifications that are not seen and not read"`
+		UnreadNotifications int                       `json:"unread_notifications" doc:"Notifications that are not read"`
 	}
 }
 
@@ -231,7 +234,10 @@ func (s *Server) userRoutes(api huma.API) {
 			out.Body.User = disclosure.ResolveApp(channels.Profile(c.User))
 			err := s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
 				var err error
-				out.Body.TotalUnread, _, err = unreadTotal(ctx, c)
+				if out.Body.TotalUnread, _, err = unreadTotal(ctx, c); err != nil {
+					return err
+				}
+				out.Body.UnseenNotifications, out.Body.UnreadNotifications, err = notifications.Counts(ctx, c.App.ID(), c.UserID)
 				return err
 			})
 			return out, err

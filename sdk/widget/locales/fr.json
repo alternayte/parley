@@ -63,5 +63,16 @@
   "nameGuard.warn": "Ce texte peut identifier un participant dont l'identité est cachée aux autres.",
   "nameGuard.blocked": "Ce texte peut identifier un participant dont l'identité est cachée aux autres. La règle de cette conversation ne le permet pas.",
   "nameGuard.send": "Envoyer quand même",
-  "nameGuard.edit": "Modifier le message"
+  "nameGuard.edit": "Modifier le message",
+  "inbox.tabs": "Boîte de réception",
+  "tabs.chats": "Discussions",
+  "tabs.notifications": "Notifications",
+  "notifications.label": "Notifications",
+  "notifications.empty": "Aucune notification",
+  "notifications.readAll": "Tout marquer comme lu",
+  "notifications.delete": "Supprimer la notification {title}",
+  "notifications.more": "Charger plus de notifications",
+  "notifications.unread": "Non lue",
+  "notifications.new": "{n} nouvelles",
+  "launcher.badge": "{n} messages non lus, {m} nouvelles notifications"
 }

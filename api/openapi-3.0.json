@@ -2900,13 +2900,25 @@
             "format": "int64",
             "type": "integer"
           },
+          "unread_notifications": {
+            "description": "Notifications that are not read",
+            "format": "int64",
+            "type": "integer"
+          },
+          "unseen_notifications": {
+            "description": "Notifications that are not seen and not read",
+            "format": "int64",
+            "type": "integer"
+          },
           "user": {
             "$ref": "#/components/schemas/Participant"
           }
         },
         "required": [
           "user",
-          "total_unread_count"
+          "total_unread_count",
+          "unseen_notifications",
+          "unread_notifications"
         ],
         "type": "object"
       },

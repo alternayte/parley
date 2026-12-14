@@ -63,5 +63,16 @@
   "nameGuard.warn": "This text may identify a participant whose identity is hidden from others.",
   "nameGuard.blocked": "This text may identify a participant whose identity is hidden from others. The policy of this conversation does not allow it.",
   "nameGuard.send": "Send anyway",
-  "nameGuard.edit": "Edit the message"
+  "nameGuard.edit": "Edit the message",
+  "inbox.tabs": "Inbox",
+  "tabs.chats": "Chats",
+  "tabs.notifications": "Notifications",
+  "notifications.label": "Notifications",
+  "notifications.empty": "No notifications",
+  "notifications.readAll": "Mark all as read",
+  "notifications.delete": "Remove the notification {title}",
+  "notifications.more": "Load more notifications",
+  "notifications.unread": "Not read",
+  "notifications.new": "{n} new",
+  "launcher.badge": "{n} unread messages, {m} new notifications"
 }

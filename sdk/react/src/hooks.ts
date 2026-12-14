@@ -1,4 +1,4 @@
-import type { ChannelState, ConnectionState, Participant, StoreSnapshot, StoredMessage } from "@parley/client";
+import type { ChannelState, ConnectionState, Notification, Participant, StoreSnapshot, StoredMessage } from "@parley/client";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useParley } from "./context.ts";
 
@@ -163,4 +163,54 @@ export function useInbox(): InboxState {
     return client.onState(setConnection);
   }, [client]);
   return { me: snap.me, totalUnread: snap.totalUnread, connection };
+}
+
+export interface NotificationsState {
+  /** The loaded notifications, newest first. */
+  notifications: Notification[];
+  unseen: number;
+  unread: number;
+  loading: boolean;
+  error?: unknown;
+  /** Loads the next page, when the server has one. */
+  loadMore?: () => Promise<void>;
+  markRead: (ids: string[] | "all") => Promise<void>;
+  markSeen: () => Promise<void>;
+  remove: (id: string) => Promise<void>;
+}
+
+/** The user's in-app notifications. It loads the first page and follows notification events. */
+export function useNotifications(q: { category?: string; unread?: boolean } = {}): NotificationsState {
+  const client = useParley();
+  const snap = useSnapshot();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<unknown>();
+  const { category, unread } = q;
+  useEffect(() => {
+    let live = true;
+    setLoading(true);
+    client
+      .loadNotifications({ category, unread, limit: 30 })
+      .catch((err) => live && setError(err))
+      .finally(() => live && setLoading(false));
+    return () => {
+      live = false;
+    };
+  }, [client, category, unread]);
+  const st = snap.notifications;
+  const next = st.next;
+  const loadMore = useCallback(async () => {
+    if (next) await client.loadNotifications({ category, unread, cursor: next, limit: 30 });
+  }, [client, category, unread, next]);
+  return {
+    notifications: st.items,
+    unseen: st.unseen,
+    unread: st.unread,
+    loading,
+    error,
+    loadMore: next ? loadMore : undefined,
+    markRead: (ids) => client.markNotificationsRead(ids),
+    markSeen: () => client.markNotificationsSeen("all"),
+    remove: (id) => client.deleteNotification(id),
+  };
 }

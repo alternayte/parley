@@ -12,7 +12,10 @@
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist", "LICENSE"],
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
   "sideEffects": false,
   "scripts": {
     "build": "bun build src/index.ts --outdir dist --format esm --target browser --external react --external @parley/client --sourcemap=linked && tsc -p tsconfig.build.json",
