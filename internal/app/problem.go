@@ -108,6 +108,7 @@ var Codes = map[string]struct {
 	"quote_audience":            {409, "A restricted message cannot be quoted here", "Quote the message only in a message with the same audience."},
 	"scrub_refused":             {415, "The file cannot be cleaned of its metadata", "Remove the parts that the detail names, or upload another file type."},
 	"hook_rejected":             {422, "The before-send hook refused the message", "Change the message as the detail says, or ask the app owner why the hook refuses it."},
+	"too_many_devices":          {400, "The user has the most devices it may have", "Remove a device that the user no longer uses, then register the new one."},
 	"too_many_webhooks":         {409, "The app has the most webhooks it may have", "Delete a webhook you no longer use, or send more event types to one webhook."},
 	"authorization_pending":     {400, "The login waits for approval", "Approve the code in the dashboard page that parley login printed, then poll again after the interval."},
 	"slow_down":                 {400, "The CLI polls too fast", "Wait 5 seconds more between polls."},
@@ -314,6 +315,10 @@ func toProblem(err error) error {
 		return NewProblem("not_found", err.Error(), "")
 	case errors.Is(err, delivery.ErrInvalidWebhook):
 		return NewProblem("validation_failed", err.Error(), "")
+	case errors.Is(err, users.ErrTooManyDevices):
+		return NewProblem("too_many_devices", err.Error(), "")
+	case errors.Is(err, users.ErrDeviceNotFound):
+		return NewProblem("not_found", err.Error(), "device_id")
 	case errors.Is(err, notifications.ErrNotFound):
 		return NewProblem("not_found", err.Error(), "notification_id")
 	case errors.Is(err, notifications.ErrInvalid):

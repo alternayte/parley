@@ -113,6 +113,13 @@ const (
 	DefinitionServerViewHandles DefinitionServerView = "handles"
 )
 
+// Defines values for DeviceRegistrationKind.
+const (
+	DeviceRegistrationKindApns    DeviceRegistrationKind = "apns"
+	DeviceRegistrationKindFcm     DeviceRegistrationKind = "fcm"
+	DeviceRegistrationKindWebpush DeviceRegistrationKind = "webpush"
+)
+
 // Defines values for DeviceRequestViewStatus.
 const (
 	DeviceRequestViewStatusApproved DeviceRequestViewStatus = "approved"
@@ -124,6 +131,13 @@ const (
 // Defines values for DeviceTokenTokenType.
 const (
 	DeviceTokenTokenTypeBearer DeviceTokenTokenType = "Bearer"
+)
+
+// Defines values for DeviceViewKind.
+const (
+	DeviceViewKindApns    DeviceViewKind = "apns"
+	DeviceViewKindFcm     DeviceViewKind = "fcm"
+	DeviceViewKindWebpush DeviceViewKind = "webpush"
 )
 
 // Defines values for ErasureViewMode.
@@ -1035,6 +1049,30 @@ type DeviceDecideInBody struct {
 	Scopes *[]string `json:"scopes"`
 }
 
+// DeviceList defines model for DeviceList.
+type DeviceList struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema  *string       `json:"$schema,omitempty"`
+	Devices *[]DeviceView `json:"devices"`
+}
+
+// DeviceRegistration defines model for DeviceRegistration.
+type DeviceRegistration struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string                `json:"$schema,omitempty"`
+	Kind   DeviceRegistrationKind `json:"kind"`
+
+	// ProviderName The push provider of the app to use, when the app has more than one of this kind
+	ProviderName *string              `json:"provider_name,omitempty"`
+	Subscription *WebPushSubscription `json:"subscription,omitempty"`
+
+	// Token The APNs device token or the FCM registration token
+	Token *string `json:"token,omitempty"`
+}
+
+// DeviceRegistrationKind defines model for DeviceRegistration.Kind.
+type DeviceRegistrationKind string
+
 // DeviceRequestView defines model for DeviceRequestView.
 type DeviceRequestView struct {
 	// Schema A URL to the JSON Schema for this object.
@@ -1067,6 +1105,20 @@ type DeviceTokenInBody struct {
 	Schema     *string `json:"$schema,omitempty"`
 	DeviceCode string  `json:"device_code"`
 }
+
+// DeviceView defines model for DeviceView.
+type DeviceView struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema       *string        `json:"$schema,omitempty"`
+	CreatedAt    time.Time      `json:"created_at"`
+	Id           string         `json:"id"`
+	Kind         DeviceViewKind `json:"kind"`
+	ProviderName *string        `json:"provider_name,omitempty"`
+	TokenLast4   string         `json:"token_last4"`
+}
+
+// DeviceViewKind defines model for DeviceView.Kind.
+type DeviceViewKind string
 
 // Diagnosis defines model for Diagnosis.
 type Diagnosis struct {
@@ -1540,9 +1592,15 @@ type LogEntryStatus string
 // MeOutBody defines model for MeOutBody.
 type MeOutBody struct {
 	// Schema A URL to the JSON Schema for this object.
-	Schema           *string     `json:"$schema,omitempty"`
-	TotalUnreadCount int64       `json:"total_unread_count"`
-	User             Participant `json:"user"`
+	Schema           *string `json:"$schema,omitempty"`
+	TotalUnreadCount int64   `json:"total_unread_count"`
+
+	// UnreadNotifications Notifications that are not read
+	UnreadNotifications int64 `json:"unread_notifications"`
+
+	// UnseenNotifications Notifications that are not seen and not read
+	UnseenNotifications int64       `json:"unseen_notifications"`
+	User                Participant `json:"user"`
 }
 
 // Member defines model for Member.
@@ -2474,6 +2532,18 @@ type VersionsOutBody struct {
 	Versions *[]PolicyVersionSummary `json:"versions"`
 }
 
+// WebPushSubscription defines model for WebPushSubscription.
+type WebPushSubscription struct {
+	Endpoint string                        `json:"endpoint"`
+	Keys     WebPushSubscriptionKeysStruct `json:"keys"`
+}
+
+// WebPushSubscriptionKeysStruct defines model for WebPushSubscriptionKeysStruct.
+type WebPushSubscriptionKeysStruct struct {
+	Auth   string `json:"auth"`
+	P256dh string `json:"p256dh"`
+}
+
 // Webhook defines model for Webhook.
 type Webhook struct {
 	// Disclosure Default full
@@ -3005,6 +3075,9 @@ type DecideDeviceLoginJSONRequestBody = DeviceDecideInBody
 // PollDeviceLoginJSONRequestBody defines body for PollDeviceLogin for application/json ContentType.
 type PollDeviceLoginJSONRequestBody = DeviceTokenInBody
 
+// RegisterDeviceJSONRequestBody defines body for RegisterDevice for application/json ContentType.
+type RegisterDeviceJSONRequestBody = DeviceRegistration
+
 // UpdateMessageJSONRequestBody defines body for UpdateMessage for application/json ContentType.
 type UpdateMessageJSONRequestBody = EditInBody
 
@@ -3498,6 +3571,17 @@ type ClientInterface interface {
 	PollDeviceLoginWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	PollDeviceLogin(ctx context.Context, body PollDeviceLoginJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListDevices request
+	ListDevices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RegisterDeviceWithBody request with any body
+	RegisterDeviceWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	RegisterDevice(ctx context.Context, body RegisterDeviceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveDevice request
+	RemoveDevice(ctx context.Context, deviceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListErasureRequests request
 	ListErasureRequests(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5339,6 +5423,54 @@ func (c *Client) PollDeviceLoginWithBody(ctx context.Context, contentType string
 
 func (c *Client) PollDeviceLogin(ctx context.Context, body PollDeviceLoginJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPollDeviceLoginRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListDevices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDevicesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) RegisterDeviceWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRegisterDeviceRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) RegisterDevice(ctx context.Context, body RegisterDeviceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRegisterDeviceRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) RemoveDevice(ctx context.Context, deviceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveDeviceRequest(c.Server, deviceId)
 	if err != nil {
 		return nil, err
 	}
@@ -10186,6 +10318,107 @@ func NewPollDeviceLoginRequestWithBody(server string, contentType string, body i
 	return req, nil
 }
 
+// NewListDevicesRequest generates requests for ListDevices
+func NewListDevicesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/devices")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRegisterDeviceRequest calls the generic RegisterDevice builder with application/json body
+func NewRegisterDeviceRequest(server string, body RegisterDeviceJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRegisterDeviceRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewRegisterDeviceRequestWithBody generates requests for RegisterDevice with any type of body
+func NewRegisterDeviceRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/devices")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRemoveDeviceRequest generates requests for RemoveDevice
+func NewRemoveDeviceRequest(server string, deviceId openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "device_id", runtime.ParamLocationPath, deviceId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/devices/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListErasureRequestsRequest generates requests for ListErasureRequests
 func NewListErasureRequestsRequest(server string) (*http.Request, error) {
 	var err error
@@ -13193,6 +13426,17 @@ type ClientWithResponsesInterface interface {
 
 	PollDeviceLoginWithResponse(ctx context.Context, body PollDeviceLoginJSONRequestBody, reqEditors ...RequestEditorFn) (*PollDeviceLoginResponse, error)
 
+	// ListDevicesWithResponse request
+	ListDevicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListDevicesResponse, error)
+
+	// RegisterDeviceWithBodyWithResponse request with any body
+	RegisterDeviceWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RegisterDeviceResponse, error)
+
+	RegisterDeviceWithResponse(ctx context.Context, body RegisterDeviceJSONRequestBody, reqEditors ...RequestEditorFn) (*RegisterDeviceResponse, error)
+
+	// RemoveDeviceWithResponse request
+	RemoveDeviceWithResponse(ctx context.Context, deviceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*RemoveDeviceResponse, error)
+
 	// ListErasureRequestsWithResponse request
 	ListErasureRequestsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListErasureRequestsResponse, error)
 
@@ -15485,6 +15729,74 @@ func (r PollDeviceLoginResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r PollDeviceLoginResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type ListDevicesResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *DeviceList
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDevicesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDevicesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type RegisterDeviceResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON201                       *DeviceView
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r RegisterDeviceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RegisterDeviceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type RemoveDeviceResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveDeviceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveDeviceResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -18011,6 +18323,41 @@ func (c *ClientWithResponses) PollDeviceLoginWithResponse(ctx context.Context, b
 		return nil, err
 	}
 	return ParsePollDeviceLoginResponse(rsp)
+}
+
+// ListDevicesWithResponse request returning *ListDevicesResponse
+func (c *ClientWithResponses) ListDevicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListDevicesResponse, error) {
+	rsp, err := c.ListDevices(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDevicesResponse(rsp)
+}
+
+// RegisterDeviceWithBodyWithResponse request with arbitrary body returning *RegisterDeviceResponse
+func (c *ClientWithResponses) RegisterDeviceWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RegisterDeviceResponse, error) {
+	rsp, err := c.RegisterDeviceWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRegisterDeviceResponse(rsp)
+}
+
+func (c *ClientWithResponses) RegisterDeviceWithResponse(ctx context.Context, body RegisterDeviceJSONRequestBody, reqEditors ...RequestEditorFn) (*RegisterDeviceResponse, error) {
+	rsp, err := c.RegisterDevice(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRegisterDeviceResponse(rsp)
+}
+
+// RemoveDeviceWithResponse request returning *RemoveDeviceResponse
+func (c *ClientWithResponses) RemoveDeviceWithResponse(ctx context.Context, deviceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*RemoveDeviceResponse, error) {
+	rsp, err := c.RemoveDevice(ctx, deviceId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveDeviceResponse(rsp)
 }
 
 // ListErasureRequestsWithResponse request returning *ListErasureRequestsResponse
@@ -21848,6 +22195,98 @@ func ParsePollDeviceLoginResponse(rsp *http.Response) (*PollDeviceLoginResponse,
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListDevicesResponse parses an HTTP response from a ListDevicesWithResponse call
+func ParseListDevicesResponse(rsp *http.Response) (*ListDevicesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDevicesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeviceList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRegisterDeviceResponse parses an HTTP response from a RegisterDeviceWithResponse call
+func ParseRegisterDeviceResponse(rsp *http.Response) (*RegisterDeviceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RegisterDeviceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest DeviceView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveDeviceResponse parses an HTTP response from a RemoveDeviceWithResponse call
+func ParseRemoveDeviceResponse(rsp *http.Response) (*RemoveDeviceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveDeviceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Problem
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {

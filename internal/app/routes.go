@@ -74,6 +74,7 @@ func (s *Server) routes(api huma.API) {
 	s.searchRoutes(api)
 	s.webhookRoutes(api)
 	s.notificationRoutes(api)
+	s.pushDeviceRoutes(api)
 	s.hookRoutes(api)
 	s.instanceRoutes(api)
 	s.tokenRoutes(api)

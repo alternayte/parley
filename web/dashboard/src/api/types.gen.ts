@@ -620,6 +620,34 @@ export type DeviceDecideInBody = {
     scopes?: Array<string> | null;
 };
 
+export type DeviceList = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    devices: Array<DeviceView> | null;
+};
+
+export type DeviceRegistration = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    kind: 'apns' | 'fcm' | 'webpush';
+    /**
+     * The push provider of the app to use, when the app has more than one of this kind
+     */
+    provider_name?: string;
+    /**
+     * Web Push only: the browser's push subscription
+     */
+    subscription?: WebPushSubscription;
+    /**
+     * The APNs device token or the FCM registration token
+     */
+    token?: string;
+};
+
 export type DeviceRequestView = {
     /**
      * A URL to the JSON Schema for this object.
@@ -648,6 +676,18 @@ export type DeviceTokenInBody = {
      */
     readonly $schema?: string;
     device_code: string;
+};
+
+export type DeviceView = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    created_at: string;
+    id: string;
+    kind: 'apns' | 'fcm' | 'webpush';
+    provider_name?: string;
+    token_last4: string;
 };
 
 export type Diagnosis = {
@@ -2098,6 +2138,16 @@ export type VersionsOutBody = {
     versions: Array<PolicyVersionSummary> | null;
 };
 
+export type WebPushSubscription = {
+    endpoint: string;
+    keys: WebPushSubscriptionKeysStruct;
+};
+
+export type WebPushSubscriptionKeysStruct = {
+    auth: string;
+    p256dh: string;
+};
+
 export type Webhook = {
     /**
      * Default full
@@ -2558,6 +2608,26 @@ export type DeviceDecideInBodyWritable = {
     scopes?: Array<string> | null;
 };
 
+export type DeviceListWritable = {
+    devices: Array<DeviceViewWritable> | null;
+};
+
+export type DeviceRegistrationWritable = {
+    kind: 'apns' | 'fcm' | 'webpush';
+    /**
+     * The push provider of the app to use, when the app has more than one of this kind
+     */
+    provider_name?: string;
+    /**
+     * Web Push only: the browser's push subscription
+     */
+    subscription?: WebPushSubscription;
+    /**
+     * The APNs device token or the FCM registration token
+     */
+    token?: string;
+};
+
 export type DeviceRequestViewWritable = {
     client_name: string;
     created_at: string;
@@ -2574,6 +2644,14 @@ export type DeviceTokenWritable = {
 
 export type DeviceTokenInBodyWritable = {
     device_code: string;
+};
+
+export type DeviceViewWritable = {
+    created_at: string;
+    id: string;
+    kind: 'apns' | 'fcm' | 'webpush';
+    provider_name?: string;
+    token_last4: string;
 };
 
 export type DiagnosisWritable = {
@@ -6091,6 +6169,83 @@ export type PollDeviceLoginResponses = {
 };
 
 export type PollDeviceLoginResponse = PollDeviceLoginResponses[keyof PollDeviceLoginResponses];
+
+export type ListDevicesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/devices';
+};
+
+export type ListDevicesErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ListDevicesError = ListDevicesErrors[keyof ListDevicesErrors];
+
+export type ListDevicesResponses = {
+    /**
+     * OK
+     */
+    200: DeviceList;
+};
+
+export type ListDevicesResponse = ListDevicesResponses[keyof ListDevicesResponses];
+
+export type RegisterDeviceData = {
+    body: DeviceRegistrationWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/devices';
+};
+
+export type RegisterDeviceErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type RegisterDeviceError = RegisterDeviceErrors[keyof RegisterDeviceErrors];
+
+export type RegisterDeviceResponses = {
+    /**
+     * Created
+     */
+    201: DeviceView;
+};
+
+export type RegisterDeviceResponse = RegisterDeviceResponses[keyof RegisterDeviceResponses];
+
+export type RemoveDeviceData = {
+    body?: never;
+    path: {
+        device_id: string;
+    };
+    query?: never;
+    url: '/v1/devices/{device_id}';
+};
+
+export type RemoveDeviceErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type RemoveDeviceError = RemoveDeviceErrors[keyof RemoveDeviceErrors];
+
+export type RemoveDeviceResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type RemoveDeviceResponse = RemoveDeviceResponses[keyof RemoveDeviceResponses];
 
 export type ListErasureRequestsData = {
     body?: never;

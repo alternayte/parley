@@ -1,0 +1,18 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "endpoint": {
+      "format": "uri",
+      "maxLength": 2048,
+      "type": "string"
+    },
+    "keys": {
+      "$ref": "#/components/schemas/WebPushSubscriptionKeysStruct"
+    }
+  },
+  "required": [
+    "endpoint",
+    "keys"
+  ],
+  "type": "object"
+}

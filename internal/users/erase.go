@@ -47,7 +47,8 @@ func HeldUsers(ctx context.Context, appID uuid.UUID, list []ids.UserID) (map[ids
 	return out, rows.Err()
 }
 
-// Remove deletes a user's profile, blocks, mutes, contacts and presence rows in both directions (§16 hard delete).
+// Remove deletes a user's profile, devices, blocks, mutes, contacts and presence rows in both directions (§16 hard
+// delete).
 func Remove(ctx context.Context, appID uuid.UUID, id ids.UserID) error {
 	tx := drel.MustFromContext(ctx)
 	for _, q := range []string{
@@ -55,6 +56,7 @@ func Remove(ctx context.Context, appID uuid.UUID, id ids.UserID) error {
 		`DELETE FROM mutes WHERE app_id = $1 AND (user_id = $2 OR target_user_id = $2)`,
 		`DELETE FROM user_contacts WHERE app_id = $1 AND (user_id = $2 OR contact_id = $2)`,
 		`DELETE FROM presence WHERE app_id = $1 AND user_id = $2`,
+		`DELETE FROM devices WHERE app_id = $1 AND user_id = $2`,
 		`DELETE FROM users WHERE app_id = $1 AND id = $2`,
 	} {
 		if _, err := tx.Exec(ctx, q, appID, string(id)); err != nil {
@@ -65,12 +67,15 @@ func Remove(ctx context.Context, appID uuid.UUID, id ids.UserID) error {
 }
 
 // Anonymize replaces a user by a tombstone user "Deleted user" with the ID tombstone, in the profile, blocks,
-// mutes, contacts and presence (§16 anonymize).
+// mutes, contacts and presence (§16 anonymize). The user's devices are deleted: a deleted user gets no push.
 func Anonymize(ctx context.Context, appID uuid.UUID, id, tombstone ids.UserID) error {
 	tx := drel.MustFromContext(ctx)
 	if _, err := tx.Exec(ctx, `INSERT INTO users (app_id, id, name, image, role, custom, email, locale, invisible, legal_hold, deleted_at)
 		SELECT app_id, $3, 'Deleted user', '', role, '{}', '', '', true, false, now() FROM users WHERE app_id = $1 AND id = $2`,
 		appID, string(id), string(tombstone)); err != nil {
+		return fmt.Errorf("anonymize user: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM devices WHERE app_id = $1 AND user_id = $2`, appID, string(id)); err != nil {
 		return fmt.Errorf("anonymize user: %w", err)
 	}
 	for _, q := range []string{

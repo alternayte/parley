@@ -1608,6 +1608,67 @@
         ],
         "type": "object"
       },
+      "DeviceList": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/DeviceList.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/DeviceView"
+            },
+            "nullable": true,
+            "type": "array"
+          }
+        },
+        "required": [
+          "devices"
+        ],
+        "type": "object"
+      },
+      "DeviceRegistration": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/DeviceRegistration.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "apns",
+              "fcm",
+              "webpush"
+            ],
+            "type": "string"
+          },
+          "provider_name": {
+            "description": "The push provider of the app to use, when the app has more than one of this kind",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "subscription": {
+            "$ref": "#/components/schemas/WebPushSubscription",
+            "description": "Web Push only: the browser's push subscription"
+          },
+          "token": {
+            "description": "The APNs device token or the FCM registration token",
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
       "DeviceRequestView": {
         "additionalProperties": false,
         "properties": {
@@ -1698,6 +1759,46 @@
         },
         "required": [
           "device_code"
+        ],
+        "type": "object"
+      },
+      "DeviceView": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/DeviceView.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "apns",
+              "fcm",
+              "webpush"
+            ],
+            "type": "string"
+          },
+          "provider_name": {
+            "type": "string"
+          },
+          "token_last4": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "token_last4",
+          "created_at"
         ],
         "type": "object"
       },
@@ -5489,6 +5590,44 @@
         },
         "required": [
           "versions"
+        ],
+        "type": "object"
+      },
+      "WebPushSubscription": {
+        "additionalProperties": false,
+        "properties": {
+          "endpoint": {
+            "format": "uri",
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/WebPushSubscriptionKeysStruct"
+          }
+        },
+        "required": [
+          "endpoint",
+          "keys"
+        ],
+        "type": "object"
+      },
+      "WebPushSubscriptionKeysStruct": {
+        "additionalProperties": false,
+        "properties": {
+          "auth": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "p256dh": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "p256dh",
+          "auth"
         ],
         "type": "object"
       },
@@ -11088,6 +11227,145 @@
           "Access tokens"
         ],
         "x-parley-caller": "public"
+      }
+    },
+    "/v1/devices": {
+      "get": {
+        "operationId": "listDevices",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "List the push devices of the caller",
+        "tags": [
+          "Notifications"
+        ],
+        "x-parley-caller": "user"
+      },
+      "post": {
+        "description": "A user has at most 25 devices. A token that the app already knows moves to the caller.",
+        "operationId": "registerDevice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceRegistration"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceView"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Register a push device of the caller",
+        "tags": [
+          "Notifications"
+        ],
+        "x-parley-caller": "user"
+      }
+    },
+    "/v1/devices/{device_id}": {
+      "delete": {
+        "operationId": "removeDevice",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Remove a push device of the caller",
+        "tags": [
+          "Notifications"
+        ],
+        "x-parley-caller": "user"
       }
     },
     "/v1/erasure-requests": {

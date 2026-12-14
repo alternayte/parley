@@ -1,9 +1,13 @@
 package app_test
 
 import (
+	"context"
+	"fmt"
 	"net/http"
 	"testing"
 	"time"
+
+	"github.com/alternayte/drel"
 
 	"github.com/alternayte/parley/internal/testkit"
 )
@@ -141,4 +145,47 @@ func TestSCN_NTF_001_InAppNotifications(t *testing.T) {
 		many[i] = "u" + string(rune('a'+i%26))
 	}
 	srv.must(http.StatusBadRequest, "POST", "/v1/notifications", map[string]any{"user_ids": many, "category": "x", "title": "x"})
+}
+
+func TestSCN_NTF_003_DeviceLimit(t *testing.T) {
+	t.Parallel()
+	f := testkit.NewFixture(t)
+	n := startNode(t, f.Env, "api", nil)
+	ben := n.user(t, f.Acme, testkit.ID("ben"))
+	var first string
+	for i := range 25 {
+		var d struct{ ID string }
+		ben.must(http.StatusCreated, "POST", "/v1/devices", map[string]any{"kind": "apns", "token": fmt.Sprintf("apns-token-%04d", i)}).Decode(t, &d)
+		if i == 0 {
+			first = d.ID
+		}
+	}
+	// The same token again is not a new device.
+	ben.must(http.StatusCreated, "POST", "/v1/devices", map[string]any{"kind": "apns", "token": "apns-token-0000"})
+	r := ben.do("POST", "/v1/devices", map[string]any{"kind": "fcm", "token": "fcm-token-26"})
+	if r.Status != http.StatusBadRequest || r.JSON(t)["code"] != "too_many_devices" {
+		t.Fatalf("the 26th device: %d %s", r.Status, r.Body)
+	}
+	var l struct{ Devices []map[string]any }
+	ben.must(http.StatusOK, "GET", "/v1/devices", nil).Decode(t, &l)
+	if len(l.Devices) != 25 || l.Devices[0]["token_last4"] != "0000" {
+		t.Fatalf("devices: %d %v", len(l.Devices), l.Devices[0])
+	}
+	// Removal works, and frees a place; another user's device is not found.
+	ana := n.user(t, f.Acme, testkit.ID("ana"))
+	ana.must(http.StatusNotFound, "DELETE", "/v1/devices/"+first, nil)
+	ben.must(http.StatusNoContent, "DELETE", "/v1/devices/"+first, nil)
+	ben.must(http.StatusCreated, "POST", "/v1/devices", map[string]any{"kind": "webpush", "subscription": map[string]any{
+		"endpoint": "https://push.example.test/sub/1", "keys": map[string]any{"p256dh": "BPk", "auth": "au"}}})
+	// The database holds only ciphertext.
+	f.Must(t, func(ctx context.Context) error {
+		var plain int
+		err := drel.MustFromContext(ctx).QueryRow(ctx, `SELECT count(*) FROM devices WHERE app_id = $1
+			AND (position(convert_to('apns-token', 'UTF8') in ciphertext) > 0 OR position(convert_to('push.example', 'UTF8') in ciphertext) > 0)`,
+			f.Acme.ID()).Scan(&plain)
+		if err == nil && plain > 0 {
+			t.Errorf("%d device rows hold a plain token", plain)
+		}
+		return err
+	})
 }

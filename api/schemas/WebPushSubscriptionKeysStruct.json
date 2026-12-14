@@ -1,0 +1,20 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "auth": {
+      "maxLength": 64,
+      "minLength": 1,
+      "type": "string"
+    },
+    "p256dh": {
+      "maxLength": 256,
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": [
+    "p256dh",
+    "auth"
+  ],
+  "type": "object"
+}

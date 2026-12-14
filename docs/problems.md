@@ -335,6 +335,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Title: The app has two active secrets
 - Next action: Revoke the older secret, then add a new one.
 
+## too-many-devices
+
+- Code: `too_many_devices`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#too-many-devices`
+- Status: 400
+- Title: The user has the most devices it may have
+- Next action: Remove a device that the user no longer uses, then register the new one.
+
 ## too-many-webhooks
 
 - Code: `too_many_webhooks`
