@@ -65,13 +65,12 @@ func RemoveUser(ctx context.Context, appID uuid.UUID, user ids.UserID) error {
 // the creator field of every channel (§16 anonymize).
 func AnonymizeUser(ctx context.Context, appID uuid.UUID, user, tombstone ids.UserID) error {
 	tx := drel.MustFromContext(ctx)
-	for _, q := range []string{
-		`UPDATE party_history h SET user_id = $3 FROM channels c WHERE h.app_id = $1 AND h.user_id = $2 AND c.app_id = h.app_id AND c.cid = h.cid AND NOT c.record`,
-		`UPDATE channels SET created_by = '' WHERE app_id = $1 AND created_by = $2`,
-	} {
-		if _, err := tx.Exec(ctx, q, appID, string(user), string(tombstone)); err != nil {
-			return fmt.Errorf("anonymize user in channels: %w", err)
-		}
+	if _, err := tx.Exec(ctx, `UPDATE party_history h SET user_id = $3 FROM channels c WHERE h.app_id = $1 AND h.user_id = $2
+		AND c.app_id = h.app_id AND c.cid = h.cid AND NOT c.record`, appID, string(user), string(tombstone)); err != nil {
+		return fmt.Errorf("anonymize user in channels: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE channels SET created_by = '' WHERE app_id = $1 AND created_by = $2`, appID, string(user)); err != nil {
+		return fmt.Errorf("anonymize user in channels: %w", err)
 	}
 	return changeMembers(ctx, appID, `UPDATE channel_members m SET user_id = $3 FROM channels c WHERE m.app_id = $1 AND m.user_id = $2
 		AND c.app_id = m.app_id AND c.cid = m.cid AND NOT c.record RETURNING m.cid`, string(user), string(tombstone))

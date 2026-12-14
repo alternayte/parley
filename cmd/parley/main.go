@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -28,6 +29,8 @@ import (
 	"github.com/alternayte/parley/internal/db"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/migrations"
+	"github.com/alternayte/parley/internal/records"
+	"github.com/alternayte/parley/internal/records/export"
 )
 
 type command struct {
@@ -42,6 +45,7 @@ var commands = []command{
 	{"doctor", "doctor [--json]: run the readiness checks and print pass or fail with a reason", doctor},
 	{"admin", "admin create-user <email> | reset-password <email> | grant <email> <role> [--app <id>] | setup-link <email>: dashboard accounts", admin},
 	{"app", "app create <name> | list | rotate-secret <id>: apps", appCmd},
+	{"record", "record verify <cid> --app <id> | verify --export <dir> [--public-key <base64>] | public-key: check record chains", recordCmd},
 	{"secrets", "secrets rotate-master --new-key <base64> | --new-key-file <path>: re-wrap all data keys", secrets},
 	{"token", "token user <app_id> <user_id> [--ttl 1h] | token server <app_id>: print a token for tests", token},
 	{"version", "version: print the version", func(context.Context, []string) error { fmt.Println(app.Version); return nil }},
@@ -435,6 +439,96 @@ func appCmd(ctx context.Context, args []string) error {
 			"next": "move token signing to the new secret, then revoke the old one in the dashboard"})
 	}
 	return fmt.Errorf("unknown app command %q", args[0])
+}
+
+// anchorPublic returns the public anchor key: --public-key, else the one of PARLEY_ANCHOR_KEY(_FILE).
+func anchorPublic(flagValue string) (ed25519.PublicKey, error) {
+	if flagValue != "" {
+		b, err := base64.StdEncoding.DecodeString(flagValue)
+		if err != nil || len(b) != ed25519.PublicKeySize {
+			return nil, errors.New("--public-key must be the base64 of a 32-byte Ed25519 public key")
+		}
+		return ed25519.PublicKey(b), nil
+	}
+	cfg, err := app.LoadConfig()
+	if err != nil {
+		return nil, err
+	}
+	key, err := records.LoadAnchorKey(cfg.AnchorKey, cfg.AnchorKeyFile)
+	if err != nil || key == nil {
+		return nil, errors.Join(err, errors.New("no anchor key: give --public-key or set PARLEY_ANCHOR_KEY"))
+	}
+	return key.Public().(ed25519.PublicKey), nil
+}
+
+func recordCmd(ctx context.Context, args []string) error {
+	if len(args) == 0 {
+		return errors.New("use record verify <cid> --app <id>, record verify --export <dir>, or record public-key")
+	}
+	if args[0] == "public-key" {
+		pub, err := anchorPublic("")
+		if err != nil {
+			return err
+		}
+		fmt.Println(base64.StdEncoding.EncodeToString(pub))
+		return nil
+	}
+	if args[0] != "verify" {
+		return fmt.Errorf("unknown record command %q", args[0])
+	}
+	fs := flag.NewFlagSet("record verify", flag.ContinueOnError)
+	appID := fs.String("app", "", "the app ID")
+	dir := fs.String("export", "", "an unpacked full export with record_log.ndjson")
+	pubFlag := fs.String("public-key", "", "the base64 anchor public key (default: from PARLEY_ANCHOR_KEY)")
+	cid := ""
+	rest := args[1:]
+	if len(rest) > 0 && !strings.HasPrefix(rest[0], "-") {
+		cid, rest = rest[0], rest[1:]
+	}
+	if err := fs.Parse(rest); err != nil {
+		return err
+	}
+	pub, err := anchorPublic(*pubFlag)
+	if err != nil {
+		return err
+	}
+	var rep records.ChainReport
+	if *dir != "" {
+		files, err := export.ReadDir(*dir)
+		if err != nil {
+			return err
+		}
+		if rep, err = export.VerifyFiles(files, pub); err != nil {
+			return err
+		}
+	} else {
+		if cid == "" || *appID == "" {
+			return errors.New("usage: parley record verify <cid> --app <id>")
+		}
+		id, err := uuid.Parse(*appID)
+		if err != nil {
+			return errors.New("the app ID is not a UUID")
+		}
+		_, d, _, err := open(ctx)
+		if err != nil {
+			return err
+		}
+		defer d.Close()
+		if err := d.InApp(ctx, id, func(ctx context.Context) error {
+			var err error
+			rep, err = records.Verify(ctx, id, cid, pub)
+			return err
+		}); err != nil {
+			return err
+		}
+	}
+	if err := json.NewEncoder(os.Stdout).Encode(rep); err != nil {
+		return err
+	}
+	if !rep.Valid {
+		return fmt.Errorf("the chain breaks at rseq %d: %s", rep.BrokenRSeq, rep.Reason)
+	}
+	return nil
 }
 
 func secrets(ctx context.Context, args []string) error {

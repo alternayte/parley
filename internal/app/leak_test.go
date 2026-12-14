@@ -207,7 +207,7 @@ var leakEvents = map[string]string{
 	string(events.MemberRemoved): "removeChannelMember", string(events.MemberUpdated): "setChannelMemberRole",
 	string(events.UserPresenceChanged): "connect and disconnect", string(events.UserUpdated): "updateUser",
 	string(events.UserBanned): "no emitter before moderation", string(events.UserUnbanned): "no emitter before moderation",
-	string(events.UserDeleted): "no emitter before erasure (S4)", string(events.NotificationNew): "no emitter before S6",
+	string(events.UserDeleted): "webhook and bridge only (S5)", string(events.NotificationNew): "no emitter before S6",
 	string(events.NotificationRead): "no emitter before S6", string(events.NotificationDeleted): "no emitter before S6",
 	"typing.start": "socket", "typing.stop": "socket", "connection.ok": "socket", "seq.skip": "restricted messages",
 }

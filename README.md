@@ -60,6 +60,9 @@ Run `parley help` for the full list. The main commands:
 - `parley admin reset-password <email>` prints a password reset link.
 - `parley token user <app_id> <user_id>` prints a user token for tests.
 - `parley secrets rotate-master --new-key-file <path>` wraps all data keys under a new master key.
+- `parley record verify <cid> --app <id>` checks the hash chain and the anchors of a record channel.
+- `parley record verify --export <dir> --public-key <key>` checks an unpacked full export offline.
+- `parley record public-key` prints the public anchor key. Give it to auditors who check exports.
 
 ## Development
 

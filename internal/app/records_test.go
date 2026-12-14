@@ -1,7 +1,13 @@
 package app_test
 
 import (
+	"bytes"
 	"context"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/cookiejar"
 	"regexp"
@@ -11,12 +17,15 @@ import (
 	"time"
 
 	"github.com/alternayte/drel"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/dashboard"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/privacy"
 	"github.com/alternayte/parley/internal/records"
+	"github.com/alternayte/parley/internal/records/export"
 	"github.com/alternayte/parley/internal/testkit"
 )
 
@@ -463,6 +472,25 @@ func TestSCN_REC_007_TranscriptExport(t *testing.T) {
 			t.Fatalf("the full export has no %s", name)
 		}
 	}
+	// parley record verify --export proves the log offline with the public key; a changed row fails it.
+	key, err := records.LoadAnchorKey(testAnchorKey, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub := key.Public().(ed25519.PublicKey)
+	if rep, err := export.VerifyFiles(full, pub); err != nil || !rep.Valid || rep.Anchors == 0 {
+		t.Fatalf("offline verify: %+v %v", rep, err)
+	}
+	bad := maps.Clone(full)
+	bad["record_log.ndjson"] = bytes.Replace(full["record_log.ndjson"], []byte(`"kind":"member_joined"`), []byte(`"kind":"member_left"`), 1)
+	if _, err := export.VerifyFiles(bad, pub); err == nil {
+		t.Fatal("a changed file passes SHA256SUMS")
+	}
+	oldSum, newSum := sha256.Sum256(full["record_log.ndjson"]), sha256.Sum256(bad["record_log.ndjson"])
+	bad["SHA256SUMS"] = bytes.Replace(full["SHA256SUMS"], []byte(hex.EncodeToString(oldSum[:])), []byte(hex.EncodeToString(newSum[:])), 1)
+	if rep, err := export.VerifyFiles(bad, pub); err != nil || rep.Valid {
+		t.Fatalf("a changed row with new sums passes the chain: %+v %v", rep, err)
+	}
 	nd := string(full["transcript.ndjson"])
 	if !strings.Contains(nd, `"text":"first <b>draft</b>"`) || !strings.Contains(nd, `"text":"second draft"`) {
 		t.Fatalf("the full export has no revisions: %s", nd)
@@ -500,4 +528,191 @@ func TestSCN_REC_007_TranscriptExport(t *testing.T) {
 	checkProblem(t, rf.user(t, eve).do("POST", "/v1/channels/review-rec/r1/export", map[string]any{"view": "full"}), http.StatusForbidden, "forbidden")
 	checkProblem(t, rf.N.as(t, rf.Acme, "").do("GET", "/v1/exports/"+rf.Acme.ID().String()+"/"+fullID+"/download?expires=99999999999&sig=x", nil),
 		http.StatusForbidden, "export_link_invalid")
+}
+
+// tablesHolding returns the tables of the parley schema with a row of the app that holds the string as a JSON
+// string value, read through the owner role.
+func tablesHolding(t *testing.T, rf *reviewFixture, app uuid.UUID, needle string) map[string]int {
+	t.Helper()
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, rf.DBT.OwnerDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	if _, err := conn.Exec(ctx, `SELECT set_config('parley.app_id', $1, false)`, app.String()); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := conn.Query(ctx, `SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+		WHERE n.nspname = 'parley' AND c.relkind IN ('r', 'p') AND NOT c.relispartition ORDER BY 1`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tables, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]int{}
+	quoted, _ := json.Marshal(needle)
+	for _, tb := range tables {
+		var n int
+		q := `SELECT count(*) FROM parley."` + tb + `" r WHERE strpos(to_jsonb(r)::text, $1) > 0`
+		if err := conn.QueryRow(ctx, q, string(quoted)).Scan(&n); err != nil {
+			t.Fatalf("%s: %v", tb, err)
+		}
+		if n > 0 {
+			out[tb] = n
+		}
+	}
+	return out
+}
+
+// afterErasure are the tables that §16 lets keep a user ID after an erasure (SI-17).
+var afterErasure = map[string]bool{"event_log": true, "audit_log": true, "idempotency_keys": true}
+
+func TestSCN_OPS_006_PrivacyOperations(t *testing.T) {
+	rf := newReviewFixture(t)
+	srv := rf.Server
+	app := rf.Acme.ID()
+	srv.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": "messaging", "id": "pv", "members": []map[string]any{
+		{"user_id": ben}, {"user_id": ana}, {"user_id": rex}}})
+	benC, rexC := rf.user(t, ben), rf.user(t, rex)
+	benMsg := benC.must(http.StatusOK, "POST", "/v1/channels/messaging/pv/messages", map[string]any{"text": "ben writes"}).JSON(t)["id"].(string)
+	rexMsg := rexC.must(http.StatusOK, "POST", "/v1/channels/messaging/pv/messages", map[string]any{"text": "rex writes"}).JSON(t)["id"].(string)
+	benC.must(http.StatusOK, "POST", "/v1/messages/"+rexMsg+"/reactions", map[string]any{"type": "like"})
+	rexC.must(http.StatusOK, "POST", "/v1/messages/"+benMsg+"/reactions", map[string]any{"type": "like"})
+	up := benC.upload("messaging:pv", "notes.txt", []byte("ben file")).JSON(t)
+	rexC.upload("messaging:pv", "rex.txt", []byte("rex file"))
+	rexC.must(http.StatusOK, "POST", "/v1/channels/review/m1/messages", map[string]any{"text": "reviewer remarks"})
+	recordMessage(t, rf, "record words")
+	rf.user(t, rex).must(http.StatusOK, "POST", "/v1/channels/review-rec/r1/messages", map[string]any{"text": "record remarks"})
+	srv.must(http.StatusOK, "PUT", "/v1/users/"+string(ben)+"/contacts", map[string]any{"user_ids": []string{string(ana)}})
+	rf.user(t, ana).must(http.StatusNoContent, "POST", "/v1/blocks", map[string]any{"user_id": string(rex)})
+	rf.user(t, ana).must(http.StatusNoContent, "POST", "/v1/mutes", map[string]any{"user_id": string(ben)})
+
+	// The export before the delete holds all of ben's data.
+	_, files := exportFiles(t, srv, "/v1/users/"+string(ben)+"/export", nil)
+	checkSums(t, files)
+	nd := string(files["user.ndjson"])
+	for _, want := range []string{`"type":"profile"`, `"email":"ben@acme.test"`, `"text":"ben writes"`, `"type":"reaction"`,
+		`"message_id":"` + rexMsg + `"`, `"name":"notes.txt"`, `"cid":"messaging:pv"`} {
+		if !strings.Contains(nd, want) {
+			t.Fatalf("ben's export has no %s: %s", want, nd)
+		}
+	}
+	var objectKey string
+	rf.Must(t, func(ctx context.Context) error {
+		return drel.MustFromContext(ctx).QueryRow(ctx, `SELECT object_key FROM uploads WHERE id = $1`, up["id"]).Scan(&objectKey)
+	})
+
+	if er := srv.must(http.StatusOK, "DELETE", "/v1/users/"+string(ben)+"?mode=hard", nil).JSON(t); er["status"] != "done" {
+		t.Fatalf("hard delete %v", er)
+	}
+	for tb := range tablesHolding(t, rf, app, string(ben)) {
+		if !afterErasure[tb] {
+			t.Errorf("after the hard delete %s still holds ben", tb)
+		}
+	}
+	if _, err := rf.N.S.Store.Get(context.Background(), objectKey); err == nil {
+		t.Error("ben's upload object remains")
+	}
+	checkProblem(t, srv.do("GET", "/v1/messages/"+benMsg, nil), http.StatusNotFound, "not_found")
+
+	if er := srv.must(http.StatusOK, "DELETE", "/v1/users/"+string(rex)+"?mode=anonymize", nil).JSON(t); er["status"] != "done" {
+		t.Fatalf("anonymize %v", er)
+	}
+	for tb := range tablesHolding(t, rf, app, string(rex)) {
+		if !afterErasure[tb] {
+			t.Errorf("after the anonymize %s still holds rex", tb)
+		}
+	}
+	kept := srv.must(http.StatusOK, "GET", "/v1/messages/"+rexMsg, nil).JSON(t)
+	if kept["text"] != "rex writes" || kept["user"].(map[string]any)["name"] != "Deleted user" {
+		t.Fatalf("an anonymized message reads %v", kept)
+	}
+
+	// An app delete removes the app's rows and its data key after 30 days; audit_log and record_log stay.
+	ctx := context.Background()
+	created, err := rf.Apps.Create(ctx, "gone", "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone := created.App.ID()
+	testkit.Secret("app secret", created.Secret)
+	goneSrv := rf.N.server(t, testkit.App{App: created.App, Secret: []byte(created.Secret)})
+	goneSrv.must(http.StatusOK, "POST", "/v1/users", map[string]any{"users": []map[string]any{{"id": "g1", "name": "G One"}}})
+	goneSrv.must(http.StatusCreated, "POST", "/v1/channel-types", map[string]any{"name": "rec", "record": true})
+	goneSrv.must(http.StatusOK, "POST", "/v1/channels", map[string]any{"type": "rec", "id": "x", "members": []map[string]any{{"user_id": "g1"}}})
+	goneSrv.must(http.StatusOK, "POST", "/v1/channels/rec/x/messages", map[string]any{"text": "kept as ciphertext", "user_id": "g1"})
+	goneUp := goneSrv.upload("rec:x", "g.txt", []byte("gone file")).JSON(t)
+	var goneKey string
+	if err := rf.DB.InApp(ctx, gone, func(ctx context.Context) error {
+		return drel.MustFromContext(ctx).QueryRow(ctx, `SELECT object_key FROM uploads WHERE id = $1`, goneUp["id"]).Scan(&goneKey)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rf.Apps.SetStatus(ctx, gone, apps.StatusDeleted, "test"); err != nil {
+		t.Fatal(err)
+	}
+	var due []uuid.UUID
+	if err := rf.DB.InInstance(ctx, func(ctx context.Context) error {
+		var err error
+		if due, err = privacy.DueApps(ctx, time.Now()); err != nil || len(due) > 0 {
+			return err
+		}
+		due, err = privacy.DueApps(ctx, time.Now().Add(privacy.AppGrace+time.Minute))
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(due) != 1 || due[0] != gone {
+		t.Fatalf("due apps %v", due)
+	}
+	if err := privacy.ShredApp(ctx, rf.DB.InAppFunc(gone), rf.Keys, gone, rf.N.S.Store.Delete); err != nil {
+		t.Fatal(err)
+	}
+	if n := countAppRows(t, rf, gone); len(n) > 0 {
+		t.Errorf("after the shred these tables keep rows of the app: %v", n)
+	}
+	if _, err := rf.N.S.Store.Get(ctx, goneKey); err == nil {
+		t.Error("the app's upload object remains")
+	}
+}
+
+// countAppRows counts the rows of an app per table that has app_id, except the tables that keep them (SI-16).
+func countAppRows(t *testing.T, rf *reviewFixture, app uuid.UUID) map[string]int {
+	t.Helper()
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, rf.DBT.OwnerDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	if _, err := conn.Exec(ctx, `SELECT set_config('parley.app_id', $1, false)`, app.String()); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := conn.Query(ctx, `SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+		JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'app_id'
+		WHERE n.nspname = 'parley' AND c.relkind IN ('r', 'p') AND NOT c.relispartition ORDER BY 1`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tables, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]int{}
+	for _, tb := range tables {
+		if tb == "audit_log" || tb == "record_log" || tb == "record_anchors" || tb == "event_log" || tb == "apps" {
+			continue
+		}
+		var n int
+		if err := conn.QueryRow(ctx, `SELECT count(*) FROM parley."`+tb+`" WHERE app_id = $1`, app).Scan(&n); err != nil {
+			t.Fatalf("%s: %v", tb, err)
+		}
+		if n > 0 {
+			out[tb] = n
+		}
+	}
+	return out
 }

@@ -382,6 +382,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "legal_hold": {
+            "description": "Only for a server token or the dashboard: a legal hold applies",
+            "type": "boolean"
+          },
           "member_count": {
             "format": "int64",
             "type": "integer"
@@ -392,6 +396,10 @@
           "policy": {
             "$ref": "#/components/schemas/ChannelPolicy",
             "description": "Policy channels: the stage and the viewer's place in the policy"
+          },
+          "record": {
+            "description": "A record channel keeps every event in a hash chain (§10)",
+            "type": "boolean"
           },
           "type": {
             "type": "string"
@@ -410,6 +418,7 @@
           "member_count",
           "frozen",
           "last_seq",
+          "record",
           "created_at",
           "updated_at"
         ],

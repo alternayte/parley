@@ -81,11 +81,19 @@ func Anonymize(ctx context.Context, appID uuid.UUID, id, tombstone ids.UserID) e
 		`UPDATE user_contacts SET user_id = $3 WHERE app_id = $1 AND user_id = $2`,
 		`UPDATE user_contacts SET contact_id = $3 WHERE app_id = $1 AND contact_id = $2`,
 		`UPDATE presence SET user_id = $3 WHERE app_id = $1 AND user_id = $2`,
-		`DELETE FROM users WHERE app_id = $1 AND id = $2`,
 	} {
 		if _, err := tx.Exec(ctx, q, appID, string(id), string(tombstone)); err != nil {
 			return fmt.Errorf("anonymize user: %w", err)
 		}
+	}
+	return nil
+}
+
+// DropAnonymized deletes the old row of an anonymized user, after every package moved its references to the
+// tombstone.
+func DropAnonymized(ctx context.Context, appID uuid.UUID, id ids.UserID) error {
+	if _, err := drel.MustFromContext(ctx).Exec(ctx, `DELETE FROM users WHERE app_id = $1 AND id = $2`, appID, string(id)); err != nil {
+		return fmt.Errorf("anonymize user: %w", err)
 	}
 	return nil
 }

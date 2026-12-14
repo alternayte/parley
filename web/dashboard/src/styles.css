@@ -546,3 +546,15 @@ pre.json {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+.records {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.records h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+.records .row {
+  margin: 12px 0;
+}

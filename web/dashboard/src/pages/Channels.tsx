@@ -2,11 +2,18 @@ import { useEffect, useState } from "react";
 import {
   appHeaders,
   call,
+  exportChannel,
   getChannel,
+  getExport,
   getHistory,
   listChannelMembers,
   listChannels,
+  releaseChannelLegalHold,
+  setChannelLegalHold,
+  verifyRecordChannel,
   type AppView,
+  type ChainReport,
+  type ExportView,
   type ChannelItem,
   type HistoryItem,
   type Member,
@@ -128,7 +135,86 @@ function ChannelDetail({ app, cid }: { app: AppView; cid: string }) {
       <p className="note">{t("channels.auditNote")}</p>
       <ErrorText error={viewAs.error} />
       {view && <Rendered view={view} />}
+      <RecordPanel app={app} cid={cid} />
     </>
+  );
+}
+
+/** Legal hold, the chain check and the full export of a channel (§10.3, §10.5). */
+function RecordPanel({ app, cid }: { app: AppView; cid: string }) {
+  const headers = appHeaders(app.api_key);
+  const [state, setState] = useState<{ record: boolean; held: boolean } | null>(null);
+  const [reason, setReason] = useState("");
+  const [report, setReport] = useState<ChainReport | null>(null);
+  const [job, setJob] = useState<ExportView | null>(null);
+  const load = useAction(async () => {
+    const it = await call(getChannel({ headers, path: path(cid) }));
+    setState({ record: it.channel.record, held: !!it.channel.legal_hold });
+  });
+  useEffect(() => {
+    void load.run();
+  }, [cid]);
+  const hold = useAction(async () => {
+    const body = { reason };
+    const r = state?.held
+      ? await call(releaseChannelLegalHold({ headers, path: path(cid), body }))
+      : await call(setChannelLegalHold({ headers, path: path(cid), body }));
+    setState((cur) => cur && { ...cur, held: r.held });
+    setReason("");
+  });
+  const verify = useAction(async () => {
+    setReport(await call(verifyRecordChannel({ headers, path: path(cid) })));
+  });
+  const exportIt = useAction(async () => {
+    let v = await call(exportChannel({ headers, path: path(cid), body: { view: "full", include_record: state?.record } }));
+    setJob(v);
+    while (v.status === "pending") {
+      await new Promise((r) => setTimeout(r, 500));
+      v = await call(getExport({ headers, path: { export_id: v.id } }));
+      setJob(v);
+    }
+  });
+  if (!state) return <ErrorText error={load.error} />;
+  return (
+    <section className="records" aria-labelledby="records-title">
+      <h3 id="records-title">{state.record ? t("records.titleRecord") : t("records.titleStandard")}</h3>
+      <p className="note">{state.held ? t("records.held") : t("records.notHeld")}</p>
+      <form className="row" onSubmit={(e) => (e.preventDefault(), hold.run())}>
+        <label>
+          {t("records.reason")}
+          <input value={reason} maxLength={2000} onChange={(e) => setReason(e.target.value)} />
+        </label>
+        <button type="submit" disabled={hold.busy}>
+          {state.held ? t("records.release") : t("records.hold")}
+        </button>
+      </form>
+      <ErrorText error={hold.error} />
+      <div className="row">
+        {state.record && (
+          <button type="button" onClick={() => verify.run()} disabled={verify.busy}>
+            {t("records.verify")}
+          </button>
+        )}
+        <button type="button" onClick={() => exportIt.run()} disabled={exportIt.busy}>
+          {t("records.export")}
+        </button>
+      </div>
+      <ErrorText error={verify.error ?? exportIt.error} />
+      {report && (
+        <p className={report.valid ? "note" : "error"} role="status">
+          {report.valid
+            ? tf("records.valid", { rows: report.rows, anchors: report.anchors })
+            : tf("records.broken", { rseq: report.broken_rseq ?? 0, reason: report.reason ?? "" })}
+        </p>
+      )}
+      {job && (
+        <p className="note" role="status">
+          {job.status === "pending" && t("records.exporting")}
+          {job.status === "failed" && (job.error ?? t("records.exportFailed"))}
+          {job.status === "done" && job.download && <a href={job.download}>{t("records.download")}</a>}
+        </p>
+      )}
+    </section>
   );
 }
 

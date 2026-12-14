@@ -30,6 +30,24 @@ A test fails when a table in schema `parley` has no forced policy and is not in 
 
 App secrets and data keys are encrypted with AES-256-GCM. A master key wraps one data key for each app. API responses show only the last four characters of a secret. `parley secrets rotate-master` wraps all data keys again under a new master key.
 
+## Record channels
+
+A record channel keeps every event in `record_log`, an append-only hash chain. The server role can only read and insert rows in `record_log`. Rows name people by random subject IDs. Message content is encrypted with a content key for each subject. An instance Ed25519 key (`PARLEY_ANCHOR_KEY` or `PARLEY_ANCHOR_KEY_FILE`, the base64 of a 32-byte seed) signs the chain head every day, at each legal hold change and for each full export with the record log. Without the key the node signs nothing, and `verify` reports zero anchors.
+
+## Erasure and retention
+
+`DELETE /v1/users/{id}` deletes or anonymizes a user. In record channels it destroys the user's content keys and subject rows. Nothing that stays in `record_log`, `event_log` or `audit_log` for a record channel links to the user. These keep a user ID after an erasure:
+
+- `event_log` rows of standard channels and user events, until their daily partition is dropped after 30 days.
+- `audit_log` rows about standard channels and dashboard actions. The server role cannot delete audit rows.
+- QueueBox outbox and inbox rows, until QueueBox retention deletes them after 7 days.
+- `idempotency_keys` responses, for 24 hours.
+- Backups, until they expire. Keep backup retention at 35 days or less.
+
+A legal hold on a channel or a user makes the erasure of that content wait until the release. `erasure_requests` names the user only by a keyed hash.
+
+A deleted app keeps its data for 30 days. Then a job deletes its rows, upload objects, content keys and data key. `audit_log` and `record_log` rows stay and are unreadable without the keys.
+
 ## Dashboard sessions
 
 Dashboard session cookies are `HttpOnly` and `SameSite=Lax`, and `Secure` when `PARLEY_PUBLIC_URL` uses HTTPS. The server refuses state-changing requests from other origins. Every account can turn on TOTP. Public sign-up is off: accounts come from `parley admin create-user`, an instance admin or the one-time setup link.

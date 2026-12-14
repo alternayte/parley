@@ -23,6 +23,7 @@ const (
 	jobRetention  int64 = 7283420005
 	jobAnchors    int64 = 7283420006
 	jobExports    int64 = 7283420007
+	jobAppShred   int64 = 7283420008
 )
 
 // runJobs runs the periodic jobs of the worker role: an advisory lock keeps two nodes from running a job at the same
@@ -76,6 +77,11 @@ func runJobs(ctx context.Context, s *Server) error {
 			_, err := privacy.Anchor(ctx, s.DB.InAppFunc(app), app, s.Anchor)
 			return err
 		})
+		s.appsJob(ctx, jobAppShred, 24*time.Hour, "app_shred", func(ctx context.Context) ([]uuid.UUID, error) {
+			return privacy.DueApps(ctx, time.Now())
+		}, func(ctx context.Context, app uuid.UUID) error {
+			return privacy.ShredApp(ctx, s.DB.InAppFunc(app), s.Keys, app, s.Store.Delete)
+		})
 		s.job(ctx, jobIdemClean, time.Hour, "idempotency_cleanup", func(ctx context.Context) error {
 			list, err := apps.List(ctx)
 			if err != nil {
@@ -99,18 +105,31 @@ func runJobs(ctx context.Context, s *Server) error {
 // appJob runs fn for every app once per period. The claim runs in the instance transaction of job; the work runs
 // after its commit, in transactions of its own, so a long run holds no transaction open.
 func (s *Server) appJob(ctx context.Context, key int64, every time.Duration, name string, fn func(ctx context.Context, app uuid.UUID) error) {
-	var list []*apps.App
+	s.appsJob(ctx, key, every, name, func(ctx context.Context) ([]uuid.UUID, error) {
+		list, err := apps.List(ctx)
+		out := make([]uuid.UUID, 0, len(list))
+		for _, a := range list {
+			out = append(out, a.ID())
+		}
+		return out, err
+	}, fn)
+}
+
+// appsJob is appJob over the apps that list returns.
+func (s *Server) appsJob(ctx context.Context, key int64, every time.Duration, name string, list func(ctx context.Context) ([]uuid.UUID, error),
+	fn func(ctx context.Context, app uuid.UUID) error) {
+	var ids []uuid.UUID
 	s.job(ctx, key, every, name, func(ctx context.Context) error {
 		var err error
-		list, err = apps.List(ctx)
+		ids, err = list(ctx)
 		return err
 	})
-	for _, a := range list {
-		if err := fn(ctx, a.ID()); err != nil {
+	for _, a := range ids {
+		if err := fn(ctx, a); err != nil {
 			if ctx.Err() != nil {
 				return
 			}
-			s.Log.Error("job failed", "job", name, "app_id", a.ID(), "error", err)
+			s.Log.Error("job failed", "job", name, "app_id", a, "error", err)
 			s.Metrics.JobRuns.WithLabelValues(name, "error").Inc()
 		}
 	}

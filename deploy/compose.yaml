@@ -8,6 +8,8 @@ name: parley
 x-parley-env: &parley-env
   PARLEY_PUBLIC_URL: ${PARLEY_PUBLIC_URL:-http://localhost:8080}
   PARLEY_MASTER_KEY_FILE: /secrets/master_key
+  # Signs the heads of record chains. `parley record public-key` prints the key that auditors check exports with.
+  PARLEY_ANCHOR_KEY_FILE: /secrets/anchor_key
   PARLEY_QUEUEBOX_URL: http://queuebox:9090
   # Uploads: disk:/data (the shared `data` volume) or s3://bucket/prefix with the AWS_* variables and, for an
   # S3-compatible store, PARLEY_S3_ENDPOINT.
@@ -31,8 +33,9 @@ services:
           [ -s "/secrets/$$name" ] || head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' > "/secrets/$$name"
         done
         [ -s /secrets/master_key ] || head -c 32 /dev/urandom | base64 > /secrets/master_key
+        [ -s /secrets/anchor_key ] || head -c 32 /dev/urandom | base64 > /secrets/anchor_key
         chmod 0444 /secrets/postgres_password /secrets/owner_password /secrets/app_password /secrets/queuebox_password \
-          /secrets/deliver_token /secrets/qb_admin_token /secrets/ingest_token /secrets/master_key
+          /secrets/deliver_token /secrets/qb_admin_token /secrets/ingest_token /secrets/master_key /secrets/anchor_key
     restart: "no"
 
   postgres:

@@ -25,6 +25,7 @@ const (
 	StatusActive    = "active"
 	StatusSuspended = "suspended"
 	StatusDeleted   = "deleted"
+	StatusShredded  = "shredded" // a deleted app after the shred: rows, objects and keys are gone (§16)
 )
 
 // MaxActiveSecrets is the number of secrets that can verify tokens at one time (§6.1).
@@ -111,7 +112,7 @@ func mustJSON(v any) db.JSON {
 // Get returns an app that is not deleted. apps is an instance table, so any transaction can read it.
 func Get(ctx context.Context, id uuid.UUID) (*App, error) {
 	a, err := drel.NewTxRepository(drel.MustFromContext(ctx), AppMeta).AsNoTracking().
-		Where(drel.And(Apps.ID.Eq(id), Apps.Status.NEQ(StatusDeleted))).FirstOrNil(ctx)
+		Where(drel.And(Apps.ID.Eq(id), Apps.Status.NotIn(StatusDeleted, StatusShredded))).FirstOrNil(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("load app: %w", err)
 	}
@@ -124,7 +125,7 @@ func Get(ctx context.Context, id uuid.UUID) (*App, error) {
 // ByAPIKey returns the app with a public API key.
 func ByAPIKey(ctx context.Context, apiKey string) (*App, error) {
 	a, err := drel.NewTxRepository(drel.MustFromContext(ctx), AppMeta).AsNoTracking().
-		Where(drel.And(Apps.APIKey.Eq(apiKey), Apps.Status.NEQ(StatusDeleted))).FirstOrNil(ctx)
+		Where(drel.And(Apps.APIKey.Eq(apiKey), Apps.Status.NotIn(StatusDeleted, StatusShredded))).FirstOrNil(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("load app: %w", err)
 	}
@@ -137,7 +138,7 @@ func ByAPIKey(ctx context.Context, apiKey string) (*App, error) {
 // List returns every app that is not deleted, oldest first.
 func List(ctx context.Context) ([]*App, error) {
 	list, err := drel.NewTxRepository(drel.MustFromContext(ctx), AppMeta).AsNoTracking().
-		Where(Apps.Status.NEQ(StatusDeleted)).OrderBy(Apps.CreatedAt.Asc()).All(ctx)
+		Where(Apps.Status.NotIn(StatusDeleted, StatusShredded)).OrderBy(Apps.CreatedAt.Asc()).All(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list apps: %w", err)
 	}
@@ -146,7 +147,7 @@ func List(ctx context.Context) ([]*App, error) {
 
 func loadTracked(ctx context.Context, id uuid.UUID) (*App, error) {
 	a, err := drel.NewTxRepository(drel.MustFromContext(ctx), AppMeta).
-		Where(drel.And(Apps.ID.Eq(id), Apps.Status.NEQ(StatusDeleted))).FirstOrNil(ctx)
+		Where(drel.And(Apps.ID.Eq(id), Apps.Status.NotIn(StatusDeleted, StatusShredded))).FirstOrNil(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("load app: %w", err)
 	}
@@ -483,5 +484,14 @@ func recordChange(ctx context.Context, appID *uuid.UUID, key string, old, new db
 	drel.NewTxRepository(drel.MustFromContext(ctx), SettingChangeMeta).Add(&SettingChange{
 		Scope: scope, AppID: appID, Key: key, Old: old, New: new, Revision: revision, ChangedBy: actor,
 	})
+	return nil
+}
+
+// MarkShredded records that the shred of a deleted app is done.
+func MarkShredded(ctx context.Context, id uuid.UUID) error {
+	if _, err := drel.MustFromContext(ctx).Exec(ctx, `UPDATE apps SET status = $2, updated_at = now() WHERE id = $1 AND status = $3`,
+		id, StatusShredded, StatusDeleted); err != nil {
+		return fmt.Errorf("mark app shredded: %w", err)
+	}
 	return nil
 }

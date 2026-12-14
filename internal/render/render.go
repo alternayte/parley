@@ -257,6 +257,8 @@ type Channel struct {
 	MemberCount int                        `json:"member_count"`
 	Frozen      bool                       `json:"frozen"`
 	LastSeq     int64                      `json:"last_seq"`
+	Record      bool                       `json:"record" doc:"A record channel keeps every event in a hash chain (§10)"`
+	LegalHold   *bool                      `json:"legal_hold,omitempty" doc:"Only for a server token or the dashboard: a legal hold applies"`
 	Policy      *ChannelPolicy             `json:"policy,omitempty" doc:"Policy channels: the stage and the viewer's place in the policy"`
 	CreatedAt   time.Time                  `json:"created_at"`
 	UpdatedAt   time.Time                  `json:"updated_at"`
@@ -335,8 +337,12 @@ func (s *Set) policy(v Viewer, ch *channels.Channel) *ChannelPolicy {
 // Channel renders a channel. The channel's own last_message_at is never returned to clients (§7.4).
 func (s *Set) Channel(v Viewer, ch *channels.Channel) Channel {
 	out := Channel{CID: ch.ID().CID, Type: ch.Type, ID: ch.ChannelID, Name: ch.Name, Image: ch.Image,
-		Custom: ch.Custom.Object().Raw, MemberCount: ch.MemberCount, Frozen: ch.Frozen, LastSeq: ch.LastSeq,
+		Custom: ch.Custom.Object().Raw, MemberCount: ch.MemberCount, Frozen: ch.Frozen, LastSeq: ch.LastSeq, Record: ch.Record,
 		CreatedAt: ch.CreatedAt(), UpdatedAt: ch.UpdatedAt(), Policy: s.policy(v, ch)}
+	if v.Server {
+		held := ch.LegalHold
+		out.LegalHold = &held
+	}
 	if ch.CreatedBy != "" {
 		r := s.Ref(v, ids.UserID(ch.CreatedBy))
 		if r.Level() != disclosure.Hidden {

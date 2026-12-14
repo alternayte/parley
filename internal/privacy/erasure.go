@@ -132,6 +132,9 @@ func DeleteUser(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, user i
 			if err := channels.AnonymizeUser(ctx, appID, user, tomb); err != nil {
 				return nil, nil, err
 			}
+			if err := users.DropAnonymized(ctx, appID, user); err != nil {
+				return nil, nil, err
+			}
 		}
 	}
 	if _, err := drel.MustFromContext(ctx).Exec(ctx, `INSERT INTO erasure_requests (app_id, id, user_id_hash, mode, status, whole,

@@ -152,5 +152,19 @@
   "channels.deleted": "This message was deleted",
   "channels.erased": "The content of this message is erased",
   "channels.skipped": "Message {seq} is not visible to this member.",
-  "channels.json": "The JSON that the member's client gets"
+  "channels.json": "The JSON that the member's client gets",
+  "records.titleRecord": "Record channel",
+  "records.titleStandard": "Legal hold and export",
+  "records.held": "A legal hold applies. Erasures and retention wait, and the channel cannot be deleted.",
+  "records.notHeld": "No legal hold applies.",
+  "records.reason": "Reason",
+  "records.hold": "Set legal hold",
+  "records.release": "Release legal hold",
+  "records.verify": "Check the chain",
+  "records.valid": "The chain is valid: {rows} rows, {anchors} signed anchors.",
+  "records.broken": "The chain breaks at row {rseq}: {reason}",
+  "records.export": "Export the transcript",
+  "records.exporting": "The export is running.",
+  "records.exportFailed": "The export failed. Try again.",
+  "records.download": "Download the export (the link works for 1 hour)"
 }

@@ -137,12 +137,20 @@ export type Channel = {
     id: string;
     image?: string;
     last_seq: number;
+    /**
+     * Only for a server token or the dashboard: a legal hold applies
+     */
+    legal_hold?: boolean;
     member_count: number;
     name: string;
     /**
      * Policy channels: the stage and the viewer's place in the policy
      */
     policy?: ChannelPolicy;
+    /**
+     * A record channel keeps every event in a hash chain (§10)
+     */
+    record: boolean;
     type: string;
     updated_at: string;
 };
@@ -1440,12 +1448,20 @@ export type ChannelWritable = {
     id: string;
     image?: string;
     last_seq: number;
+    /**
+     * Only for a server token or the dashboard: a legal hold applies
+     */
+    legal_hold?: boolean;
     member_count: number;
     name: string;
     /**
      * Policy channels: the stage and the viewer's place in the policy
      */
     policy?: ChannelPolicy;
+    /**
+     * A record channel keeps every event in a hash chain (§10)
+     */
+    record: boolean;
     type: string;
     updated_at: string;
 };
