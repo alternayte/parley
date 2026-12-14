@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { cli, compose, fakes, mailpit, node1, state, totp } from "../lib/stack";
+import { cli, compose, ExtraNode, fakes, mailpit, node1, server, state, totp, type AppState } from "../lib/stack";
 
 test.describe.configure({ mode: "serial" });
 
@@ -26,8 +26,8 @@ async function freshCode(secret: string, used: Set<string>): Promise<string> {
   }
 }
 
-async function signIn(page: Page, email: string, password: string): Promise<void> {
-  await page.goto(node1 + "/");
+async function signIn(page: Page, email: string, password: string, base = node1): Promise<void> {
+  await page.goto(base + "/");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
@@ -92,6 +92,77 @@ test("SCN-APP-001 bootstrap link, password and TOTP sign-in, cookie flags and th
   expect(cross.status()).toBe(403);
   const same = await page.request.post(node1 + "/v1/apps", { headers: { Origin: node1 }, data: { name: "same-origin" } });
   expect(same.status()).toBe(201);
+});
+
+test("SCN-UX-005 an admin sets up an app with a double-blind channel type, a webhook and APNs through the dashboard", async ({ page }) => {
+  test.setTimeout(180_000);
+  // The webhook receiver is on the Compose network, so this node allows private networks; the other nodes do not.
+  const extra = new ExtraNode();
+  await extra.start({ PARLEY_ALLOW_PRIVATE_NETWORKS: "true", PARLEY_PUBLIC_URL: extra.url });
+  try {
+    const base = extra.url;
+    const { operator } = state();
+    const creds = (await (await fetch(fakes + "/apns/credentials")).json()) as { key_p8: string; key_id: string; team_id: string };
+    await signIn(page, operator.email, operator.password, base);
+
+    await page.getByLabel("App name").fill("ux5");
+    await page.getByRole("button", { name: "Create app" }).click();
+    await expect(page.getByText("The app exists.")).toBeVisible();
+    const value = (label: string) => page.locator(".copy", { hasText: label }).locator("code").innerText();
+    const app: AppState = { id: "", api_key: await value("API key"), secret: await value("App secret") };
+    await page.getByRole("link", { name: "ux5", exact: true }).click();
+    app.id = page.url().split("/apps/")[1].split("/")[0];
+
+    await page.getByRole("link", { name: "Policy templates" }).click();
+    await page.getByLabel("Name").fill("double blind");
+    await page.getByLabel("Preset").selectOption("peer_review_double_blind");
+    await page.getByRole("button", { name: "Create the template" }).click();
+    await page.getByLabel("Channel type name").fill("review");
+    await page.getByRole("button", { name: "Create the channel type" }).click();
+    await expect(page.getByText("Created the channel type review.")).toBeVisible();
+
+    await page.getByRole("link", { name: "Webhooks" }).click();
+    await page.getByLabel("URL").fill("https://fakes:9104/ux5");
+    await page.getByRole("button", { name: "Add webhook" }).click();
+    await page.getByRole("button", { name: "Send a test" }).click();
+    await expect(page.getByText("The test call got HTTP 200.")).toBeVisible();
+    const got = (await (await fetch(fakes + "/received?prefix=/ux5")).json()) as { header: Record<string, string[]>; body: string }[];
+    expect(got.length).toBe(1);
+    expect(got[0].body).toContain("webhook.test");
+
+    await page.getByRole("link", { name: "Push and email" }).click();
+    const add = page.getByRole("form", { name: "New provider" });
+    await page.getByLabel("Add a provider").selectOption("apns");
+    await add.getByLabel("Key ID").fill(creds.key_id);
+    await add.getByLabel("Team ID").fill(creds.team_id);
+    await add.getByLabel("Bundle ID").fill("com.example.review");
+    await add.getByLabel("Key file (.p8)").fill(creds.key_p8);
+    await add.getByRole("button", { name: "Add provider" }).click();
+    const apns = page.getByRole("article", { name: "APNs (iOS) default" });
+    await apns.getByRole("button", { name: "Test provider" }).click();
+    await expect(apns.getByText("The credentials work.")).toBeVisible();
+
+    const members = [
+      { user_id: "ux5-author", party: "author" },
+      { user_id: "ux5-reviewer", party: "reviewer" },
+      { user_id: "ux5-editor", party: "editor" },
+    ];
+    await server(app, "POST", "/v1/users", { users: members.map((m) => ({ id: m.user_id, name: m.user_id })) }, base);
+    await server(app, "POST", "/v1/channels", { type: "review", id: "r1", name: "Review 1", members }, base);
+    await server(app, "POST", "/v1/channels/review/r1/messages", { user_id: "ux5-reviewer", text: "Section 3 needs a source." }, base);
+    await page.getByRole("link", { name: "Channels" }).click();
+    await page
+      .getByRole("row", { name: /review:r1/ })
+      .getByRole("button", { name: "Open" })
+      .click();
+    await page.getByLabel("Member").selectOption("ux5-author");
+    await page.getByRole("button", { name: "View as this member" }).click();
+    await expect(page.locator(".preview")).toContainText("Seen as a member of Author");
+    await expect(page.locator(".preview")).toContainText("Section 3 needs a source.");
+    await expect(page.locator(".preview")).not.toContainText("ux5-reviewer");
+  } finally {
+    extra.remove();
+  }
 });
 
 test("SCN-UX-006 wrong SMTP, APNs, FCM, webhook and JWKS settings each show a plain error with one next action", async ({ page }) => {

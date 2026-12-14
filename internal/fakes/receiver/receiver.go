@@ -82,6 +82,17 @@ func (r *Receiver) Fail(prefix string, status int) {
 }
 
 // ServeHTTP records the call and answers.
+// ServeTLS starts a receiver on a listener with a server certificate (parley fake serve).
+func ServeTLS(l net.Listener, cert tls.Certificate) *Receiver {
+	r := &Receiver{fail: map[string]int{}, notify: make(chan struct{}, 1)}
+	r.Server = httptest.NewUnstartedServer(r)
+	_ = r.Server.Listener.Close()
+	r.Server.Listener = l
+	r.Server.TLS = &tls.Config{Certificates: []tls.Certificate{cert}}
+	r.Server.StartTLS()
+	return r
+}
+
 func (r *Receiver) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	body, _ := io.ReadAll(io.LimitReader(req.Body, 4<<20))
 	status := http.StatusOK

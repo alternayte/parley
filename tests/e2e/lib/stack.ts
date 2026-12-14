@@ -205,9 +205,11 @@ export class ExtraNode {
   readonly name = `${project}-extra`;
   readonly url = "http://localhost:18095";
 
-  async start(): Promise<void> {
+  /** Starts the node; env adds environment variables, for example PARLEY_ALLOW_PRIVATE_NETWORKS. */
+  async start(env: Record<string, string> = {}): Promise<void> {
     execFileSync("docker", ["rm", "-f", this.name], { stdio: "ignore" });
-    compose(["run", "-d", "--no-deps", "--name", this.name, "-p", "18095:8080", "parley", "serve"]);
+    const vars = Object.entries(env).flatMap(([k, v]) => ["-e", `${k}=${v}`]);
+    compose(["run", "-d", "--no-deps", "--name", this.name, "-p", "18095:8080", ...vars, "parley", "serve"]);
     const end = Date.now() + 60_000;
     for (;;) {
       try {

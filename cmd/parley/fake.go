@@ -24,12 +24,13 @@ import (
 
 	"github.com/alternayte/parley/internal/fakes/apns"
 	"github.com/alternayte/parley/internal/fakes/fcm"
+	"github.com/alternayte/parley/internal/fakes/receiver"
 	"github.com/alternayte/parley/internal/fakes/webpush"
 )
 
 func init() {
 	commands = append(commands, command{"fake",
-		"fake serve [--hosts fakes,localhost] [--ca-out path] [--base http://fakes]: run the fake APNs (9101, TLS), FCM (9102) and Web Push (9103) with a control API on 9100 (test builds only)",
+		"fake serve [--hosts fakes,localhost] [--ca-out path] [--base http://fakes]: run the fake APNs (9101, TLS), FCM (9102), Web Push (9103) and webhook receiver (9104, TLS) with a control API on 9100 (test builds only)",
 		fakeCmd})
 }
 
@@ -66,7 +67,13 @@ func fakeCmd(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	lr, err := listen(9104)
+	if err != nil {
+		return err
+	}
 	a := apns.Serve(la, cert)
+	rcv := receiver.ServeTLS(lr, cert)
+	defer rcv.Close()
 	f := fcm.Serve(lf)
 	w := webpush.Serve(lw, strings.TrimRight(*base, "/")+":9103")
 	defer a.Close()
@@ -103,6 +110,19 @@ func fakeCmd(ctx context.Context, args []string) error {
 		a.Answer(in.Token, apns.Answer{Status: in.Status, Reason: in.Reason})
 		rw.WriteHeader(http.StatusNoContent)
 	})
+	mux.HandleFunc("GET /received", func(rw http.ResponseWriter, r *http.Request) {
+		type call struct {
+			Path   string      `json:"path"`
+			Header http.Header `json:"header"`
+			Body   string      `json:"body"`
+			Status int         `json:"status"`
+		}
+		out := []call{}
+		for _, q := range rcv.Requests(r.URL.Query().Get("prefix")) {
+			out = append(out, call{Path: q.Path, Header: q.Header, Body: string(q.Body), Status: q.Status})
+		}
+		reply(rw, out)
+	})
 	mux.HandleFunc("GET /deliveries", func(rw http.ResponseWriter, _ *http.Request) {
 		reply(rw, map[string]any{"apns": a.Deliveries(), "fcm": f.Deliveries(), "webpush": w.Deliveries()})
 	})
@@ -113,7 +133,7 @@ func fakeCmd(ctx context.Context, args []string) error {
 		defer cancel()
 		_ = srv.Shutdown(sctx)
 	}()
-	fmt.Fprintf(os.Stderr, "fakes: APNs https://:9101, FCM http://:9102, Web Push http://:9103, control http://:9100\n")
+	fmt.Fprintf(os.Stderr, "fakes: APNs https://:9101, FCM http://:9102, Web Push http://:9103, receiver https://:9104, control http://:9100\n")
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
