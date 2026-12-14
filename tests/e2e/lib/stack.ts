@@ -43,6 +43,8 @@ export interface State {
   other: AppState;
   /** The operator; cookie is a session from global setup, so specs do not use up the sign-in limit. */
   operator: { email: string; password: string; cookie: string };
+  /** Process IDs of the example servers that global setup started; global teardown stops them. */
+  examplePids: number[];
 }
 
 export function state(): State {
@@ -151,8 +153,8 @@ export function nodeConnections(service: "parley" | "parley-2"): string {
   return "parley@" + compose(["ps", "-q", service]).trim().slice(0, 12);
 }
 
-/** Starts an example's server against the stack and waits until it answers. Call the result to stop it. */
-export async function startExample(name: keyof typeof examples): Promise<() => void> {
+/** Starts an example's server against the stack and returns its process ID. Global setup starts each example once. */
+export function launchExample(name: keyof typeof examples): number {
   const { acme } = state();
   const ex = examples[name];
   const child = spawn("bun", ["serve.ts"], {
@@ -165,21 +167,28 @@ export async function startExample(name: keyof typeof examples): Promise<() => v
       PORT: new URL(ex.origin).port,
     },
     stdio: "ignore",
+    detached: true,
   });
+  child.unref();
+  return child.pid ?? 0;
+}
+
+/**
+ * Waits until the shared server of an example answers. Spec files in other workers use the same server, so no spec
+ * starts or stops one.
+ */
+export async function useExample(name: keyof typeof examples): Promise<void> {
+  const ex = examples[name];
   const end = Date.now() + 30_000;
   for (;;) {
     try {
-      if ((await fetch(ex.origin + "/servers")).ok) break;
+      if ((await fetch(ex.origin + "/servers")).ok) return;
     } catch {
       // not listening yet
     }
-    if (Date.now() > end) {
-      child.kill();
-      throw new Error(`the ${name} example server did not start`);
-    }
+    if (Date.now() > end) throw new Error(`the ${name} example server does not answer`);
     await new Promise((r) => setTimeout(r, 200));
   }
-  return () => child.kill();
 }
 
 /** A third node with role `all`, which a spec may stop. It shares the stack's database and QueueBox. */

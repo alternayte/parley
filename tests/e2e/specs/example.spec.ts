@@ -2,18 +2,14 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { authed, RawSocket } from "../lib/socket";
-import { examples, exampleOrigin, node1, people, root, server, startExample, state, unique, userToken } from "../lib/stack";
+import { examples, exampleOrigin, node1, people, root, server, useExample, state, unique, userToken } from "../lib/stack";
 import { chatThroughWidget, signIn as signInAt } from "../lib/widget";
-
-let stop: () => void;
 
 test.describe.configure({ mode: "serial" });
 
 test.beforeAll(async () => {
-  stop = await startExample("plain");
+  await useExample("plain");
 });
-
-test.afterAll(() => stop?.());
 
 const signIn = (page: import("@playwright/test").Page, userId: string, name: string) => signInAt(page, exampleOrigin, userId, name);
 

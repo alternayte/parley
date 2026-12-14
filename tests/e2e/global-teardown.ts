@@ -3,6 +3,13 @@ import { compose, state } from "./lib/stack";
 
 export default async function globalTeardown(): Promise<void> {
   const s = state();
+  for (const pid of s.examplePids ?? []) {
+    try {
+      process.kill(-pid); // the process group: bun and anything it started
+    } catch {
+      // already gone
+    }
+  }
   const master = compose(["exec", "-T", "parley", "cat", "/secrets/master_key"]).trim();
   const secrets: Record<string, string> = {
     "acme app secret": s.acme.secret,

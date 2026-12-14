@@ -1,7 +1,7 @@
 // Disclosure in the browser: the widget in a policy channel (SCN-DSC-018 and leak suite step 6), the policy editor
 // (SCN-DSC-001) and view-as (SCN-DSC-014) in the dashboard.
 import { expect, test, type Page } from "@playwright/test";
-import { examples, node1, psql, server, startExample, state, unique, userToken } from "../lib/stack";
+import { examples, node1, psql, server, useExample, state, unique, userToken } from "../lib/stack";
 import { signIn as widgetSignIn } from "../lib/widget";
 
 test.describe.configure({ mode: "serial" });
@@ -18,8 +18,6 @@ const people = {
 };
 /** Hosts whose loads the browser must never make because of a message (§9.6). */
 const tracked = ["track.test", "docs.test"];
-
-let stop: () => void = () => undefined;
 
 test.beforeAll(async () => {
   const acme = state().acme;
@@ -41,10 +39,8 @@ test.beforeAll(async () => {
     text: "Only for the editor: table 2 does not match.",
     audience: ["editor"],
   });
-  stop = await startExample("plain");
+  await useExample("plain");
 });
-
-test.afterAll(() => stop());
 
 function watchRemote(page: Page): string[] {
   const seen: string[] = [];

@@ -1,7 +1,7 @@
 // Prepares the running Compose stack: two apps, the fixture users and the allowed origin of the example page.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { cli, examples, node1, node2, people, server, statePath, type AppState, type State } from "./lib/stack";
+import { cli, examples, launchExample, node1, node2, people, server, statePath, useExample, type AppState, type State } from "./lib/stack";
 
 async function ready(base: string): Promise<void> {
   const until = Date.now() + 180_000;
@@ -46,7 +46,11 @@ export default async function globalSetup(): Promise<void> {
   await server(acme, "POST", "/v1/users", { users: [people.ana, people.ben, people.rae] });
   await server(other, "POST", "/v1/users", { users: [people.mallory] });
 
-  const s: State = { acme, other, operator: { ...operator, cookie } };
+  const s: State = { acme, other, operator: { ...operator, cookie }, examplePids: [] };
   mkdirSync(dirname(statePath), { recursive: true });
   writeFileSync(statePath, JSON.stringify(s, null, 2));
+  // One server per example for the whole run: spec files in several workers share them.
+  s.examplePids = (Object.keys(examples) as (keyof typeof examples)[]).map(launchExample);
+  writeFileSync(statePath, JSON.stringify(s, null, 2));
+  for (const name of Object.keys(examples) as (keyof typeof examples)[]) await useExample(name);
 }
