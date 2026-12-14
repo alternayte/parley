@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/alternayte/parley/internal/app"
 	"github.com/alternayte/parley/internal/disclosure"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/testkit"
@@ -49,7 +50,8 @@ func observerPolicy() *disclosure.Definition {
 func newReviewFixture(t *testing.T) *reviewFixture {
 	t.Helper()
 	f := testkit.NewFixture(t)
-	n := startNode(t, f.Env, "all", nil)
+	tools := testkit.ScrubTools(t)
+	n := startNode(t, f.Env, "all", func(s *app.Server) { s.Tools = tools })
 	rf := &reviewFixture{Fixture: f, N: n, Server: n.server(t, f.Acme), Templates: map[string]string{}}
 	for name, body := range map[string]map[string]any{
 		"double": {"name": "double", "preset": "peer_review_double_blind"},

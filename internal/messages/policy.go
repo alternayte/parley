@@ -166,3 +166,25 @@ func UploadVisible(ctx context.Context, appID uuid.UUID, v *disclosure.ChannelVi
 	}
 	return true, nil
 }
+
+// UploadPosition returns the 1-based position of an upload in the first message that carries it, or 1.
+func UploadPosition(ctx context.Context, appID uuid.UUID, cid string, uploadID uuid.UUID) (int, error) {
+	ref, err := json.Marshal([]StoredAttachment{{UploadID: uploadID.String()}})
+	if err != nil {
+		return 0, err
+	}
+	m, err := drel.NewTxRepository(drel.MustFromContext(ctx), MessageMeta).AsNoTracking().
+		Where(drel.And(Messages.AppID.Eq(appID), Messages.CID.Eq(cid), drel.Raw("attachments @> ?::jsonb", string(ref)))).
+		OrderBy(Messages.Seq.Asc()).FirstOrNil(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("load the message of an upload: %w", err)
+	}
+	if m != nil {
+		for i, a := range m.StoredAttachments() {
+			if a.UploadID == uploadID.String() {
+				return i + 1, nil
+			}
+		}
+	}
+	return 1, nil
+}

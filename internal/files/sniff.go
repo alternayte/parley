@@ -55,3 +55,5 @@ func Disposition(name string) string {
 	}
 	return mime.FormatMediaType("attachment", map[string]string{"filename": strings.ReplaceAll(name, "\"", "")})
 }
+
+func mimeExtensions(t string) ([]string, error) { return mime.ExtensionsByType(t) }

@@ -2471,6 +2471,24 @@
         ],
         "type": "object"
       },
+      "Report": {
+        "additionalProperties": false,
+        "properties": {
+          "removed": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "removed"
+        ],
+        "type": "object"
+      },
       "RevokeAllResponse": {
         "properties": {
           "revoked": {
@@ -3307,6 +3325,44 @@
         },
         "type": "object"
       },
+      "UploadReport": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/UploadReport.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "original_name": {
+            "type": "string"
+          },
+          "report": {
+            "$ref": "#/components/schemas/Report"
+          },
+          "scrub": {
+            "enum": [
+              "pending",
+              "done",
+              "refused",
+              "not_needed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "original_name",
+          "scrub"
+        ],
+        "type": "object"
+      },
       "UploadView": {
         "additionalProperties": false,
         "properties": {
@@ -3343,6 +3399,10 @@
               "not_needed"
             ],
             "type": "string"
+          },
+          "scrub_report": {
+            "$ref": "#/components/schemas/Report",
+            "description": "What the scrub removed. Only the uploader and auditors see it."
           },
           "sha256": {
             "type": "string"
@@ -9116,6 +9176,58 @@
           }
         ],
         "summary": "Download an upload",
+        "tags": [
+          "Files"
+        ]
+      }
+    },
+    "/v1/uploads/{upload_id}/report": {
+      "get": {
+        "operationId": "getUploadReport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadReport"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Read the scrub report and the original name of an upload (the uploader and auditors only)",
         "tags": [
           "Files"
         ]

@@ -35,6 +35,10 @@
       ],
       "type": "string"
     },
+    "scrub_report": {
+      "$ref": "#/components/schemas/Report",
+      "description": "What the scrub removed. Only the uploader and auditors see it."
+    },
     "sha256": {
       "type": "string"
     },

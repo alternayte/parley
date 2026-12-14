@@ -10,8 +10,10 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 
+	"github.com/alternayte/parley/internal/audit"
 	"github.com/alternayte/parley/internal/channels"
 	"github.com/alternayte/parley/internal/channeltypes"
+	"github.com/alternayte/parley/internal/dashboard"
 	"github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
@@ -32,15 +34,16 @@ func (u *uploadIn) Resolve(hc huma.Context) []error {
 
 // UploadView is an upload as its uploader sees it.
 type UploadView struct {
-	ID        string    `json:"id"`
-	CID       string    `json:"cid"`
-	Name      string    `json:"name"`
-	MIME      string    `json:"mime"`
-	Size      int64     `json:"size"`
-	SHA256    string    `json:"sha256"`
-	Scrub     string    `json:"scrub" enum:"pending,done,refused,not_needed"`
-	URL       string    `json:"url" doc:"The download route"`
-	CreatedAt time.Time `json:"created_at"`
+	ID          string        `json:"id"`
+	CID         string        `json:"cid"`
+	Name        string        `json:"name"`
+	MIME        string        `json:"mime"`
+	Size        int64         `json:"size"`
+	SHA256      string        `json:"sha256"`
+	Scrub       string        `json:"scrub" enum:"pending,done,refused,not_needed"`
+	ScrubReport *files.Report `json:"scrub_report,omitempty" doc:"What the scrub removed. Only the uploader and auditors see it."`
+	URL         string        `json:"url" doc:"The download route"`
+	CreatedAt   time.Time     `json:"created_at"`
 }
 
 func (UploadView) parleyPayload() {}
@@ -48,8 +51,12 @@ func (UploadView) parleyPayload() {}
 type uploadOut struct{ Body UploadView }
 
 func uploadView(u *files.Upload) UploadView {
-	return UploadView{ID: u.ID().String(), CID: u.CID, Name: u.DisplayName, MIME: u.MIME, Size: u.Size, SHA256: u.SHA256,
+	v := UploadView{ID: u.ID().String(), CID: u.CID, Name: u.DisplayName, MIME: u.MIME, Size: u.Size, SHA256: u.SHA256,
 		Scrub: u.Scrub, URL: "/v1/uploads/" + u.ID().String(), CreatedAt: u.CreatedAt()}
+	if r, ok := u.Report(); ok {
+		v.ScrubReport = &r
+	}
+	return v
 }
 
 type downloadIn struct {
@@ -80,11 +87,13 @@ func (s *Server) uploadRoutes(api huma.API) {
 				return nil, NewProblem("forbidden", "user_id must be the caller", "user_id")
 			}
 			var cfg channeltypes.Config
+			policy := false
 			err := s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
 				ch, err := loadChannel(ctx, c, in.cid(), channeltypes.UploadFile)
 				if err != nil {
 					return err
 				}
+				policy = ch.PolicyVersionID != nil
 				ct, err := channeltypes.Get(ctx, c.App.ID(), ch.Type)
 				if err != nil {
 					return err
@@ -106,6 +115,16 @@ func (s *Server) uploadRoutes(api huma.API) {
 			}
 			defer rec.Close()
 			id := uuid.New()
+			scrubber := files.ScrubberFor(rec.MIME, s.Tools)
+			_, image := scrubber.(files.ImageScrubber)
+			switch {
+			case policy && scrubber == nil && (len(cfg.UnscrubbedTypes) == 0 || !files.Allowed(cfg.UnscrubbedTypes, rec.MIME)):
+				// D-15, SI-06: a policy channel takes only files that Parley can clean, unless the type allows them.
+				return nil, problemf("file_type_refused", "", "Parley cannot remove the metadata of %s files, and the channel type "+
+					"does not list this type in unscrubbed_types", rec.MIME)
+			case scrubber != nil && (policy || image && cfg.ScrubImages):
+				return s.scrubUpload(ctx, c, fin, id, rec, scrubber)
+			}
 			if err := s.Store.Put(ctx, files.ObjectKey(c.App.ID(), id), rec.File, rec.Size, rec.MIME); err != nil {
 				return nil, err
 			}
@@ -144,11 +163,13 @@ func (s *Server) uploadRoutes(api huma.API) {
 				return nil, files.ErrNotFound
 			}
 			var u *files.Upload
+			name := ""
 			err = s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
 				var err error
 				if u, err = files.Get(ctx, c.App.ID(), id); err != nil {
 					return err
 				}
+				name = u.DisplayName
 				ch, err := loadChannel(ctx, c, ids.CID(u.CID), channeltypes.ReadChannel)
 				if err != nil {
 					return files.ErrNotFound // a non-member learns nothing about the upload
@@ -165,18 +186,25 @@ func (s *Server) uploadRoutes(api huma.API) {
 					if !ok {
 						return files.ErrNotFound // outside the audience of its message (§9.7)
 					}
+					if view.Policy.Metadata.FileNames != "keep" {
+						n, err := messages.UploadPosition(ctx, c.App.ID(), u.CID, u.ID())
+						if err != nil {
+							return err
+						}
+						name = files.ReplacedName(n, u.DisplayName, u.MIME)
+					}
 				}
 				if !u.Attachable() && (u.UserID == nil || ids.UserID(*u.UserID) != c.UserID) && !c.AsServer() {
-					return files.ErrNotFound
+					return NewProblem("upload_not_ready", "the scrub of the upload is not done", "") // SI-06
 				}
 				return nil
 			})
 			if err != nil {
 				return nil, err
 			}
-			out := &downloadOut{ContentType: u.MIME, ContentDisposition: files.Disposition(u.DisplayName),
+			out := &downloadOut{ContentType: u.MIME, ContentDisposition: files.Disposition(name),
 				CacheControl: "private, no-store", XContentTypeOpts: "nosniff"}
-			if link, err := s.Store.Presign(ctx, u.ObjectKey, u.DisplayName); err != nil {
+			if link, err := s.Store.Presign(ctx, u.ObjectKey, name); err != nil {
 				return nil, err
 			} else if link != "" {
 				return &downloadOut{Location: link, CacheControl: "private, no-store",
@@ -195,5 +223,53 @@ func (s *Server) uploadRoutes(api huma.API) {
 				_, _ = io.Copy(hc.BodyWriter(), obj)
 			}
 			return out, nil
+		})
+}
+
+// UploadReport is the scrub result of an upload: only the uploader and auditors read it (§11.1).
+type UploadReport struct {
+	ID           string        `json:"id"`
+	OriginalName string        `json:"original_name"`
+	Scrub        string        `json:"scrub" enum:"pending,done,refused,not_needed"`
+	Report       *files.Report `json:"report,omitempty"`
+}
+
+type uploadReportOut struct{ Body UploadReport }
+
+// auditor reports whether a caller reads as an auditor: a server token, or a dashboard app admin or auditor.
+func (c *Caller) auditor() bool {
+	return c.AsServer() || c.Kind == KindDashboard && c.AppRole == dashboard.RoleAppAuditor
+}
+
+func (s *Server) uploadReportRoute(api huma.API) {
+	handle(s, api, needAppCaller, huma.Operation{OperationID: "getUploadReport", Method: http.MethodGet, Path: "/v1/uploads/{upload_id}/report",
+		Tags: []string{"Files"}, Summary: "Read the scrub report and the original name of an upload (the uploader and auditors only)"},
+		func(ctx context.Context, c *Caller, in *downloadIn) (*uploadReportOut, error) {
+			id, err := uuid.Parse(in.UploadID)
+			if err != nil {
+				return nil, files.ErrNotFound
+			}
+			var out *uploadReportOut
+			err = s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
+				u, err := files.Get(ctx, c.App.ID(), id)
+				if err != nil {
+					return err
+				}
+				if !c.auditor() && (u.UserID == nil || ids.UserID(*u.UserID) != c.UserID) {
+					return files.ErrNotFound
+				}
+				if c.Kind == KindDashboard {
+					if err := audit.App(ctx, c.App.ID(), c.Actor(), "upload.report_read", u.ID().String(), nil); err != nil {
+						return err
+					}
+				}
+				r := UploadReport{ID: u.ID().String(), OriginalName: u.OriginalName, Scrub: u.Scrub}
+				if rep, ok := u.Report(); ok {
+					r.Report = &rep
+				}
+				out = &uploadReportOut{Body: r}
+				return nil
+			})
+			return out, err
 		})
 }

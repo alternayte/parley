@@ -179,3 +179,57 @@ func GetMany(ctx context.Context, appID uuid.UUID, list []uuid.UUID) (map[uuid.U
 
 // Attachable reports whether an upload may be attached: its scrub is done or not needed (SI-06).
 func (u *Upload) Attachable() bool { return u.Scrub == ScrubDone || u.Scrub == ScrubNotNeeded }
+
+// ReceiveFile opens a local file as a Received body with its size and SHA-256. Close removes the file.
+func ReceiveFile(name string) (*Received, error) {
+	f, err := os.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	h := sha256.New()
+	n, err := io.Copy(h, f)
+	if err == nil {
+		_, err = f.Seek(0, io.SeekStart)
+	}
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
+	return &Received{File: f, Size: n, SHA256: hex.EncodeToString(h.Sum(nil))}, nil
+}
+
+// MarkScrubbed stores the result of a scrub: the clean size and hash, the report, and the state done.
+func MarkScrubbed(ctx context.Context, appID, id uuid.UUID, size int64, sha string, r Report) (*Upload, error) {
+	if _, err := drel.MustFromContext(ctx).Exec(ctx, `UPDATE uploads SET scrub = $3, scrub_report = $4, size = $5, sha256 = $6, updated_at = now()
+		WHERE app_id = $1 AND id = $2`, appID, id, ScrubDone, r.JSON(), size, sha); err != nil {
+		return nil, fmt.Errorf("mark upload scrubbed: %w", err)
+	}
+	return Get(ctx, appID, id)
+}
+
+// DeleteRow removes the row of an upload.
+func DeleteRow(ctx context.Context, appID, id uuid.UUID) error {
+	if _, err := drel.MustFromContext(ctx).Exec(ctx, `DELETE FROM uploads WHERE app_id = $1 AND id = $2`, appID, id); err != nil {
+		return fmt.Errorf("delete upload: %w", err)
+	}
+	return nil
+}
+
+// ReplacedName is the name that a viewer sees under the file name rule replace (§9.6): attachment-<n> with the
+// extension of the original name when it is short and plain, else the extension of the type.
+func ReplacedName(n int, original, mime string) string {
+	ext := strings.ToLower(path.Ext(original))
+	plain := len(ext) >= 2 && len(ext) <= 6
+	for _, r := range strings.TrimPrefix(ext, ".") {
+		if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9') {
+			plain = false
+		}
+	}
+	if !plain {
+		ext = ""
+		if list, _ := mimeExtensions(mime); len(list) > 0 {
+			ext = list[0]
+		}
+	}
+	return fmt.Sprintf("attachment-%d%s", n, ext)
+}

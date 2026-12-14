@@ -1,0 +1,18 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "removed": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "removed"
+  ],
+  "type": "object"
+}

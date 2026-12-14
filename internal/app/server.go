@@ -50,6 +50,7 @@ type Server struct {
 	Tailer     *realtime.Tailer
 	Limits     *auth.Limiter
 	Store      files.Store
+	Tools      files.Tools // exiftool and qpdf for scrubbing (D-15)
 	Enricher   *enrichment.Enricher
 	Listener   *realtime.Listener
 	Relay      *realtime.Relay
@@ -91,7 +92,7 @@ func New(ctx context.Context, cfg Config, log *slog.Logger) (*Server, error) {
 		d.Close()
 		return nil, err
 	}
-	s := &Server{Config: cfg, Log: log, DB: d, Keys: keys, Accounts: accounts, Metrics: NewMetrics(), Limits: auth.NewLimiter(), Store: store}
+	s := &Server{Config: cfg, Log: log, DB: d, Keys: keys, Accounts: accounts, Metrics: NewMetrics(), Limits: auth.NewLimiter(), Store: store, Tools: files.DefaultTools()}
 	s.Apps = &apps.Service{DB: d, Keys: keys}
 	s.Auth = &auth.Authenticator{DB: d, Apps: s.Apps}
 	s.Listener = &realtime.Listener{DSN: dsn, Log: log}

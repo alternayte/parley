@@ -831,6 +831,10 @@ export type RepliesOutBody = {
     messages: Array<Message> | null;
 };
 
+export type Report = {
+    removed: Array<string> | null;
+};
+
 export type RevokeAllResponse = {
     revoked: number;
 };
@@ -1120,6 +1124,17 @@ export type UpgradeInBody = {
     version?: number;
 };
 
+export type UploadReport = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    id: string;
+    original_name: string;
+    report?: Report;
+    scrub: 'pending' | 'done' | 'refused' | 'not_needed';
+};
+
 export type UploadView = {
     /**
      * A URL to the JSON Schema for this object.
@@ -1131,6 +1146,10 @@ export type UploadView = {
     mime: string;
     name: string;
     scrub: 'pending' | 'done' | 'refused' | 'not_needed';
+    /**
+     * What the scrub removed. Only the uploader and auditors see it.
+     */
+    scrub_report?: Report;
     sha256: string;
     size: number;
     /**
@@ -1779,6 +1798,13 @@ export type UpgradeInBodyWritable = {
     version?: number;
 };
 
+export type UploadReportWritable = {
+    id: string;
+    original_name: string;
+    report?: Report;
+    scrub: 'pending' | 'done' | 'refused' | 'not_needed';
+};
+
 export type UploadViewWritable = {
     cid: string;
     created_at: string;
@@ -1786,6 +1812,10 @@ export type UploadViewWritable = {
     mime: string;
     name: string;
     scrub: 'pending' | 'done' | 'refused' | 'not_needed';
+    /**
+     * What the scrub removed. Only the uploader and auditors see it.
+     */
+    scrub_report?: Report;
     sha256: string;
     size: number;
     /**
@@ -4545,6 +4575,33 @@ export type DownloadFileResponses = {
 };
 
 export type DownloadFileResponse = DownloadFileResponses[keyof DownloadFileResponses];
+
+export type GetUploadReportData = {
+    body?: never;
+    path: {
+        upload_id: string;
+    };
+    query?: never;
+    url: '/v1/uploads/{upload_id}/report';
+};
+
+export type GetUploadReportErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetUploadReportError = GetUploadReportErrors[keyof GetUploadReportErrors];
+
+export type GetUploadReportResponses = {
+    /**
+     * OK
+     */
+    200: UploadReport;
+};
+
+export type GetUploadReportResponse = GetUploadReportResponses[keyof GetUploadReportResponses];
 
 export type UpsertUsersData = {
     body: UpsertUsersInBodyWritable;

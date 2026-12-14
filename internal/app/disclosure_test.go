@@ -129,6 +129,14 @@ func TestSCN_DSC_005_UpgradeOnlyWhenMonotonic(t *testing.T) {
 	if len(rows) != 2 || !strings.Contains(string(rows[0].Details), "metadata.file_names: replace → keep") {
 		t.Fatalf("audit rows %+v", rows)
 	}
+	raeC := rf.user(t, rae)
+	up := raeC.upload("review:m1", "Review_Canary_Rae_Voss.pdf", testkit.ReviewPDF(t)).JSON(t)
+	m := raeC.must(http.StatusOK, "POST", "/v1/channels/review/m1/messages", map[string]any{"text": "file",
+		"attachments": []map[string]any{{"upload_id": up["id"]}}, "confirm_name_guard": true}).JSON(t)
+	seen := rf.user(t, ana).must(http.StatusOK, "GET", "/v1/messages/"+m["id"].(string), nil).JSON(t)
+	if n := seen["attachments"].([]any)[0].(map[string]any)["name"]; n != "Review_Canary_Rae_Voss.pdf" {
+		t.Fatalf("after the upgrade to keep, ana sees %v", n)
+	}
 }
 
 func TestSCN_DSC_006_PartyRequiredOrDefault(t *testing.T) {

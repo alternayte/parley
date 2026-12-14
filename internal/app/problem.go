@@ -93,6 +93,7 @@ var Codes = map[string]struct {
 	"name_guard":                {409, "The text may identify a hidden participant", "Remove the name from the text, or send it again with confirm_name_guard set to true."},
 	"name_guard_blocked":        {409, "The text may identify a hidden participant", "Remove the name from the text and send it again."},
 	"quote_audience":            {409, "A restricted message cannot be quoted here", "Quote the message only in a message with the same audience."},
+	"scrub_refused":             {415, "The file cannot be cleaned of its metadata", "Remove the parts that the detail names, or upload another file type."},
 	"resync_required":           {409, "The sync cursor is too old or too far behind", "Reload the channel list and the history, then sync with the cursor of the next connection.ok."},
 }
 

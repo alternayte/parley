@@ -98,9 +98,12 @@ type Attachment struct {
 	URL      string `json:"url" doc:"For a file: the download route. For a url: the external URL."`
 }
 
-func (s *Set) attachments(m *messages.Message) []Attachment {
+func (s *Set) attachments(v Viewer, m *messages.Message) []Attachment {
 	out := []Attachment{}
-	for _, a := range m.StoredAttachments() {
+	// With the file name rule replace, every viewer but the uploader sees attachment-<n>.<ext> (§9.6).
+	replace := s.View != nil && s.View.Policy != nil && s.View.Policy.Metadata.FileNames != "keep" && !v.Server &&
+		(m.UserID == nil || *m.UserID != string(v.UserID))
+	for i, a := range m.StoredAttachments() {
 		if a.URL != "" {
 			out = append(out, Attachment{Type: "url", URL: a.URL})
 			continue
@@ -113,7 +116,11 @@ func (s *Set) attachments(m *messages.Message) []Attachment {
 		if u == nil {
 			continue // removed since (user delete, retention)
 		}
-		out = append(out, Attachment{Type: "file", UploadID: a.UploadID, Name: u.DisplayName, MIME: u.MIME, Size: u.Size,
+		name := u.DisplayName
+		if replace {
+			name = files.ReplacedName(i+1, u.DisplayName, u.MIME)
+		}
+		out = append(out, Attachment{Type: "file", UploadID: a.UploadID, Name: name, MIME: u.MIME, Size: u.Size,
 			URL: "/v1/uploads/" + a.UploadID})
 	}
 	return out
@@ -183,7 +190,7 @@ func (s *Set) Message(v Viewer, m *messages.Message) Message {
 	out := Message{
 		ID: m.ID().String(), CID: m.CID, Seq: m.Seq, Type: m.Type, Text: m.Text,
 		ShowInChannel: m.ShowInChannel, Silent: m.Silent, Revision: m.Revision, ReplyCount: m.ReplyCount,
-		Attachments: s.attachments(m), Preview: m.StoredPreview(), Custom: m.Custom.Object().Raw,
+		Attachments: s.attachments(v, m), Preview: m.StoredPreview(), Custom: m.Custom.Object().Raw,
 		CreatedAt: m.CreatedAt(), UpdatedAt: m.UpdatedAt(), DeletedAt: m.DeletedAt,
 		Mentions: s.refs(v, m.Mentions), ThreadParticipants: s.refs(v, m.ThreadParticipants),
 		ReactionCounts: s.Reacts.Counts(m.ID()), OwnReactions: s.Reacts.Own(m.ID(), v.UserID),

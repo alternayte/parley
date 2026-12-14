@@ -143,7 +143,7 @@ func TestSCN_DSC_011_AudienceRestrictedMessages(t *testing.T) {
 	open := raeC.must(http.StatusOK, "POST", "/v1/channels/review/m1/messages", map[string]any{"text": "open"}).JSON(t)
 	anaS.waitFor("message.new", 5*time.Second)
 	eveS.waitFor("message.new", 5*time.Second)
-	up := raeC.upload("review:m1", "notes.pdf", pdfBytes(t, 2048))
+	up := raeC.upload("review:m1", "notes.pdf", testkit.ReviewPDF(t))
 	if up.Status != http.StatusOK {
 		t.Fatalf("upload: %d %s", up.Status, up.Body)
 	}

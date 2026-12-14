@@ -1,0 +1,38 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/UploadReport.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "id": {
+      "type": "string"
+    },
+    "original_name": {
+      "type": "string"
+    },
+    "report": {
+      "$ref": "#/components/schemas/Report"
+    },
+    "scrub": {
+      "enum": [
+        "pending",
+        "done",
+        "refused",
+        "not_needed"
+      ],
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "original_name",
+    "scrub"
+  ],
+  "type": "object"
+}

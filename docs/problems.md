@@ -223,6 +223,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Title: The sync cursor is too old or too far behind
 - Next action: Reload the channel list and the history, then sync with the cursor of the next connection.ok.
 
+## scrub-refused
+
+- Code: `scrub_refused`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#scrub-refused`
+- Status: 415
+- Title: The file cannot be cleaned of its metadata
+- Next action: Remove the parts that the detail names, or upload another file type.
+
 ## stage-not-forward
 
 - Code: `stage_not_forward`
