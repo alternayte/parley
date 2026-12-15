@@ -9,6 +9,10 @@ Status: early development (`v0.0.x`). The API can change.
 The docs site is in `site/` (Starlight). Run `bun run --cwd site dev` to read it locally. It has the quickstarts for
 Docker Compose and Kubernetes, the guides, the examples and the API reference.
 
+Every docs page is also served as Markdown, with `llms.txt` and `llms-full.txt`. The folder `skills/` holds Agent
+Skills for coding agents: install, integrate, policies, migrate from Stream Chat, and operate. `just docs` runs the
+commands of each skill on a fresh Compose stack.
+
 ## Quickstart
 
 You need Docker with Compose.

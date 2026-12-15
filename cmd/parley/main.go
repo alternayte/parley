@@ -872,8 +872,8 @@ func accessToken(ctx context.Context, args []string) error {
 		return err
 	}
 	if *appArg != "" {
-		id, err := uuid.Parse(*appArg)
-		if err != nil {
+		id, perr := uuid.Parse(*appArg)
+		if perr != nil {
 			return errors.New("--app is not an app ID")
 		}
 		in.AppID = &id

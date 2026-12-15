@@ -5,7 +5,7 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
-    "build": "bun scripts/sync.ts && astro build",
+    "build": "bun scripts/sync.ts && astro build && bun scripts/twins.ts && bun scripts/check-twins.ts",
     "dev": "bun scripts/sync.ts && astro dev",
     "check": "astro check"
   },

@@ -15,6 +15,7 @@ import re, sys
 page, root = sys.argv[1], sys.argv[2]
 text = open(page).read()
 print("set -euo pipefail")
+print("trap 'echo \"run-doc: this command failed: $BASH_COMMAND\" >&2' ERR")
 for meta, body in re.findall(r"^```sh([^\n]*)\n(.*?)^```", text, flags=re.S | re.M):
     if 'title="Your values"' in meta:
         continue

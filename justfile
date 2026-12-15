@@ -67,7 +67,7 @@ up: image
 # Checks formatting.
 fmt-check:
     test -z "$(gofmt -l cmd internal sdk/go tools)"
-    bunx prettier --check "sdk/*/src/**/*.{ts,tsx}" "sdk/*/test/**/*.{ts,tsx}" "sdk/widget/locales/*.json" "web/dashboard/src/**/*.{ts,tsx,css}" "examples/*/{src,public}/**/*.{ts,tsx,js,html,css}" "examples/*/*.ts" "tests/e2e/**/*.ts" "site/src/**/*.{md,ts}" "site/*.mjs" "site/scripts/*.ts" "examples/*/wwwroot/**/*.{js,html,css}" "examples/nextjs/*.ts"
+    bunx prettier --check "sdk/*/src/**/*.{ts,tsx}" "sdk/*/test/**/*.{ts,tsx}" "sdk/widget/locales/*.json" "web/dashboard/src/**/*.{ts,tsx,css}" "examples/*/{src,public}/**/*.{ts,tsx,js,html,css}" "examples/*/*.ts" "tests/e2e/**/*.ts" "site/src/**/*.{md,ts}" "site/*.mjs" "site/scripts/*.ts" "examples/*/wwwroot/**/*.{js,html,css}" "examples/nextjs/*.ts" "skills/**/*.md"
 
 # Static checks and forbidden words.
 lint: forbid typecheck
@@ -123,12 +123,14 @@ live:
 release-smoke: image
     PARLEY_REPORTS={{reports}} scripts/k8s-smoke.sh
 
-# Layer S (SCN-UX-008): builds the docs site (a broken internal link fails the build), builds every example, and runs
-# the Compose quickstart page word for word on a fresh stack. The Kubernetes page runs in release-smoke.
+# Layer S (SCN-UX-008, SCN-AGT-008): builds the docs site (a broken internal link fails the build) with the Markdown
+# twins and llms.txt, builds every example, runs the Compose quickstart page word for word on a fresh stack, and runs
+# the commands of every skill in skills/ on another fresh stack. The Kubernetes page runs in release-smoke.
 docs: image
     bun run --cwd site build
     PARLEY_REPORTS={{reports}} scripts/examples-build.sh
     PARLEY_REPORTS={{reports}} scripts/docs-quickstart.sh
+    PARLEY_REPORTS={{reports}} scripts/skills-check.sh
 
 # The CI gate. just e2e includes the quickstart check (SCN-OPS-001).
 ci: gen-check fmt-check lint test e2e bundle-size docs
