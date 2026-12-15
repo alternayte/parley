@@ -751,6 +751,9 @@ func resourceCmd(name string) func(context.Context, []string) error {
 		if err != nil || (write && o.bools["dry-run"]) {
 			return err
 		}
+		if len(body) == 0 && !write {
+			return nil // an empty read, such as NDJSON with no rows, prints nothing
+		}
 		print(o, body)
 		return nil
 	}
