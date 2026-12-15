@@ -10,6 +10,7 @@ import { ResetPasswordPage } from "./pages/ResetPassword";
 import { SetupPage } from "./pages/Setup";
 import { SignInPage } from "./pages/SignIn";
 import { TokensPage } from "./pages/Tokens";
+import { Palette } from "./Palette";
 import { navigate, useLocation } from "./router";
 import { ErrorText, Link } from "./ui";
 
@@ -63,6 +64,7 @@ export function App() {
           {account.instance_admin && <Link to="/instance">{t("nav.instance")}</Link>}
           <Link to="/account">{t("nav.account")}</Link>
         </nav>
+        <Palette account={account} />
         <span className="who">{account.email}</span>
         <button
           type="button"
@@ -75,7 +77,7 @@ export function App() {
           {t("nav.signOut")}
         </button>
       </header>
-      <main>{page}</main>
+      <main tabIndex={-1}>{page}</main>
     </div>
   );
 }

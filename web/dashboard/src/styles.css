@@ -8,24 +8,24 @@
   --sunk: #f7f8f9;
   --ink: #1c2026;
   --muted: #5f6873;
-  --faint: #8a929c;
+  --faint: #666e79;
   --line: #e2e5e9;
   --accent: #2f5d8a;
   --accent-ink: #ffffff;
   --accent-soft: #e7eef6;
   --alias: #5b4e8c;
   --alias-soft: #eeebf7;
-  --hidden: #6e737a;
+  --hidden: #6a6f76;
   --restricted: #8a5a12;
   --restricted-soft: #fbf3e4;
   --bad: #b42318;
   --bad-soft: #fdecea;
   --ok: #1e6b45;
   --radius: 8px;
-  --party-0: #b4690e;
-  --party-1: #3f7f3a;
-  --party-2: #3d6bd6;
-  --party-3: #8a5bb8;
+  --party-0: #a15e0d;
+  --party-1: #3d7b38;
+  --party-2: #3968d5;
+  --party-3: #8757b6;
   --party-4: #0f7c80;
   --party-5: #b03a6a;
   --party-6: #5e6b7a;
@@ -42,7 +42,7 @@
     --sunk: #181b1f;
     --ink: #e7eaee;
     --muted: #a3abb5;
-    --faint: #7d8590;
+    --faint: #838a95;
     --line: #2d3339;
     --accent: #7fa7d1;
     --accent-ink: #0f1a26;
@@ -190,6 +190,74 @@ button.link {
 .shell main {
   padding: 20px 24px;
   max-width: 72rem;
+}
+.shell main:focus {
+  outline: none;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.palette-open {
+  color: var(--muted);
+}
+.palette-open kbd {
+  font-family: var(--mono);
+  font-size: 11px;
+  margin-left: 6px;
+  padding: 1px 4px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+dialog.palette {
+  width: min(32rem, calc(100vw - 32px));
+  margin: 12vh auto auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
+}
+dialog.palette::backdrop {
+  background: rgb(0 0 0 / 0.3);
+}
+dialog.palette input {
+  width: 100%;
+  padding: 12px 14px;
+  font: inherit;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+}
+dialog.palette input:focus-visible {
+  outline-offset: -2px;
+}
+dialog.palette ul {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+dialog.palette li {
+  padding: 7px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+dialog.palette li[aria-selected="true"] {
+  background: var(--accent-soft);
+  outline: 1px solid var(--accent);
+}
+dialog.palette p {
+  color: var(--muted);
+  margin: 0;
+  padding: 12px 14px;
 }
 .row {
   display: flex;

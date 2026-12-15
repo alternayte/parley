@@ -11,6 +11,7 @@
     "@parley/client": "workspace:*"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.66.0",
     "@types/node": "26.6.12",
     "undici": "8.14.1"

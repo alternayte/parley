@@ -488,5 +488,12 @@
   "usage.mauNew": "New this month",
   "usage.peak": "Peak connections",
   "usage.messages": "Messages",
-  "usage.storage": "Storage"
+  "usage.storage": "Storage",
+  "palette.open": "Go to",
+  "palette.shortcut": "Ctrl K",
+  "palette.title": "Go to a page",
+  "palette.label": "Page or app",
+  "palette.placeholder": "Type a page or an app name",
+  "palette.empty": "No page matches.",
+  "palette.groupPages": "Pages"
 }

@@ -7,18 +7,18 @@
 const tokens = `
 :where(parley-inbox, parley-channel, parley-launcher, parley-notifications) {
   --pl-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --pl-canvas: #F3F4F6; --pl-surface: #FFFFFF; --pl-sunk: #F7F8F9; --pl-ink: #1C2026; --pl-muted: #5F6873; --pl-faint: #8A929C;
+  --pl-canvas: #F3F4F6; --pl-surface: #FFFFFF; --pl-sunk: #F7F8F9; --pl-ink: #1C2026; --pl-muted: #5F6873; --pl-faint: #666E79;
   --pl-line: #E2E5E9; --pl-accent: #2F5D8A; --pl-accent-ink: #FFFFFF; --pl-accent-soft: #E7EEF6;
-  --pl-alias: #5B4E8C; --pl-alias-soft: #EEEBF7; --pl-hidden: #6E737A; --pl-restricted: #8A5A12; --pl-restricted-soft: #FBF3E4;
+  --pl-alias: #5B4E8C; --pl-alias-soft: #EEEBF7; --pl-hidden: #6A6F76; --pl-restricted: #8A5A12; --pl-restricted-soft: #FBF3E4;
   --pl-bad: #B42318; --pl-bad-soft: #FDECEA; --pl-ok: #1E6B45;
-  --pl-party-0: #B4690E; --pl-party-1: #3F7F3A; --pl-party-2: #3D6BD6; --pl-party-3: #8A5BB8;
+  --pl-party-0: #A15E0D; --pl-party-1: #3D7B38; --pl-party-2: #3968D5; --pl-party-3: #8757B6;
   --pl-party-4: #0F7C80; --pl-party-5: #B03A6A; --pl-party-6: #5E6B7A; --pl-party-7: #7A6A12;
   --pl-radius: 8px; --pl-row: 44px; --pl-space: 8px; --pl-size: 14px;
   display: block;
 }
 :where(parley-inbox, parley-channel) { height: 100%; min-height: 320px; }
 .pl-root[data-mode=dark] {
-  --pl-canvas: #15181C; --pl-surface: #1D2126; --pl-sunk: #181B1F; --pl-ink: #E7EAEE; --pl-muted: #A3ABB5; --pl-faint: #7D8590;
+  --pl-canvas: #15181C; --pl-surface: #1D2126; --pl-sunk: #181B1F; --pl-ink: #E7EAEE; --pl-muted: #A3ABB5; --pl-faint: #838A95;
   --pl-line: #2D3339; --pl-accent: #7FA7D1; --pl-accent-ink: #0F1A26; --pl-accent-soft: #22303F;
   --pl-alias: #B7A9EC; --pl-alias-soft: #2B2740; --pl-hidden: #9BA1A8; --pl-restricted: #E0B15E; --pl-restricted-soft: #2E2618;
   --pl-bad: #F97066; --pl-bad-soft: #3A1E1C; --pl-ok: #6FCF97;
@@ -27,7 +27,7 @@ const tokens = `
 }
 @media (prefers-color-scheme: dark) {
   .pl-root[data-mode=auto] {
-    --pl-canvas: #15181C; --pl-surface: #1D2126; --pl-sunk: #181B1F; --pl-ink: #E7EAEE; --pl-muted: #A3ABB5; --pl-faint: #7D8590;
+    --pl-canvas: #15181C; --pl-surface: #1D2126; --pl-sunk: #181B1F; --pl-ink: #E7EAEE; --pl-muted: #A3ABB5; --pl-faint: #838A95;
     --pl-line: #2D3339; --pl-accent: #7FA7D1; --pl-accent-ink: #0F1A26; --pl-accent-soft: #22303F;
     --pl-alias: #B7A9EC; --pl-alias-soft: #2B2740; --pl-hidden: #9BA1A8; --pl-restricted: #E0B15E; --pl-restricted-soft: #2E2618;
     --pl-bad: #F97066; --pl-bad-soft: #3A1E1C; --pl-ok: #6FCF97;
