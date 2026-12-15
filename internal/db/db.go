@@ -73,10 +73,10 @@ func PoolSize(dsn string) int {
 }
 
 // RealtimePoolSize is the size of the pool that only the event tailer and the socket hub use: one connection per
-// dispatch worker (2 per CPU) and two for the tailer. With its own pool, the delivery of events never waits behind
+// dispatch worker (4 per CPU, realtime.HubWorkersPerCPU) and two for the tailer. With its own pool, the delivery of events never waits behind
 // API requests for a connection.
 func RealtimePoolSize() int {
-	return 2*runtime.GOMAXPROCS(0) + 2
+	return 4*runtime.GOMAXPROCS(0) + 2
 }
 
 // Open opens an engine on dsn with search_path set to the Parley schema.

@@ -150,6 +150,9 @@ func (h *Hub) dispatchLane(ctx context.Context, lane []events.Row, one func(even
 	}
 }
 
+// HubWorkersPerCPU is the number of dispatch workers per CPU; db.RealtimePoolSize gives each its own connection.
+const HubWorkersPerCPU = 4
+
 // dispatchAll sends a batch of events. Ordering is per channel (each channel event carries its seq, D-08), so the
 // events of different channels render in parallel, and the events of one channel go out in log order. A user event
 // (user.updated, presence) has a lane of its subject: a burst of connects must not hold up the messages behind it. An
@@ -157,7 +160,9 @@ func (h *Hub) dispatchLane(ctx context.Context, lane []events.Row, one func(even
 // finish first, and the events after it wait. Every event of the batch is handled when dispatchAll returns, so the
 // tailer's delivered cursor stays exact.
 func (h *Hub) dispatchAll(ctx context.Context, rows []events.Row) {
-	workers := 2 * runtime.GOMAXPROCS(0)
+	// A render waits on database round trips more than on the CPU: 4 workers per CPU keep 2,000 events per second
+	// within one node's reach on 4 CPUs (NFR-004).
+	workers := HubWorkersPerCPU * runtime.GOMAXPROCS(0)
 	one := func(r events.Row) {
 		if err := h.dispatch(ctx, r); err != nil && ctx.Err() == nil {
 			h.log().Error("hub dispatch failed", "event_id", r.ID, "kind", r.Kind, "error", err)
