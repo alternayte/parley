@@ -55,6 +55,7 @@ You need Docker with Compose.
 | `web/dashboard` | The dashboard (React) | AGPL-3.0 |
 | `sdk/client` | `@parley/client` for browsers, Node 22 or later, and React Native | Apache-2.0 |
 | `examples/` | Example apps | Apache-2.0 |
+| `skills/` | Agent Skills for coding agents | Apache-2.0 |
 | `deploy/` | Compose file, QueueBox configuration and database roles | AGPL-3.0 |
 | `api/` | The generated OpenAPI document and JSON Schemas | AGPL-3.0 |
 
@@ -96,6 +97,7 @@ See `docs/security.md` for the security model and `docs/problems.md` for the API
 ## Licence and contributions
 
 - The server, the dashboard, the deploy files and the tests use the GNU Affero General Public License 3.0 (`LICENSE`).
-- `sdk/` and `examples/` use the Apache License 2.0, so apps that embed the client carry no copyleft.
+- `sdk/`, `examples/` and `skills/` use the Apache License 2.0, so apps that embed the client and agents that load the
+  skills carry no copyleft.
 - Contributions need the Contributor License Agreement in `CLA.md`.
 - `TRADEMARKS.md` says how you can use the name "Parley". A fork must use another name and logo.

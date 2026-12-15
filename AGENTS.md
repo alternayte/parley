@@ -13,7 +13,7 @@ Parley is a self-hosted in-app messaging server: one Go binary (`cmd/parley`) is
 
 ## Test
 
-- The gate is `just ci`; this repo has no check recipe. It runs `just gen-check`, `just fmt-check`, `just lint`, `just test`, `just e2e` and `just bundle-size`.
+- The gate is `just ci`; this repo has no check recipe. It runs `just gen-check`, `just fmt-check`, `just lint`, `just test`, `just e2e`, `just bundle-size` and `just docs` (the docs site, the examples, the Compose quickstart page and the skills in `skills/`).
 - `just release-check` runs `just ci`, `just release-smoke` (the kustomize base on kind) and `just release-dry-run` (`scripts/release.sh`: images, signatures, packages and sizes, in a local registry). Run it before a tag and after a change to `deploy/k8s`.
 - Pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`, which runs `scripts/release.sh --push`.
 - `just test` runs the Go tests with `-race`. Integration tests start PostgreSQL and QueueBox through testcontainers.
@@ -30,7 +30,7 @@ Parley is a self-hosted in-app messaging server: one Go binary (`cmd/parley`) is
 - After a change to an API type or route, run `just gen`. Never edit `api/`, `sdk/client/src/gen` or `web/dashboard/src/api` by hand.
 - TypeScript code calls Parley routes only through the Hey API clients that `just gen` makes.
 - A new API error gets a code in `internal/app/problem.go` and a section in `docs/problems.md`.
-- `sdk/` and `examples/` are Apache-2.0. Everything else is AGPL-3.0.
+- `sdk/`, `examples/` and `skills/` are Apache-2.0. Everything else is AGPL-3.0.
 
 ## Domain words
 

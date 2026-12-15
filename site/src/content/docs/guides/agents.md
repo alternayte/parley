@@ -16,7 +16,7 @@ Every page of this site is also served as Markdown. Add `.md` to the path, for e
 
 ## Agent Skills
 
-The folder `skills/` of the repository holds five skills. CI runs the commands of each skill on a fresh Compose stack,
+The folder `skills/` of the repository holds five skills under the Apache License 2.0. CI runs the commands of each skill on a fresh Compose stack,
 with no agent.
 
 | Skill                        | What it does                                                                     |
