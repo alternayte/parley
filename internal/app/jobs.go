@@ -32,6 +32,7 @@ const (
 	jobDigests    int64 = 7283420011
 	jobUsage      int64 = 7283420012
 	jobUsagePeak  int64 = 7283420013
+	jobTelemetry  int64 = 7283420014
 )
 
 // runJobs runs the periodic jobs of the worker role: an advisory lock keeps two nodes from running a job at the same
@@ -127,6 +128,9 @@ func runJobs(ctx context.Context, s *Server) error {
 				return usage.Rollup(ctx, app, now, now)
 			})
 		})
+		if s.telemetryOn() {
+			s.sendDailyTelemetry(ctx)
+		}
 		s.appJob(ctx, jobDigests, time.Minute, "email_digests", func(ctx context.Context, app uuid.UUID) error {
 			_, err := s.SendDigests(ctx, app)
 			return err
@@ -156,6 +160,26 @@ func runJobs(ctx context.Context, s *Server) error {
 			return nil
 		case <-tick.C:
 		}
+	}
+}
+
+// sendDailyTelemetry sends one report per day across the instance (REQ-CORE-009). The claim commits before the call,
+// so a slow endpoint holds no transaction open.
+func (s *Server) sendDailyTelemetry(ctx context.Context) {
+	due := false
+	s.job(ctx, jobTelemetry, 24*time.Hour, "telemetry", func(context.Context) error {
+		due = true
+		return nil
+	})
+	if !due {
+		return
+	}
+	res, err := s.SendTelemetry(ctx, time.Now())
+	switch {
+	case err != nil:
+		s.Log.ErrorContext(ctx, "telemetry report failed", "error", err)
+	case !res.OK:
+		s.Log.WarnContext(ctx, "telemetry report failed", "error", res.Error, "next_action", res.NextAction)
 	}
 }
 

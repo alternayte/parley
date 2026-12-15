@@ -1,0 +1,37 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "apps": {
+      "description": "Apps that are not deleted",
+      "format": "int64",
+      "type": "integer"
+    },
+    "messages_day": {
+      "description": "Messages sent in all apps on the last full UTC day",
+      "format": "int64",
+      "type": "integer"
+    },
+    "monthly_active_users": {
+      "description": "Active users of all apps in this UTC month",
+      "format": "int64",
+      "type": "integer"
+    },
+    "nodes": {
+      "description": "Nodes with a heartbeat in the last 15 seconds",
+      "format": "int64",
+      "type": "integer"
+    },
+    "version": {
+      "description": "The Parley version of the node that sends the report",
+      "type": "string"
+    }
+  },
+  "required": [
+    "version",
+    "nodes",
+    "apps",
+    "monthly_active_users",
+    "messages_day"
+  ],
+  "type": "object"
+}

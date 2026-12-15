@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/alternayte/parley/internal/db"
+	"github.com/alternayte/parley/internal/tracing"
 )
 
 // Kind is the type of an event (Appendix C.3).
@@ -98,6 +99,7 @@ type Row struct {
 	MembersVersion int64
 	Partition      int
 	CreatedAt      time.Time
+	Trace          string // W3C traceparent of the request that wrote the event; "" without tracing
 }
 
 // Append writes e to event_log in the transaction of ctx and returns its ID.
@@ -115,11 +117,12 @@ func Append(ctx context.Context, e Event) (int64, error) {
 	}
 	var id int64
 	err = drel.MustFromContext(ctx).QueryRow(ctx, `
-		INSERT INTO event_log (app_id, cid, user_id, seq, kind, refs, audience, members_version, dispatch_partition)
+		INSERT INTO event_log (app_id, cid, user_id, seq, kind, refs, audience, members_version, dispatch_partition, trace)
 		VALUES ($1, nullif($2, ''), nullif($3, ''), nullif($4, 0), $5, $6, $7, nullif($8, 0),
-		        (abs(hashtextextended(coalesce(nullif($2, ''), $3), 0)) % (SELECT partitions FROM dispatch_config))::int)
+		        (abs(hashtextextended(coalesce(nullif($2, ''), $3), 0)) % (SELECT partitions FROM dispatch_config))::int,
+		        nullif($9, ''))
 		RETURNING id`,
-		e.AppID, e.CID, e.UserID, e.Seq, string(e.Kind), refsJSON, e.Audience, e.MembersVersion).Scan(&id)
+		e.AppID, e.CID, e.UserID, e.Seq, string(e.Kind), refsJSON, e.Audience, e.MembersVersion, tracing.Parent(ctx)).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("append event %s: %w", e.Kind, err)
 	}

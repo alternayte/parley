@@ -13,6 +13,9 @@ import (
 
 	"github.com/alternayte/drel"
 	"github.com/google/uuid"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/channels"
@@ -22,6 +25,7 @@ import (
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
 	"github.com/alternayte/parley/internal/render"
+	"github.com/alternayte/parley/internal/tracing"
 	"github.com/alternayte/parley/internal/users"
 )
 
@@ -45,6 +49,8 @@ type Dispatcher struct {
 	// PushWindow is the push throttle per user and channel; default PushWindow. A test sets it to 1 ns so that
 	// every message makes an alert.
 	PushWindow time.Duration
+	// Trace exports one span per event, in the trace of the request that wrote the event; nil records none.
+	Trace *tracing.Provider
 }
 
 func lockKey(partition int) int64 {
@@ -147,8 +153,16 @@ func (d *Dispatcher) Batch(ctx context.Context, partition int) (int, error) {
 }
 
 // apply runs the effects of one event and returns the number of rows it wrote.
-func (d *Dispatcher) apply(ctx context.Context, hooks map[uuid.UUID][]target, bridges []string, r events.Row) (int, error) {
-	n := 0
+func (d *Dispatcher) apply(ctx context.Context, hooks map[uuid.UUID][]target, bridges []string, r events.Row) (n int, err error) {
+	ctx, span := d.Trace.Tracer("parley/dispatch").Start(tracing.WithParent(ctx, r.Trace), "dispatch "+string(r.Kind),
+		trace.WithAttributes(attribute.Int64("parley.event_id", r.ID)))
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, err.Error())
+		}
+		span.End()
+	}()
 	switch r.Kind {
 	case events.MessageNew:
 		var err error

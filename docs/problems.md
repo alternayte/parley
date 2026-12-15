@@ -183,6 +183,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Title: A legal hold applies
 - Next action: Release the legal hold first, with a server token or an app admin.
 
+## licence-invalid
+
+- Code: `licence_invalid`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#licence-invalid`
+- Status: 400
+- Title: The licence key does not verify
+- Next action: Send the key exactly as the licence issuer sent it, or ask the issuer for a new key.
+
 ## message-too-long
 
 - Code: `message_too_long`
@@ -342,6 +350,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Status: 409
 - Title: A stage only moves forward
 - Next action: Move the channel to a stage after its current stage.
+
+## telemetry-off
+
+- Code: `telemetry_off`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#telemetry-off`
+- Status: 409
+- Title: Telemetry is off
+- Next action: Set PARLEY_TELEMETRY to the URL of your collector on every node and restart them.
 
 ## too-many-devices
 

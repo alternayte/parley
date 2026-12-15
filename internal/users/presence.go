@@ -229,6 +229,29 @@ func NewActive(ctx context.Context, appID uuid.UUID, day time.Time) (int, error)
 	return n, nil
 }
 
+// MonthActive counts the users of an app who were active in the UTC month of at.
+func MonthActive(ctx context.Context, appID uuid.UUID, at time.Time) (int, error) {
+	at = at.UTC()
+	month := time.Date(at.Year(), at.Month(), 1, 0, 0, 0, 0, time.UTC)
+	var n int
+	err := drel.MustFromContext(ctx).QueryRow(ctx, `SELECT count(*) FROM user_activity WHERE app_id = $1 AND month = $2`,
+		appID, month).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("count monthly active users: %w", err)
+	}
+	return n, nil
+}
+
+// LiveNodes counts the nodes with a heartbeat in the last 15 seconds.
+func LiveNodes(ctx context.Context) (int, error) {
+	var n int
+	err := drel.MustFromContext(ctx).QueryRow(ctx, `SELECT count(*) FROM nodes WHERE heartbeat_at > now() - interval '15 seconds'`).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("count nodes: %w", err)
+	}
+	return n, nil
+}
+
 // Connections counts the open sockets of an app on live nodes.
 func Connections(ctx context.Context, appID uuid.UUID) (int, error) {
 	var n int

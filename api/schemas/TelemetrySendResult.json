@@ -1,0 +1,38 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/TelemetrySendResult.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "error": {
+      "description": "What went wrong, in one plain sentence",
+      "type": "string"
+    },
+    "http_status": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "next_action": {
+      "description": "The one thing to do next",
+      "type": "string"
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "report": {
+      "$ref": "#/components/schemas/Telemetry",
+      "description": "The body that was sent"
+    }
+  },
+  "required": [
+    "ok",
+    "report"
+  ],
+  "type": "object"
+}

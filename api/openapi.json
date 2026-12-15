@@ -2324,6 +2324,14 @@
             "format": "double",
             "type": "number"
           },
+          "edition": {
+            "description": "enterprise when the binary has the ee features",
+            "enum": [
+              "community",
+              "enterprise"
+            ],
+            "type": "string"
+          },
           "migrations_applied": {
             "format": "int64",
             "type": "integer"
@@ -2353,6 +2361,7 @@
         "required": [
           "pass",
           "version",
+          "edition",
           "checks",
           "migrations_applied",
           "migrations_pending",
@@ -3990,6 +3999,118 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "LicenceClaims": {
+        "additionalProperties": false,
+        "properties": {
+          "apps": {
+            "description": "Maximum number of apps; 0 means no limit",
+            "format": "int64",
+            "type": "integer"
+          },
+          "customer": {
+            "description": "The licensee",
+            "type": "string"
+          },
+          "expires": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "features": {
+            "description": "Enterprise features that the key turns on",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "issued": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "mau_cap": {
+            "description": "Maximum monthly active users of the instance; 0 means no limit",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "customer",
+          "apps",
+          "mau_cap",
+          "features",
+          "issued",
+          "expires"
+        ],
+        "type": "object"
+      },
+      "LicenceInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/LicenceInBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "key": {
+            "description": "The licence key, as the licence issuer sent it",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
+      "LicenceView": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/LicenceView.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "claims": {
+            "$ref": "#/components/schemas/LicenceClaims"
+          },
+          "features": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Each Enterprise feature: off, read or write",
+            "type": "object"
+          },
+          "state": {
+            "description": "none: no key; grace: expired, features on for 14 days; read_only: Enterprise data reads only",
+            "enum": [
+              "none",
+              "active",
+              "grace",
+              "read_only"
+            ],
+            "type": "string"
+          },
+          "warning": {
+            "description": "What to do before the features stop",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "features"
+        ],
         "type": "object"
       },
       "Limits": {
@@ -6606,6 +6727,112 @@
         "required": [
           "secret",
           "uri"
+        ],
+        "type": "object"
+      },
+      "Telemetry": {
+        "additionalProperties": false,
+        "properties": {
+          "apps": {
+            "description": "Apps that are not deleted",
+            "format": "int64",
+            "type": "integer"
+          },
+          "messages_day": {
+            "description": "Messages sent in all apps on the last full UTC day",
+            "format": "int64",
+            "type": "integer"
+          },
+          "monthly_active_users": {
+            "description": "Active users of all apps in this UTC month",
+            "format": "int64",
+            "type": "integer"
+          },
+          "nodes": {
+            "description": "Nodes with a heartbeat in the last 15 seconds",
+            "format": "int64",
+            "type": "integer"
+          },
+          "version": {
+            "description": "The Parley version of the node that sends the report",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "nodes",
+          "apps",
+          "monthly_active_users",
+          "messages_day"
+        ],
+        "type": "object"
+      },
+      "TelemetrySendResult": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/TelemetrySendResult.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "error": {
+            "description": "What went wrong, in one plain sentence",
+            "type": "string"
+          },
+          "http_status": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "next_action": {
+            "description": "The one thing to do next",
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "report": {
+            "$ref": "#/components/schemas/Telemetry",
+            "description": "The body that was sent"
+          }
+        },
+        "required": [
+          "ok",
+          "report"
+        ],
+        "type": "object"
+      },
+      "TelemetryView": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/TelemetryView.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "enabled": {
+            "description": "False until PARLEY_TELEMETRY is set to a URL",
+            "type": "boolean"
+          },
+          "endpoint": {
+            "description": "The URL that gets one report per day",
+            "type": "string"
+          },
+          "report": {
+            "$ref": "#/components/schemas/Telemetry",
+            "description": "The report as it is now: the only data that leaves the instance"
+          }
+        },
+        "required": [
+          "enabled",
+          "report"
         ],
         "type": "object"
       },
@@ -9918,6 +10145,88 @@
         "x-parley-caller": "instance_admin"
       }
     },
+    "/v1/admin/licence": {
+      "get": {
+        "operationId": "getLicence",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenceView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Show the Enterprise licence: state, claims and what each feature may do",
+        "tags": [
+          "Enterprise"
+        ],
+        "x-parley-caller": "instance_admin"
+      },
+      "put": {
+        "operationId": "setLicence",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LicenceInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenceView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Verify a licence key offline and make it the key of the instance",
+        "tags": [
+          "Enterprise"
+        ],
+        "x-parley-caller": "instance_admin"
+      }
+    },
     "/v1/admin/settings": {
       "get": {
         "operationId": "getInstanceSettings",
@@ -10033,6 +10342,80 @@
           }
         ],
         "summary": "Report the version, migrations, dispatcher lag and a check with pass or fail and a reason for every dependency",
+        "tags": [
+          "Instance"
+        ],
+        "x-parley-caller": "instance_admin"
+      }
+    },
+    "/v1/admin/telemetry": {
+      "get": {
+        "operationId": "getTelemetry",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelemetryView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Show whether telemetry is on, where it goes, and the complete report it sends",
+        "tags": [
+          "Instance"
+        ],
+        "x-parley-caller": "instance_admin"
+      }
+    },
+    "/v1/admin/telemetry/send": {
+      "post": {
+        "operationId": "sendTelemetry",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelemetrySendResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Send the telemetry report now and return the result",
         "tags": [
           "Instance"
         ],

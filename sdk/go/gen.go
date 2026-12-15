@@ -169,6 +169,12 @@ const (
 	DeviceViewKindWebpush DeviceViewKind = "webpush"
 )
 
+// Defines values for DiagnosisEdition.
+const (
+	DiagnosisEditionCommunity  DiagnosisEdition = "community"
+	DiagnosisEditionEnterprise DiagnosisEdition = "enterprise"
+)
+
 // Defines values for EmailTls.
 const (
 	EmailTlsNone     EmailTls = "none"
@@ -353,6 +359,14 @@ const (
 	HookViewStateActive   HookViewState = "active"
 	HookViewStateDisabled HookViewState = "disabled"
 	HookViewStatePaused   HookViewState = "paused"
+)
+
+// Defines values for LicenceViewState.
+const (
+	LicenceViewStateActive   LicenceViewState = "active"
+	LicenceViewStateGrace    LicenceViewState = "grace"
+	LicenceViewStateNone     LicenceViewState = "none"
+	LicenceViewStateReadOnly LicenceViewState = "read_only"
 )
 
 // Defines values for LogEntryStatus.
@@ -1412,7 +1426,10 @@ type Diagnosis struct {
 
 	// DispatchLagSeconds Age of the oldest event that the dispatcher has not passed
 	DispatchLagSeconds float64 `json:"dispatch_lag_seconds"`
-	MigrationsApplied  int64   `json:"migrations_applied"`
+
+	// Edition enterprise when the binary has the ee features
+	Edition           DiagnosisEdition `json:"edition"`
+	MigrationsApplied int64            `json:"migrations_applied"`
 
 	// MigrationsPending Versions that parley migrate would apply
 	MigrationsPending *[]string `json:"migrations_pending"`
@@ -1424,6 +1441,9 @@ type Diagnosis struct {
 	QueueboxSchema *string `json:"queuebox_schema,omitempty"`
 	Version        string  `json:"version"`
 }
+
+// DiagnosisEdition enterprise when the binary has the ee features
+type DiagnosisEdition string
 
 // DigestChannel defines model for DigestChannel.
 type DigestChannel struct {
@@ -2048,6 +2068,51 @@ type JwksTestInBody struct {
 	// Url The URL to test; default the app's jwks.url
 	Url *string `json:"url,omitempty"`
 }
+
+// LicenceClaims defines model for LicenceClaims.
+type LicenceClaims struct {
+	// Apps Maximum number of apps; 0 means no limit
+	Apps int64 `json:"apps"`
+
+	// Customer The licensee
+	Customer string    `json:"customer"`
+	Expires  time.Time `json:"expires"`
+
+	// Features Enterprise features that the key turns on
+	Features *[]string `json:"features"`
+	Issued   time.Time `json:"issued"`
+
+	// MauCap Maximum monthly active users of the instance; 0 means no limit
+	MauCap int64 `json:"mau_cap"`
+}
+
+// LicenceInBody defines model for LicenceInBody.
+type LicenceInBody struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string `json:"$schema,omitempty"`
+
+	// Key The licence key, as the licence issuer sent it
+	Key string `json:"key"`
+}
+
+// LicenceView defines model for LicenceView.
+type LicenceView struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string        `json:"$schema,omitempty"`
+	Claims *LicenceClaims `json:"claims,omitempty"`
+
+	// Features Each Enterprise feature: off, read or write
+	Features map[string]string `json:"features"`
+
+	// State none: no key; grace: expired, features on for 14 days; read_only: Enterprise data reads only
+	State LicenceViewState `json:"state"`
+
+	// Warning What to do before the features stop
+	Warning *string `json:"warning,omitempty"`
+}
+
+// LicenceViewState none: no key; grace: expired, features on for 14 days; read_only: Enterprise data reads only
+type LicenceViewState string
 
 // Limits defines model for Limits.
 type Limits struct {
@@ -2964,6 +3029,52 @@ type TOTPEnrolResponse struct {
 	Uri    string `json:"uri"`
 }
 
+// Telemetry defines model for Telemetry.
+type Telemetry struct {
+	// Apps Apps that are not deleted
+	Apps int64 `json:"apps"`
+
+	// MessagesDay Messages sent in all apps on the last full UTC day
+	MessagesDay int64 `json:"messages_day"`
+
+	// MonthlyActiveUsers Active users of all apps in this UTC month
+	MonthlyActiveUsers int64 `json:"monthly_active_users"`
+
+	// Nodes Nodes with a heartbeat in the last 15 seconds
+	Nodes int64 `json:"nodes"`
+
+	// Version The Parley version of the node that sends the report
+	Version string `json:"version"`
+}
+
+// TelemetrySendResult defines model for TelemetrySendResult.
+type TelemetrySendResult struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string `json:"$schema,omitempty"`
+
+	// Error What went wrong, in one plain sentence
+	Error      *string `json:"error,omitempty"`
+	HttpStatus *int64  `json:"http_status,omitempty"`
+
+	// NextAction The one thing to do next
+	NextAction *string   `json:"next_action,omitempty"`
+	Ok         bool      `json:"ok"`
+	Report     Telemetry `json:"report"`
+}
+
+// TelemetryView defines model for TelemetryView.
+type TelemetryView struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string `json:"$schema,omitempty"`
+
+	// Enabled False until PARLEY_TELEMETRY is set to a URL
+	Enabled bool `json:"enabled"`
+
+	// Endpoint The URL that gets one report per day
+	Endpoint *string   `json:"endpoint,omitempty"`
+	Report   Telemetry `json:"report"`
+}
+
 // TemplatesOutBody defines model for TemplatesOutBody.
 type TemplatesOutBody struct {
 	// Schema A URL to the JSON Schema for this object.
@@ -3846,6 +3957,9 @@ type SetInstanceEmailSettingsJSONRequestBody = EmailSettingsBody
 // TestInstanceEmailSettingsJSONRequestBody defines body for TestInstanceEmailSettings for application/json ContentType.
 type TestInstanceEmailSettingsJSONRequestBody = EmailTestInBody
 
+// SetLicenceJSONRequestBody defines body for SetLicence for application/json ContentType.
+type SetLicenceJSONRequestBody = LicenceInBody
+
 // UpdateInstanceSettingsJSONRequestBody defines body for UpdateInstanceSettings for application/json ContentType.
 type UpdateInstanceSettingsJSONRequestBody UpdateInstanceSettingsJSONBody
 
@@ -4245,6 +4359,14 @@ type ClientInterface interface {
 
 	TestInstanceEmailSettings(ctx context.Context, body TestInstanceEmailSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetLicence request
+	GetLicence(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetLicenceWithBody request with any body
+	SetLicenceWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	SetLicence(ctx context.Context, body SetLicenceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetInstanceSettings request
 	GetInstanceSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -4255,6 +4377,12 @@ type ClientInterface interface {
 
 	// GetInstanceStatus request
 	GetInstanceStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetTelemetry request
+	GetTelemetry(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendTelemetry request
+	SendTelemetry(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetInstanceUsage request
 	GetInstanceUsage(ctx context.Context, params *GetInstanceUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5495,6 +5623,42 @@ func (c *Client) TestInstanceEmailSettings(ctx context.Context, body TestInstanc
 	return c.Client.Do(req)
 }
 
+func (c *Client) GetLicence(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetLicenceRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SetLicenceWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetLicenceRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SetLicence(ctx context.Context, body SetLicenceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetLicenceRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) GetInstanceSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetInstanceSettingsRequest(c.Server)
 	if err != nil {
@@ -5533,6 +5697,30 @@ func (c *Client) UpdateInstanceSettings(ctx context.Context, body UpdateInstance
 
 func (c *Client) GetInstanceStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetInstanceStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetTelemetry(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetTelemetryRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SendTelemetry(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendTelemetryRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -9354,6 +9542,73 @@ func NewTestInstanceEmailSettingsRequestWithBody(server string, contentType stri
 	return req, nil
 }
 
+// NewGetLicenceRequest generates requests for GetLicence
+func NewGetLicenceRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/admin/licence")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetLicenceRequest calls the generic SetLicence builder with application/json body
+func NewSetLicenceRequest(server string, body SetLicenceJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetLicenceRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSetLicenceRequestWithBody generates requests for SetLicence with any type of body
+func NewSetLicenceRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/admin/licence")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PUT", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetInstanceSettingsRequest generates requests for GetInstanceSettings
 func NewGetInstanceSettingsRequest(server string) (*http.Request, error) {
 	var err error
@@ -9441,6 +9696,60 @@ func NewGetInstanceStatusRequest(server string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetTelemetryRequest generates requests for GetTelemetry
+func NewGetTelemetryRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/admin/telemetry")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSendTelemetryRequest generates requests for SendTelemetry
+func NewSendTelemetryRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/admin/telemetry/send")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -16464,6 +16773,14 @@ type ClientWithResponsesInterface interface {
 
 	TestInstanceEmailSettingsWithResponse(ctx context.Context, body TestInstanceEmailSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*TestInstanceEmailSettingsResponse, error)
 
+	// GetLicenceWithResponse request
+	GetLicenceWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetLicenceResponse, error)
+
+	// SetLicenceWithBodyWithResponse request with any body
+	SetLicenceWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetLicenceResponse, error)
+
+	SetLicenceWithResponse(ctx context.Context, body SetLicenceJSONRequestBody, reqEditors ...RequestEditorFn) (*SetLicenceResponse, error)
+
 	// GetInstanceSettingsWithResponse request
 	GetInstanceSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInstanceSettingsResponse, error)
 
@@ -16474,6 +16791,12 @@ type ClientWithResponsesInterface interface {
 
 	// GetInstanceStatusWithResponse request
 	GetInstanceStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInstanceStatusResponse, error)
+
+	// GetTelemetryWithResponse request
+	GetTelemetryWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetTelemetryResponse, error)
+
+	// SendTelemetryWithResponse request
+	SendTelemetryWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*SendTelemetryResponse, error)
 
 	// GetInstanceUsageWithResponse request
 	GetInstanceUsageWithResponse(ctx context.Context, params *GetInstanceUsageParams, reqEditors ...RequestEditorFn) (*GetInstanceUsageResponse, error)
@@ -17878,6 +18201,52 @@ func (r TestInstanceEmailSettingsResponse) StatusCode() int {
 	return 0
 }
 
+type GetLicenceResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *LicenceView
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r GetLicenceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetLicenceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type SetLicenceResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *LicenceView
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r SetLicenceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetLicenceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type GetInstanceSettingsResponse struct {
 	Body                          []byte
 	HTTPResponse                  *http.Response
@@ -17941,6 +18310,52 @@ func (r GetInstanceStatusResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r GetInstanceStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetTelemetryResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *TelemetryView
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r GetTelemetryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetTelemetryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type SendTelemetryResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *TelemetrySendResult
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r SendTelemetryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SendTelemetryResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -21764,6 +22179,32 @@ func (c *ClientWithResponses) TestInstanceEmailSettingsWithResponse(ctx context.
 	return ParseTestInstanceEmailSettingsResponse(rsp)
 }
 
+// GetLicenceWithResponse request returning *GetLicenceResponse
+func (c *ClientWithResponses) GetLicenceWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetLicenceResponse, error) {
+	rsp, err := c.GetLicence(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetLicenceResponse(rsp)
+}
+
+// SetLicenceWithBodyWithResponse request with arbitrary body returning *SetLicenceResponse
+func (c *ClientWithResponses) SetLicenceWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetLicenceResponse, error) {
+	rsp, err := c.SetLicenceWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetLicenceResponse(rsp)
+}
+
+func (c *ClientWithResponses) SetLicenceWithResponse(ctx context.Context, body SetLicenceJSONRequestBody, reqEditors ...RequestEditorFn) (*SetLicenceResponse, error) {
+	rsp, err := c.SetLicence(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetLicenceResponse(rsp)
+}
+
 // GetInstanceSettingsWithResponse request returning *GetInstanceSettingsResponse
 func (c *ClientWithResponses) GetInstanceSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInstanceSettingsResponse, error) {
 	rsp, err := c.GetInstanceSettings(ctx, reqEditors...)
@@ -21797,6 +22238,24 @@ func (c *ClientWithResponses) GetInstanceStatusWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseGetInstanceStatusResponse(rsp)
+}
+
+// GetTelemetryWithResponse request returning *GetTelemetryResponse
+func (c *ClientWithResponses) GetTelemetryWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetTelemetryResponse, error) {
+	rsp, err := c.GetTelemetry(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetTelemetryResponse(rsp)
+}
+
+// SendTelemetryWithResponse request returning *SendTelemetryResponse
+func (c *ClientWithResponses) SendTelemetryWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*SendTelemetryResponse, error) {
+	rsp, err := c.SendTelemetry(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendTelemetryResponse(rsp)
 }
 
 // GetInstanceUsageWithResponse request returning *GetInstanceUsageResponse
@@ -25033,6 +25492,72 @@ func ParseTestInstanceEmailSettingsResponse(rsp *http.Response) (*TestInstanceEm
 	return response, nil
 }
 
+// ParseGetLicenceResponse parses an HTTP response from a GetLicenceWithResponse call
+func ParseGetLicenceResponse(rsp *http.Response) (*GetLicenceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetLicenceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LicenceView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetLicenceResponse parses an HTTP response from a SetLicenceWithResponse call
+func ParseSetLicenceResponse(rsp *http.Response) (*SetLicenceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetLicenceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LicenceView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetInstanceSettingsResponse parses an HTTP response from a GetInstanceSettingsWithResponse call
 func ParseGetInstanceSettingsResponse(rsp *http.Response) (*GetInstanceSettingsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -25115,6 +25640,72 @@ func ParseGetInstanceStatusResponse(rsp *http.Response) (*GetInstanceStatusRespo
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Diagnosis
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetTelemetryResponse parses an HTTP response from a GetTelemetryWithResponse call
+func ParseGetTelemetryResponse(rsp *http.Response) (*GetTelemetryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetTelemetryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TelemetryView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSendTelemetryResponse parses an HTTP response from a SendTelemetryWithResponse call
+func ParseSendTelemetryResponse(rsp *http.Response) (*SendTelemetryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SendTelemetryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TelemetrySendResult
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

@@ -64,6 +64,13 @@ Run `parley help` for the full list. The main commands:
 - `parley record verify --export <dir> --public-key <key>` checks an unpacked full export offline.
 - `parley record public-key` prints the public anchor key. Give it to auditors who check exports.
 
+## Logs and tracing
+
+- Each node writes JSON log lines to standard error. Set `PARLEY_LOG_LEVEL=debug` to get one line for each request and each delivery.
+- A log line in a request has `request_id`. Each answer has the same ID in the `X-Request-Id` header. A caller can send its own `X-Request-Id`.
+- Tracing and metrics export are off by default. Set `PARLEY_OTLP_ENDPOINT` to the base URL of an OTLP/HTTP collector, for example `http://collector:4318`, to turn them on. The node then sends traces to `/v1/traces` and the `/metrics` values to `/v1/metrics`. The standard `OTEL_EXPORTER_OTLP_HEADERS` variable sets headers, for example a collector token.
+- With tracing on, a log line also has `trace_id` and `span_id`. A send has one trace: the API request, its database queries, the dispatcher and the delivery from the QueueBox outbox. Webhook calls to customers do not carry the trace ID.
+
 ## Development
 
 You need Go 1.26, Bun, Docker and [just](https://github.com/casey/just).

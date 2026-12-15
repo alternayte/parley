@@ -6,16 +6,23 @@ import {
   getInstanceEmailSettings,
   getInstanceSettings,
   getInstanceStatus,
+  getLicence,
+  getTelemetry,
   listApps,
   replayDeliveries,
+  sendTelemetry,
+  setLicence,
   setInstanceEmailSettings,
   testInstanceEmailSettings,
   updateInstanceSettings,
   type AppView,
   type Diagnosis,
   type InstanceSettingsView,
+  type LicenceView,
+  type TelemetrySendResult,
+  type TelemetryView,
 } from "../api";
-import { t, tf } from "../copy";
+import { t, tf, type CopyKey } from "../copy";
 import { ErrorText, useAction } from "../ui";
 import { EmailSettingsForm } from "./Notify";
 
@@ -26,14 +33,20 @@ export function InstancePage() {
   const [apps, setApps] = useState<AppView[]>([]);
   const [dead, setDead] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
+  const [telemetry, setTelemetry] = useState<TelemetryView | null>(null);
+  const [sent, setSent] = useState<TelemetrySendResult | null>(null);
+  const [licence, setLicenceView] = useState<LicenceView | null>(null);
 
   const check = useAction(async () => {
-    setStatus(await call(getInstanceStatus()));
+    const st = await call(getInstanceStatus());
+    setStatus(st);
+    if (st.edition === "enterprise") setLicenceView(await call(getLicence()));
   });
   const load = useAction(async () => {
     setSettings(await call(getInstanceSettings()));
     setApps((await call(listApps())).apps ?? []);
     setDead((await call(getDeadDeliveries())).dead);
+    setTelemetry(await call(getTelemetry()));
   });
   useEffect(() => {
     void check.run();
@@ -63,6 +76,13 @@ export function InstancePage() {
     const r = await call(replayDeliveries({ body: {} }));
     setNotice(tf("instance.replayed", { n: r.moved }));
     setDead((await call(getDeadDeliveries())).dead);
+  });
+
+  const saveLicence = useAction(async (form: FormData) => {
+    setLicenceView(await call(setLicence({ body: { key: String(form.get("key")) } })));
+  });
+  const sendReport = useAction(async () => {
+    setSent(await call(sendTelemetry()));
   });
 
   return (
@@ -183,6 +203,88 @@ export function InstancePage() {
         {t("instance.replay")}
       </button>
       <ErrorText error={replay.error} />
+
+      {licence && (
+        <>
+          <h2>{t("licence.title")}</h2>
+          <p className="sub">{t(`licence.state.${licence.state}`)}</p>
+          {licence.warning && (
+            <p className="notice" role="alert">
+              {licence.warning}
+            </p>
+          )}
+          {licence.claims && (
+            <dl className="stats">
+              <dt>{t("licence.customer")}</dt>
+              <dd>{licence.claims.customer}</dd>
+              <dt>{t("licence.expires")}</dt>
+              <dd>{licence.claims.expires.slice(0, 10)}</dd>
+            </dl>
+          )}
+          <table>
+            <thead>
+              <tr>
+                <th>{t("licence.feature")}</th>
+                <th>{t("licence.use")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(licence.features).map(([f, use]) => (
+                <tr key={f}>
+                  <td>{t(`licence.feature.${f}` as CopyKey)}</td>
+                  <td>{t(`licence.use.${use}` as CopyKey)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <form onSubmit={(e) => (e.preventDefault(), saveLicence.run(new FormData(e.currentTarget)))}>
+            <label>
+              {t("licence.key")}
+              <textarea name="key" rows={3} required spellCheck={false} />
+            </label>
+            <button type="submit" disabled={saveLicence.busy}>
+              {t("licence.save")}
+            </button>
+            <ErrorText error={saveLicence.error} />
+          </form>
+        </>
+      )}
+
+      <h2>{t("telemetry.title")}</h2>
+      {telemetry && (
+        <>
+          <p className="sub">{telemetry.enabled ? tf("telemetry.on", { url: telemetry.endpoint ?? "" }) : t("telemetry.off")}</p>
+          <p className="note">{t("telemetry.listIntro")}</p>
+          <dl className="stats">
+            <dt>{t("telemetry.version")}</dt>
+            <dd>{telemetry.report.version}</dd>
+            <dt>{t("telemetry.nodes")}</dt>
+            <dd>{telemetry.report.nodes}</dd>
+            <dt>{t("telemetry.apps")}</dt>
+            <dd>{telemetry.report.apps}</dd>
+            <dt>{t("telemetry.mau")}</dt>
+            <dd>{telemetry.report.monthly_active_users}</dd>
+            <dt>{t("telemetry.messages")}</dt>
+            <dd>{telemetry.report.messages_day}</dd>
+          </dl>
+          {telemetry.enabled && (
+            <button type="button" onClick={() => sendReport.run()} disabled={sendReport.busy}>
+              {t("telemetry.send")}
+            </button>
+          )}
+          {sent &&
+            (sent.ok ? (
+              <p className="ok" role="status">
+                {t("telemetry.sent")}
+              </p>
+            ) : (
+              <p className="error" role="alert">
+                {sent.error} {sent.next_action}
+              </p>
+            ))}
+          <ErrorText error={sendReport.error} />
+        </>
+      )}
     </section>
   );
 }

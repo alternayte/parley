@@ -149,7 +149,7 @@ func Read(ctx context.Context, c Cursor, f Filter, limit int) ([]Row, Cursor, er
 	}
 	args = append(args, limit)
 	q := `SELECT id, app_id, coalesce(cid, ''), coalesce(user_id, ''), coalesce(seq, 0), kind, refs, audience,
-	             coalesce(members_version, 0), dispatch_partition, created_at
+	             coalesce(members_version, 0), dispatch_partition, created_at, coalesce(trace, '')
 	      FROM event_log WHERE ` + strings.Join(where, " AND ") + fmt.Sprintf(` ORDER BY id LIMIT $%d`, len(args))
 	rows, err := tx.Query(ctx, q, args...)
 	if err != nil {
@@ -162,7 +162,7 @@ func Read(ctx context.Context, c Cursor, f Filter, limit int) ([]Row, Cursor, er
 		var appID *uuid.UUID
 		var kind string
 		if err := rows.Scan(&r.ID, &appID, &r.CID, &r.UserID, &r.Seq, &kind, &r.Refs, &r.Audience,
-			&r.MembersVersion, &r.Partition, &r.CreatedAt); err != nil {
+			&r.MembersVersion, &r.Partition, &r.CreatedAt, &r.Trace); err != nil {
 			return nil, c, fmt.Errorf("scan event: %w", err)
 		}
 		if appID != nil {

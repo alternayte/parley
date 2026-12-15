@@ -42,6 +42,7 @@ import (
 	"github.com/alternayte/parley/internal/realtime"
 	"github.com/alternayte/parley/internal/records"
 	"github.com/alternayte/parley/internal/render"
+	"github.com/alternayte/parley/internal/tracing"
 )
 
 // Version is set at build time.
@@ -71,6 +72,9 @@ type Server struct {
 	Ingest     *ingest.Worker
 	Metrics    *Metrics
 	Anchor     ed25519.PrivateKey // signs record chain heads (§10.4); nil signs nothing
+	Trace      *tracing.Provider  // OpenTelemetry export (PARLEY_OTLP_ENDPOINT); nil when off
+	// TelemetryGuard is the outbound guard of telemetry reports (PARLEY_TELEMETRY).
+	TelemetryGuard *outbound.Guard
 
 	API    huma.API
 	router chi.Router
@@ -78,7 +82,7 @@ type Server struct {
 }
 
 // New opens the database and builds every component of a node.
-func New(ctx context.Context, cfg Config, log *slog.Logger) (*Server, error) {
+func New(ctx context.Context, cfg Config, log *slog.Logger) (_ *Server, retErr error) {
 	if cfg.DatabaseURL == "" {
 		return nil, errors.New("PARLEY_DATABASE_URL is not set: set it to the parley_app connection URL")
 	}
@@ -94,7 +98,25 @@ func New(ctx context.Context, cfg Config, log *slog.Logger) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	d, err := db.Open(ctx, cfg.DatabaseURL)
+	// Every log line gets the request and trace IDs of its context.
+	log = slog.New(tracing.LogHandler(log.Handler()))
+	metrics := NewMetrics()
+	node := uuid.New()
+	tp, err := tracing.Start(ctx, tracing.Options{Endpoint: cfg.OTLPEndpoint, Version: Version, Node: node.String(),
+		Gatherer: metrics.reg})
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if retErr != nil {
+			_ = tp.Shutdown(ctx)
+		}
+	}()
+	var dbOpts []drel.Option
+	if tp != nil {
+		dbOpts = append(dbOpts, drel.WithTracer(tp.Drel()))
+	}
+	d, err := db.Open(ctx, cfg.DatabaseURL, dbOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -121,8 +143,9 @@ func New(ctx context.Context, cfg Config, log *slog.Logger) (*Server, error) {
 	guard := func() *outbound.Guard {
 		return &outbound.Guard{AllowPrivate: cfg.AllowPrivateNets, RootCAs: roots, Proxy: proxy}
 	}
-	s := &Server{Config: cfg, Log: log, DB: d, Keys: keys, Accounts: accounts, Metrics: NewMetrics(), Limits: auth.NewLimiter(), Store: store, Tools: files.DefaultTools(), Anchor: anchor}
+	s := &Server{Config: cfg, Log: log, DB: d, Keys: keys, Accounts: accounts, Metrics: metrics, Limits: auth.NewLimiter(), Store: store, Tools: files.DefaultTools(), Anchor: anchor, Trace: tp}
 	s.Apps = &apps.Service{DB: d, Keys: keys}
+	s.TelemetryGuard = guard()
 	s.Auth = &auth.Authenticator{DB: d, Apps: s.Apps, JWKS: &auth.JWKS{Guard: guard()}}
 	s.Listener = &realtime.Listener{DSN: dsn, Log: log}
 	s.Waker = &realtime.Waker{DSN: dsn, Log: log}
@@ -131,12 +154,12 @@ func New(ctx context.Context, cfg Config, log *slog.Logger) (*Server, error) {
 	s.Enricher = enrichment.New(d, guard(), log)
 	s.Enricher.Store, s.Enricher.Tools, s.Enricher.Keys = store, &s.Tools, keys
 	s.Relay = &realtime.Relay{DSN: dsn, Log: log}
-	s.Hub = &realtime.Hub{DB: d, Keys: s.Keys, Auth: s.Auth, Source: s.Tailer, Tailer: s.Tailer, Log: log, NodeID: uuid.New(), Relay: s.Relay}
+	s.Hub = &realtime.Hub{DB: d, Keys: s.Keys, Auth: s.Auth, Source: s.Tailer, Tailer: s.Tailer, Log: log, NodeID: node, Relay: s.Relay}
 	s.Listener.OnRelay = s.Hub.HandleRelay
-	s.Dispatcher = &delivery.Dispatcher{DB: d, Keys: s.Keys, Log: log, Wake: s.Listener.Subscribe()}
+	s.Dispatcher = &delivery.Dispatcher{DB: d, Keys: s.Keys, Log: log, Wake: s.Listener.Subscribe(), Trace: tp}
 	s.Deliverer = &delivery.Deliverer{DB: d, Keys: s.Keys, Guard: guard(),
 		Token: cfg.DeliverToken, Log: log, Results: s.Metrics.deliverResult, PublicURL: cfg.PublicURL,
-		Push: NewPushEnv(cfg, roots)}
+		Push: NewPushEnv(cfg, roots), Trace: tp}
 	s.Hooks = &hooks.Caller{DB: d, Keys: s.Keys, Guard: guard(), Log: log,
 		Observe: s.Metrics.hookCall}
 	// The pull client names the QueueBox inbox table without a schema (D-07).
@@ -196,7 +219,7 @@ func (s *Server) build() {
 	s.once.Do(func() {
 		installHumaErrors()
 		r := chi.NewRouter()
-		r.Use(middleware.RequestID, s.recoverer, s.Metrics.middleware, preflight)
+		r.Use(middleware.RequestID, echoRequestID, tracing.NameRoute, s.recoverer, s.Metrics.middleware(s.Log), preflight)
 		r.Get("/healthz", s.healthz)
 		r.Get("/readyz", s.readyz)
 		r.Handle("/metrics", s.Metrics.Handler())
@@ -247,7 +270,7 @@ func (s *Server) recoverer(next http.Handler) http.Handler {
 				if v == http.ErrAbortHandler {
 					panic(v)
 				}
-				s.Log.Error("request panicked", "path", r.URL.Path, "panic", fmt.Sprint(v), "request_id", middleware.GetReqID(r.Context()))
+				s.Log.ErrorContext(r.Context(), "request panicked", "path", r.URL.Path, "panic", fmt.Sprint(v))
 				w.Header().Set("Content-Type", "application/problem+json")
 				w.WriteHeader(http.StatusInternalServerError)
 				_ = json.NewEncoder(w).Encode(NewProblem("internal", "the server failed", ""))
@@ -258,7 +281,17 @@ func (s *Server) recoverer(next http.Handler) http.Handler {
 }
 
 // Handler returns the HTTP handler of the public port.
-func (s *Server) Handler() http.Handler { return s.router }
+func (s *Server) Handler() http.Handler { return s.Trace.Handler(s.router, "parley") }
+
+// echoRequestID sends the request ID back in X-Request-Id, so that a caller can name the log lines of a request.
+func echoRequestID(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if id := middleware.GetReqID(r.Context()); id != "" {
+			w.Header().Set(middleware.RequestIDHeader, id)
+		}
+		next.ServeHTTP(w, r)
+	})
+}
 
 // Close releases the database connections.
 func (s *Server) Close() {
@@ -270,6 +303,11 @@ func (s *Server) Close() {
 	}
 	if s.DB != nil {
 		s.DB.Close()
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := s.Trace.Shutdown(ctx); err != nil {
+		s.Log.Warn("OpenTelemetry export did not stop cleanly", "error", err)
 	}
 }
 
@@ -294,6 +332,11 @@ func (s *Server) Start(ctx context.Context) (wait func() error, err error) {
 	if s.Config.Role != "api" {
 		g.Go(func() error { return s.Dispatcher.Run(gctx) })
 		g.Go(func() error { return runJobs(gctx, s) })
+		for _, e := range extensions {
+			if e.Run != nil {
+				g.Go(func() error { return e.Run(gctx, s) })
+			}
+		}
 		g.Go(func() error { return s.Ingest.Run(gctx) })
 	}
 	return g.Wait, nil

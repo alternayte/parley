@@ -1,0 +1,43 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/LicenceView.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "claims": {
+      "$ref": "#/components/schemas/LicenceClaims"
+    },
+    "features": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Each Enterprise feature: off, read or write",
+      "type": "object"
+    },
+    "state": {
+      "description": "none: no key; grace: expired, features on for 14 days; read_only: Enterprise data reads only",
+      "enum": [
+        "none",
+        "active",
+        "grace",
+        "read_only"
+      ],
+      "type": "string"
+    },
+    "warning": {
+      "description": "What to do before the features stop",
+      "type": "string"
+    }
+  },
+  "required": [
+    "state",
+    "features"
+  ],
+  "type": "object"
+}

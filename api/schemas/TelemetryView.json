@@ -1,0 +1,31 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/TelemetryView.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "enabled": {
+      "description": "False until PARLEY_TELEMETRY is set to a URL",
+      "type": "boolean"
+    },
+    "endpoint": {
+      "description": "The URL that gets one report per day",
+      "type": "string"
+    },
+    "report": {
+      "$ref": "#/components/schemas/Telemetry",
+      "description": "The report as it is now: the only data that leaves the instance"
+    }
+  },
+  "required": [
+    "enabled",
+    "report"
+  ],
+  "type": "object"
+}

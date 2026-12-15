@@ -640,6 +640,8 @@ var resources = map[string]resource{
 	"audit": {needApp: true, verbs: map[string]route{"list": {"GET", "/v1/audit"}}},
 	// usage list reads the app's usage per day; --instance prints every app as NDJSON.
 	"usage": {needApp: true, verbs: map[string]route{"list": {"GET", "/v1/usage"}}},
+	// telemetry get shows the state and the complete report; telemetry send sends the report now.
+	"telemetry": {verbs: map[string]route{"get": {"GET", "/v1/admin/telemetry"}, "send": {"POST", "/v1/admin/telemetry/send"}}},
 }
 
 // resourceUsage lists the resource commands for the help text.
@@ -661,6 +663,9 @@ func resourceUsage(only ...string) []string {
 		line := fmt.Sprintf("%s <%s> [id] [--data <json>|@file|-] [--query <k=v&...>] [--app app] [--json] [--dry-run] [--yes]", n, strings.Join(verbs, "|"))
 		if n == "usage" {
 			line = "usage list [--query from=YYYY-MM-DD&to=YYYY-MM-DD] [--instance (NDJSON of every app)] [--app app] [--json]"
+		}
+		if n == "telemetry" {
+			line = "telemetry <get|send> [--json]"
 		}
 		if n == "audit" {
 			line = "audit list [--query action=...&target=...&actor=...&before=...] [--instance] [--app app] [--json] | audit purge --app <id> --before <date> (owner connection)"

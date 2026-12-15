@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/go-chi/chi/v5/middleware"
 )
 
 // handle registers one operation with a caller requirement and maps errors to problems.
@@ -27,7 +26,7 @@ func handle[I, O any](s *Server, api huma.API, need requirement, op huma.Operati
 		if err != nil {
 			p := toProblem(err)
 			if pr, ok := p.(*Problem); ok && pr.Status >= 500 {
-				s.Log.Error("request failed", "operation", op.OperationID, "error", err, "request_id", middleware.GetReqID(ctx))
+				s.Log.ErrorContext(ctx, "request failed", "operation", op.OperationID, "error", err)
 			}
 			return nil, p
 		}
@@ -70,6 +69,10 @@ func (s *Server) routes(api huma.API) {
 	s.moderationRoutes(api)
 	s.auditRoutes(api)
 	s.usageRoutes(api)
+	s.telemetryRoutes(api)
+	for _, e := range extensions {
+		e.Routes(s, api)
+	}
 	s.syncRoutes(api)
 	s.uploadRoutes(api)
 	s.uploadReportRoute(api)

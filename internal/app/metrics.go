@@ -1,6 +1,7 @@
 package app
 
 import (
+	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
@@ -92,15 +93,21 @@ func (w *statusWriter) WriteHeader(code int) { w.status = code; w.ResponseWriter
 // Unwrap lets the WebSocket upgrade reach the hijacker.
 func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
-func (m *Metrics) middleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		start := time.Now()
-		sw := &statusWriter{ResponseWriter: w, status: 200}
-		next.ServeHTTP(sw, r)
-		route := chi.RouteContext(r.Context()).RoutePattern()
-		if route == "" {
-			route = "other"
-		}
-		m.requests.WithLabelValues(r.Method, route, strconv.Itoa(sw.status)).Observe(time.Since(start).Seconds())
-	})
+// middleware observes each request in the metrics and writes one debug log line with its correlation IDs.
+func (m *Metrics) middleware(log *slog.Logger) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			start := time.Now()
+			sw := &statusWriter{ResponseWriter: w, status: 200}
+			next.ServeHTTP(sw, r)
+			route := chi.RouteContext(r.Context()).RoutePattern()
+			if route == "" {
+				route = "other"
+			}
+			took := time.Since(start)
+			m.requests.WithLabelValues(r.Method, route, strconv.Itoa(sw.status)).Observe(took.Seconds())
+			log.DebugContext(r.Context(), "request", "method", r.Method, "route", route, "status", sw.status,
+				"ms", took.Milliseconds())
+		})
+	}
 }

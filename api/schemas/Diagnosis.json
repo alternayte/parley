@@ -24,6 +24,14 @@
       "format": "double",
       "type": "number"
     },
+    "edition": {
+      "description": "enterprise when the binary has the ee features",
+      "enum": [
+        "community",
+        "enterprise"
+      ],
+      "type": "string"
+    },
     "migrations_applied": {
       "format": "int64",
       "type": "integer"
@@ -53,6 +61,7 @@
   "required": [
     "pass",
     "version",
+    "edition",
     "checks",
     "migrations_applied",
     "migrations_pending",

@@ -28,6 +28,7 @@ import (
 type Diagnosis struct {
 	Pass               bool     `json:"pass" doc:"True when every check passes"`
 	Version            string   `json:"version"`
+	Edition            string   `json:"edition" enum:"community,enterprise" doc:"enterprise when the binary has the ee features"`
 	Checks             []Check  `json:"checks"`
 	MigrationsApplied  int      `json:"migrations_applied"`
 	MigrationsPending  []string `json:"migrations_pending" doc:"Versions that parley migrate would apply"`
@@ -60,7 +61,7 @@ type DiagnoseInput struct {
 func Diagnose(ctx context.Context, in DiagnoseInput) *Diagnosis {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	out := &Diagnosis{Version: Version, MigrationsPending: []string{}}
+	out := &Diagnosis{Version: Version, Edition: Edition(), MigrationsPending: []string{}}
 	add := func(name string, err error) {
 		c := Check{Name: name, Pass: err == nil}
 		if err != nil {

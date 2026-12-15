@@ -31,9 +31,15 @@ import (
 	users "github.com/alternayte/parley/internal/users/migrations"
 )
 
+// extra holds the migration sets of the Enterprise build (ee/); the default build has none.
+var extra []fs.FS
+
+// Register adds a migration set. Call it from an init function only.
+func Register(set fs.FS) { extra = append(extra, set) }
+
 // Sets returns every migration set. drel merges them by version.
 func Sets() []fs.FS {
-	return []fs.FS{
+	return append([]fs.FS{
 		events.FS,
 		records.FS,
 		audit.FS,
@@ -56,7 +62,7 @@ func Sets() []fs.FS {
 		tokens.FS,
 		usage.FS,
 		dashboard.FS,
-	}
+	}, extra...)
 }
 
 // All returns every migration set with auth-all's units, and the statements to run after them.

@@ -10,9 +10,10 @@ import (
 
 // importOrder is the order of the feature packages of internal/: a package imports only packages above it
 // (§4.4, D-152). records sits right after apps, because channels, files and messages write record rows in their own
-// transactions; the transcript export (records/export) renders messages, so it sits after timeline.
+// transactions; the transcript export (records/export) renders messages, so it sits after timeline. tracing imports no feature, so events
+// and delivery can carry trace context.
 var importOrder = []string{
-	"ids", "db", "jobs", "outbound", "events", "audit", "apps", "records", "tokens", "users", "auth", "disclosure",
+	"ids", "tracing", "db", "jobs", "outbound", "events", "audit", "apps", "records", "tokens", "users", "auth", "disclosure",
 	"channeltypes", "channels", "modrules", "files", "messages", "search", "enrichment", "hooks", "moderation",
 	"notifications", "render", "timeline", "records/export", "realtime", "delivery", "bridges", "ingest", "privacy",
 	"usage", "dashboard", "config", "backup", "cli", "mcp",

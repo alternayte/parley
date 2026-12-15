@@ -46,6 +46,12 @@ func startNode(t *testing.T, env *testkit.Env, role string, tune func(*app.Serve
 // startNodeConfig is startNode with a change to the configuration before the server is built.
 func startNodeConfig(t *testing.T, env *testkit.Env, role string, configure func(*app.Config), tune func(*app.Server)) *node {
 	t.Helper()
+	return startNodeLog(t, env, role, configure, tune, testLogger())
+}
+
+// startNodeLog is startNodeConfig with another logger.
+func startNodeLog(t *testing.T, env *testkit.Env, role string, configure func(*app.Config), tune func(*app.Server), log *slog.Logger) *node {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	srv := httptest.NewUnstartedServer(nil)
 	cfg := app.Config{DatabaseURL: env.DBT.AppDSN, MasterKey: base64.StdEncoding.EncodeToString(env.Master),
@@ -54,7 +60,7 @@ func startNodeConfig(t *testing.T, env *testkit.Env, role string, configure func
 	if configure != nil {
 		configure(&cfg)
 	}
-	s, err := app.New(ctx, cfg, testLogger())
+	s, err := app.New(ctx, cfg, log)
 	if err != nil {
 		cancel()
 		t.Fatal(err)

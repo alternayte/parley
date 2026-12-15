@@ -1,0 +1,15 @@
+Parley Enterprise License
+
+Copyright (c) the Parley authors.
+
+The software in this folder (ee/) is not open source. It is source-available under these terms:
+
+1. You may read, change and run this software for development and testing without a licence key.
+2. Production use of this software needs a valid Parley Enterprise licence key for the instance that runs it.
+3. You must not remove, change or work around the licence key checks.
+4. You must not redistribute, sell or sublicense this software or changed copies of it.
+5. The software is provided "as is", without warranty of any kind. The authors are not liable for any claim, damage
+   or other liability that comes from the software or its use.
+
+All code outside ee/ and sdk/ is under the GNU Affero General Public License v3.0 only (see LICENSE). The code in
+sdk/ and examples/ is under the Apache License 2.0.

@@ -31,8 +31,14 @@ func (captureWriter) Write(p []byte) (int, error) {
 }
 
 // Logger returns a logger that writes to the capture, and also to standard error when PARLEY_TEST_VERBOSE is set.
-func Logger() *slog.Logger {
+func Logger() *slog.Logger { return LoggerTo(nil) }
+
+// LoggerTo is Logger that also writes to extra, when it is not nil.
+func LoggerTo(extra io.Writer) *slog.Logger {
 	var w io.Writer = captureWriter{}
+	if extra != nil {
+		w = io.MultiWriter(w, extra)
+	}
 	if os.Getenv("PARLEY_TEST_VERBOSE") != "" {
 		w = io.MultiWriter(w, os.Stderr)
 	}

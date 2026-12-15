@@ -13,6 +13,7 @@ import (
 	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/events"
 	"github.com/alternayte/parley/internal/render"
+	"github.com/alternayte/parley/internal/tracing"
 )
 
 // Outbox topics (D-06).
@@ -61,6 +62,10 @@ func insertOutboxHeaders(ctx context.Context, id uuid.UUID, topic string, key st
 	}
 	if headers == nil {
 		headers = map[string]string{}
+	}
+	// QueueBox sends the row headers as HTTP headers, so the delivery continues the trace of ctx.
+	if tp := tracing.Parent(ctx); tp != "" {
+		headers["traceparent"] = tp
 	}
 	hdr, err := json.Marshal(headers)
 	if err != nil {

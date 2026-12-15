@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -112,6 +113,12 @@ func LoadConfig() (Config, error) {
 	}
 	if c.DispatchPartitions, err = envInt("PARLEY_DISPATCH_PARTITIONS", 8); err != nil {
 		return c, err
+	}
+	if c.Telemetry != "off" {
+		u, err := url.Parse(c.Telemetry)
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+			return c, errors.New("PARLEY_TELEMETRY must be off or the http(s) URL of a telemetry collector")
+		}
 	}
 	switch c.Role {
 	case "all", "api", "worker":

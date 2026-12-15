@@ -1,0 +1,46 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "apps": {
+      "description": "Maximum number of apps; 0 means no limit",
+      "format": "int64",
+      "type": "integer"
+    },
+    "customer": {
+      "description": "The licensee",
+      "type": "string"
+    },
+    "expires": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "features": {
+      "description": "Enterprise features that the key turns on",
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "issued": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "mau_cap": {
+      "description": "Maximum monthly active users of the instance; 0 means no limit",
+      "format": "int64",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "customer",
+    "apps",
+    "mau_cap",
+    "features",
+    "issued",
+    "expires"
+  ],
+  "type": "object"
+}

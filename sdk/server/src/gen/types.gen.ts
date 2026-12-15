@@ -851,6 +851,10 @@ export type Diagnosis = {
      * Age of the oldest event that the dispatcher has not passed
      */
     dispatch_lag_seconds: number;
+    /**
+     * enterprise when the binary has the ee features
+     */
+    edition: 'community' | 'enterprise';
     migrations_applied: number;
     /**
      * Versions that parley migrate would apply
@@ -1519,6 +1523,60 @@ export type JwksTestInBody = {
      * The URL to test; default the app's jwks.url
      */
     url?: string;
+};
+
+export type LicenceClaims = {
+    /**
+     * Maximum number of apps; 0 means no limit
+     */
+    apps: number;
+    /**
+     * The licensee
+     */
+    customer: string;
+    expires: string;
+    /**
+     * Enterprise features that the key turns on
+     */
+    features: Array<string> | null;
+    issued: string;
+    /**
+     * Maximum monthly active users of the instance; 0 means no limit
+     */
+    mau_cap: number;
+};
+
+export type LicenceInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * The licence key, as the licence issuer sent it
+     */
+    key: string;
+};
+
+export type LicenceView = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    claims?: LicenceClaims;
+    /**
+     * Each Enterprise feature: off, read or write
+     */
+    features: {
+        [key: string]: string;
+    };
+    /**
+     * none: no key; grace: expired, features on for 14 days; read_only: Enterprise data reads only
+     */
+    state: 'none' | 'active' | 'grace' | 'read_only';
+    /**
+     * What to do before the features stop
+     */
+    warning?: string;
 };
 
 export type Limits = {
@@ -2453,6 +2511,69 @@ export type TotpEnrolResponse = {
     uri: string;
 };
 
+export type Telemetry = {
+    /**
+     * Apps that are not deleted
+     */
+    apps: number;
+    /**
+     * Messages sent in all apps on the last full UTC day
+     */
+    messages_day: number;
+    /**
+     * Active users of all apps in this UTC month
+     */
+    monthly_active_users: number;
+    /**
+     * Nodes with a heartbeat in the last 15 seconds
+     */
+    nodes: number;
+    /**
+     * The Parley version of the node that sends the report
+     */
+    version: string;
+};
+
+export type TelemetrySendResult = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * What went wrong, in one plain sentence
+     */
+    error?: string;
+    http_status?: number;
+    /**
+     * The one thing to do next
+     */
+    next_action?: string;
+    ok: boolean;
+    /**
+     * The body that was sent
+     */
+    report: Telemetry;
+};
+
+export type TelemetryView = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * False until PARLEY_TELEMETRY is set to a URL
+     */
+    enabled: boolean;
+    /**
+     * The URL that gets one report per day
+     */
+    endpoint?: string;
+    /**
+     * The report as it is now: the only data that leaves the instance
+     */
+    report: Telemetry;
+};
+
 export type TemplatesOutBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -3364,6 +3485,10 @@ export type DiagnosisWritable = {
      * Age of the oldest event that the dispatcher has not passed
      */
     dispatch_lag_seconds: number;
+    /**
+     * enterprise when the binary has the ee features
+     */
+    edition: 'community' | 'enterprise';
     migrations_applied: number;
     /**
      * Versions that parley migrate would apply
@@ -3744,6 +3869,31 @@ export type JwksTestInBodyWritable = {
      * The URL to test; default the app's jwks.url
      */
     url?: string;
+};
+
+export type LicenceInBodyWritable = {
+    /**
+     * The licence key, as the licence issuer sent it
+     */
+    key: string;
+};
+
+export type LicenceViewWritable = {
+    claims?: LicenceClaims;
+    /**
+     * Each Enterprise feature: off, read or write
+     */
+    features: {
+        [key: string]: string;
+    };
+    /**
+     * none: no key; grace: expired, features on for 14 days; read_only: Enterprise data reads only
+     */
+    state: 'none' | 'active' | 'grace' | 'read_only';
+    /**
+     * What to do before the features stop
+     */
+    warning?: string;
 };
 
 export type MeOutBodyWritable = {
@@ -4175,6 +4325,38 @@ export type SyncResultWritable = {
      * Missed events in order, rendered for the caller; seq.skip items stand for messages the caller may not see
      */
     events: Array<EventWritable> | null;
+};
+
+export type TelemetrySendResultWritable = {
+    /**
+     * What went wrong, in one plain sentence
+     */
+    error?: string;
+    http_status?: number;
+    /**
+     * The one thing to do next
+     */
+    next_action?: string;
+    ok: boolean;
+    /**
+     * The body that was sent
+     */
+    report: Telemetry;
+};
+
+export type TelemetryViewWritable = {
+    /**
+     * False until PARLEY_TELEMETRY is set to a URL
+     */
+    enabled: boolean;
+    /**
+     * The URL that gets one report per day
+     */
+    endpoint?: string;
+    /**
+     * The report as it is now: the only data that leaves the instance
+     */
+    report: Telemetry;
 };
 
 export type TemplatesOutBodyWritable = {
@@ -5601,6 +5783,56 @@ export type TestInstanceEmailSettingsResponses = {
 
 export type TestInstanceEmailSettingsResponse = TestInstanceEmailSettingsResponses[keyof TestInstanceEmailSettingsResponses];
 
+export type GetLicenceData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/licence';
+};
+
+export type GetLicenceErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetLicenceError = GetLicenceErrors[keyof GetLicenceErrors];
+
+export type GetLicenceResponses = {
+    /**
+     * OK
+     */
+    200: LicenceView;
+};
+
+export type GetLicenceResponse = GetLicenceResponses[keyof GetLicenceResponses];
+
+export type SetLicenceData = {
+    body: LicenceInBodyWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/licence';
+};
+
+export type SetLicenceErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type SetLicenceError = SetLicenceErrors[keyof SetLicenceErrors];
+
+export type SetLicenceResponses = {
+    /**
+     * OK
+     */
+    200: LicenceView;
+};
+
+export type SetLicenceResponse = SetLicenceResponses[keyof SetLicenceResponses];
+
 export type GetInstanceSettingsData = {
     body?: never;
     path?: never;
@@ -5680,6 +5912,56 @@ export type GetInstanceStatusResponses = {
 };
 
 export type GetInstanceStatusResponse = GetInstanceStatusResponses[keyof GetInstanceStatusResponses];
+
+export type GetTelemetryData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/telemetry';
+};
+
+export type GetTelemetryErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetTelemetryError = GetTelemetryErrors[keyof GetTelemetryErrors];
+
+export type GetTelemetryResponses = {
+    /**
+     * OK
+     */
+    200: TelemetryView;
+};
+
+export type GetTelemetryResponse = GetTelemetryResponses[keyof GetTelemetryResponses];
+
+export type SendTelemetryData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/telemetry/send';
+};
+
+export type SendTelemetryErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type SendTelemetryError = SendTelemetryErrors[keyof SendTelemetryErrors];
+
+export type SendTelemetryResponses = {
+    /**
+     * OK
+     */
+    200: TelemetrySendResult;
+};
+
+export type SendTelemetryResponse = SendTelemetryResponses[keyof SendTelemetryResponses];
 
 export type GetInstanceUsageData = {
     body?: never;

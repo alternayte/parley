@@ -77,6 +77,8 @@ var Codes = map[string]struct {
 	"conflict":                  {409, "The request conflicts with the current state", "Read the resource again and send a request that fits its current state."},
 	"method_not_allowed":        {405, "The method is not allowed", "Use a method that the route lists in the API reference."},
 	"payload_too_large":         {413, "The request body is too large", "Send a smaller body."},
+	"licence_invalid":           {400, "The licence key does not verify", "Send the key exactly as the licence issuer sent it, or ask the issuer for a new key."},
+	"telemetry_off":             {409, "Telemetry is off", "Set PARLEY_TELEMETRY to the URL of your collector on every node and restart them."},
 	"idempotency_reuse":         {422, "The idempotency key was used with another body", "Use a new Idempotency-Key for a new request."},
 	"rate_limited":              {429, "Too many requests", "Wait for the time in Retry-After, then send the request again."},
 	"internal":                  {500, "The server failed", "Send the request again. If it fails again, give the request ID to the operator."},

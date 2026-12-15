@@ -17,7 +17,7 @@ setup:
 gen:
     go run github.com/alternayte/drel/cmd/drel generate
     gofmt -w internal
-    go run ./cmd/parley openapi --out api
+    go run -tags ee ./cmd/parley openapi --out api
     bun install --frozen-lockfile
     bun run gen
     cd sdk/go && go generate ./...
@@ -75,6 +75,9 @@ lint: forbid typecheck
     go build -o bin/parley-lint ./cmd/parley-lint
     go vet -vettool="$PWD/bin/parley-lint" ./...
     golangci-lint run ./...
+    go vet -tags ee ./ee/... ./cmd/...
+    go vet -tags ee -vettool="$PWD/bin/parley-lint" ./ee/...
+    golangci-lint run --build-tags ee ./ee/... ./cmd/...
     cd sdk/go && go vet ./...
     go run ./tools/licensecheck
     cmp -s deploy/queuebox.yml deploy/k8s/base/queuebox.yml || { echo "deploy/k8s/base/queuebox.yml must equal deploy/queuebox.yml: copy it" >&2; exit 1; }
@@ -88,6 +91,7 @@ test:
     mkdir -p {{reports}}
     rm -rf {{reports}}/test-logs
     PARLEY_TEST_LOG_DIR={{justfile_directory()}}/{{reports}}/test-logs go test -race -count=1 -parallel 4 -timeout 40m ./... 2>&1 | tee {{reports}}/test.txt
+    PARLEY_TEST_LOG_DIR={{justfile_directory()}}/{{reports}}/test-logs go test -race -count=1 -tags ee ./ee/... 2>&1 | tee -a {{reports}}/test.txt
     bun run --cwd sdk/client build
     bun run --cwd sdk/react test 2>&1 | tee -a {{reports}}/test.txt
 

@@ -17,6 +17,9 @@ import (
 
 	"github.com/alternayte/drel"
 	"github.com/google/uuid"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/alternayte/parley/internal/apps"
 	"github.com/alternayte/parley/internal/audit"
@@ -26,6 +29,7 @@ import (
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/outbound"
 	"github.com/alternayte/parley/internal/render"
+	"github.com/alternayte/parley/internal/tracing"
 )
 
 // RetrySchedule is the wait before each retry of a failed customer call (§12.1). After the last one the delivery
@@ -68,6 +72,8 @@ type Deliverer struct {
 	Results func(kind, result string)
 	// Push holds the push provider endpoints and clients.
 	Push PushEnv
+	// Trace exports the spans of deliveries; nil records none.
+	Trace *tracing.Provider
 
 	mu       sync.Mutex
 	inFlight map[uuid.UUID]int
@@ -134,42 +140,51 @@ func (d *Deliverer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rowID, _ := uuid.Parse(r.Header.Get("X-Message-Id"))
-	switch topic := r.Header.Get("X-Topic"); topic {
+	topic := r.Header.Get("X-Topic")
+	// The row carries the traceparent of the event that made it, so the delivery joins the trace of the send.
+	ctx, span := d.Trace.Tracer("parley/delivery").Start(tracing.WithHeaders(r.Context(), r.Header), "deliver "+topic,
+		trace.WithSpanKind(trace.SpanKindConsumer),
+		trace.WithAttributes(attribute.String("messaging.system", "queuebox"), attribute.String("messaging.message.id", rowID.String())))
+	defer span.End()
+	switch topic {
 	case TopicWebhook:
 		var j WebhookJob
 		if err := json.Unmarshal(body, &j); err != nil || j.AppID == uuid.Nil {
-			d.Log.Error("deliver: bad webhook payload", "row", rowID)
+			d.Log.ErrorContext(ctx, "deliver: bad webhook payload", "row", rowID)
 			w.WriteHeader(http.StatusNoContent) // a retry cannot fix it
 			return
 		}
-		err = d.webhook(r.Context(), rowID, j)
+		err = d.webhook(ctx, rowID, j)
 	case TopicEmail:
 		var j EmailJob
 		if err := json.Unmarshal(body, &j); err != nil || j.AppID == uuid.Nil || j.UserID == "" {
-			d.Log.Error("deliver: bad email payload", "row", rowID)
+			d.Log.ErrorContext(ctx, "deliver: bad email payload", "row", rowID)
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		err = d.email(r.Context(), rowID, j)
+		err = d.email(ctx, rowID, j)
 	case TopicPush:
 		var j PushJob
 		if err := json.Unmarshal(body, &j); err != nil || j.AppID == uuid.Nil || j.UserID == "" {
-			d.Log.Error("deliver: bad push payload", "row", rowID)
+			d.Log.ErrorContext(ctx, "deliver: bad push payload", "row", rowID)
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		err = d.push(r.Context(), rowID, j)
+		err = d.push(ctx, rowID, j)
 	default:
-		d.Log.Error("deliver: unknown topic", "topic", topic, "row", rowID)
+		d.Log.ErrorContext(ctx, "deliver: unknown topic", "topic", topic, "row", rowID)
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	if err != nil {
 		// Parley's own failure (database): QueueBox retries the row.
-		d.Log.Error("deliver failed", "row", rowID, "error", err)
+		d.Log.ErrorContext(ctx, "deliver failed", "row", rowID, "error", err)
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
 		http.Error(w, "delivery failed", http.StatusServiceUnavailable)
 		return
 	}
+	d.Log.DebugContext(ctx, "delivered", "topic", topic, "row", rowID)
 	w.WriteHeader(http.StatusNoContent)
 }
 
