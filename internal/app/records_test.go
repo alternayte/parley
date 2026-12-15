@@ -603,8 +603,9 @@ func TestSCN_OPS_006_PrivacyOperations(t *testing.T) {
 	rf.user(t, ana).must(http.StatusNoContent, "POST", "/v1/blocks", map[string]any{"user_id": string(rex)})
 	rf.user(t, ana).must(http.StatusNoContent, "POST", "/v1/mutes", map[string]any{"user_id": string(ben)})
 	// S6: a notification, a device and a push row that waits in the outbox (QueueBox is not running yet).
-	srv.must(http.StatusCreated, "POST", "/v1/notifications", map[string]any{"user_ids": []string{string(ben)}, "category": "orders", "title": "Shipped"})
+	// The device comes first: the dispatcher writes a push row only for a user who has a device at that time.
 	benC.must(http.StatusCreated, "POST", "/v1/devices", map[string]any{"kind": "fcm", "token": "fcm-ben-ops"})
+	srv.must(http.StatusCreated, "POST", "/v1/notifications", map[string]any{"user_ids": []string{string(ben)}, "category": "orders", "title": "Shipped"})
 	rexC.must(http.StatusOK, "POST", "/v1/channels/messaging/pv/messages", map[string]any{"text": "for ben's phone"})
 	outbox := dbtest.Conn(t, rf.DBT.AdminDSN)
 	pushRows := func(state string) int {
