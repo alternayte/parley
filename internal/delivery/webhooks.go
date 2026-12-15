@@ -27,7 +27,7 @@ const (
 	DisclosureFull    = "full"
 	DisclosureHandles = "handles"
 
-	// MaxWebhooks is the number of webhooks per app (Appendix B.1).
+	// MaxWebhooks is the most webhooks that the app limit webhooks_per_app may allow (Appendix B.1).
 	MaxWebhooks = 10
 )
 
@@ -102,7 +102,15 @@ func CreateWebhook(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, in 
 	if err != nil {
 		return nil, "", fmt.Errorf("count webhooks: %w", err)
 	}
-	if n >= MaxWebhooks {
+	app, err := apps.Get(ctx, appID)
+	if err != nil {
+		return nil, "", err
+	}
+	limit := app.Settings.Limits.WebhooksPerApp
+	if limit < 0 || limit > MaxWebhooks {
+		limit = MaxWebhooks
+	}
+	if n >= limit {
 		return nil, "", ErrTooMany
 	}
 	w := &Webhook{AppID: appID, URL: *in.URL, Events: []string{}, Disclosure: DisclosureFull, Status: StatusActive}

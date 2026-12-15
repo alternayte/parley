@@ -635,7 +635,7 @@ var resources = map[string]resource{
 		"create": {"POST", "/v1/channels"}, "update": {"PATCH", "/v1/channels/{cid}"}, "delete": {"DELETE", "/v1/channels/{cid}"}}},
 	"tokens": {verbs: map[string]route{"list": {"GET", "/v1/tokens"}, "create": {"POST", "/v1/tokens"}, "delete": {"DELETE", "/v1/tokens/{id}"}}},
 	"deliveries": {needApp: true, verbs: map[string]route{"list": {"GET", "/v1/webhooks/{id}/deliveries"},
-		"create": {"POST", "/v1/webhooks/{id}/deliveries/{id2}/resend"}}},
+		"resend": {"POST", "/v1/webhooks/{id}/deliveries/{id2}/resend"}}},
 	// audit list reads the app's audit log; --instance reads the instance rows. audit purge is a server command.
 	"audit": {needApp: true, verbs: map[string]route{"list": {"GET", "/v1/audit"}}},
 	// usage list reads the app's usage per day; --instance prints every app as NDJSON.

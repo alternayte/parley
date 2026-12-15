@@ -145,7 +145,7 @@ curl -X POST http://localhost:8080/v1/devices \
 
 The answer has `id`, `kind`, `token_last4`, `provider_name` and `created_at`. Parley never returns the full token.
 
-- A user has at most 25 devices. Above that, the request fails with `too_many_devices`. Remove a device that the user no longer
+- A user has at most 25 devices. The app limit `devices_per_user` (1 to 25) can make the number smaller. Above that, the request fails with `too_many_devices`. Remove a device that the user no longer
   uses.
 - A token that the app already knows moves to the caller. When ben signs in on the phone of ana, the phone pushes to ben only.
 - `GET /v1/devices` lists the devices of the caller.
@@ -257,6 +257,6 @@ Web Push calls go through the outbound guard, because a browser sets the endpoin
 | `validation_failed` | A field of a provider or a device breaks a rule. The detail names it.           |
 | `conflict`          | The app already has a provider of this kind and name.                           |
 | `not_found`         | The provider or the device does not exist, or the app has no Web Push provider. |
-| `too_many_devices`  | The user has 25 devices.                                                        |
+| `too_many_devices`  | The user has the most devices that the app limit `devices_per_user` allows.     |
 
 See [problems](/reference/problems/).

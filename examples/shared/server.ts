@@ -5,8 +5,10 @@
 //   PARLEY_API_KEY=... PARLEY_APP_SECRET=... bun serve.ts
 //
 // PARLEY_URLS lists the Parley nodes that the page offers (default http://localhost:8080,http://localhost:8090).
-import { createHmac } from "node:crypto";
 import { join, normalize } from "node:path";
+
+// The server SDK from source, so the examples need no build of it. A real app installs @parley/server.
+import { createParleyClient, createUserToken, upsertUsers } from "../../sdk/server/src/index.ts";
 
 export interface ExampleOptions {
   /** The example's folder; its public/ folder holds the page. */
@@ -39,25 +41,10 @@ export async function serveExample(o: ExampleOptions): Promise<void> {
     process.exit(1);
   }
 
-  const b64 = (v: string | Buffer) => Buffer.from(v).toString("base64url");
-  const sign = (claims: Record<string, unknown>): string => {
-    const head = b64(JSON.stringify({ alg: "HS256", typ: "JWT" }));
-    const body = b64(JSON.stringify(claims));
-    const mac = createHmac("sha256", secret).update(`${head}.${body}`).digest();
-    return `${head}.${body}.${b64(mac)}`;
-  };
+  const client = createParleyClient({ baseUrl: parleyUrl, apiKey, secret });
   const upsertUser = async (id: string, name: string): Promise<void> => {
-    const now = Math.floor(Date.now() / 1000);
-    const res = await fetch(parleyUrl + "/v1/users", {
-      method: "POST",
-      headers: {
-        "Parley-Api-Key": apiKey,
-        Authorization: "Bearer " + sign({ server: true, iat: now }),
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ users: [{ id, name }] }),
-    });
-    if (!res.ok) throw new Error(`upsert user: ${res.status} ${await res.text()}`);
+    const { error, response } = await upsertUsers({ client, body: { users: [{ id, name }] } });
+    if (error) throw new Error(`upsert user: ${response?.status} ${JSON.stringify(error)}`);
   };
 
   let bundle: string | undefined;
@@ -105,8 +92,7 @@ export async function serveExample(o: ExampleOptions): Promise<void> {
         } catch (err) {
           return Response.json({ error: String(err) }, { status: 502 });
         }
-        const now = Math.floor(Date.now() / 1000);
-        return Response.json({ token: sign({ user_id, iat: now, exp: now + 3600 }), api_key: apiKey });
+        return Response.json({ token: createUserToken(secret, user_id), api_key: apiKey });
       }
       if (url.pathname === "/servers") return Response.json(nodes);
       if (url.pathname === "/app.js" && bundle) return new Response(bundle, { headers: { "Content-Type": "text/javascript" } });

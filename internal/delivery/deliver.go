@@ -58,7 +58,8 @@ type Deliverer struct {
 	Guard *outbound.Guard
 	Token string // PARLEY_DELIVER_TOKEN; empty refuses every call
 	Log   *slog.Logger
-	// PerApp is the number of customer calls in flight per app on this node (default 4).
+	// PerApp fixes the number of customer calls in flight per app on this node (tests). When it is 0, the instance
+	// setting delivery.webhook_concurrency_per_app decides, read at most every 30 s.
 	PerApp int
 	// PublicURL is the address of the API that links in emails use (PARLEY_PUBLIC_URL).
 	PublicURL string
@@ -77,6 +78,8 @@ type Deliverer struct {
 
 	mu       sync.Mutex
 	inFlight map[uuid.UUID]int
+	limit    int       // the instance setting, cached
+	limitAt  time.Time // when limit was read
 	client   *http.Client
 	once     sync.Once
 }
@@ -84,9 +87,6 @@ type Deliverer struct {
 func (d *Deliverer) init() {
 	d.once.Do(func() {
 		d.inFlight = map[uuid.UUID]int{}
-		if d.PerApp <= 0 {
-			d.PerApp = 4
-		}
 		if d.Wait <= 0 {
 			d.Wait = 2 * time.Second
 		}
@@ -103,10 +103,43 @@ func (d *Deliverer) init() {
 	})
 }
 
-func (d *Deliverer) take(app uuid.UUID) bool {
+// perApp returns the number of customer calls in flight that one app may have on this node.
+func (d *Deliverer) perApp(ctx context.Context) int {
+	if d.PerApp > 0 {
+		return d.PerApp
+	}
+	d.mu.Lock()
+	limit, fresh := d.limit, time.Since(d.limitAt) < 30*time.Second
+	d.mu.Unlock()
+	if fresh && limit > 0 {
+		return limit
+	}
+	n := 4
+	err := d.DB.InInstance(ctx, func(ctx context.Context) error {
+		st, _, err := apps.LoadInstanceSettings(ctx)
+		if st.Delivery.WebhookConcurrencyPerApp > 0 {
+			n = st.Delivery.WebhookConcurrencyPerApp
+		}
+		return err
+	}, drel.WithReadOnly())
+	if err != nil {
+		d.Log.WarnContext(ctx, "deliver: read webhook_concurrency_per_app", "error", err)
+		if limit > 0 {
+			return limit
+		}
+		return n
+	}
+	d.mu.Lock()
+	d.limit, d.limitAt = n, time.Now()
+	d.mu.Unlock()
+	return n
+}
+
+func (d *Deliverer) take(ctx context.Context, app uuid.UUID) bool {
+	limit := d.perApp(ctx)
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.inFlight[app] >= d.PerApp {
+	if d.inFlight[app] >= limit {
 		return false
 	}
 	d.inFlight[app]++
@@ -260,7 +293,7 @@ func (d *Deliverer) webhook(ctx context.Context, rowID uuid.UUID, j WebhookJob) 
 				event: j.EventLogID, status: LogSkipped, err: skip, attempt: j.Attempt})
 		})
 	}
-	if !d.take(j.AppID) {
+	if !d.take(ctx, j.AppID) {
 		// Fairness (§12.1): the app has its limit of calls in flight on this node; wait without a QueueBox attempt.
 		return d.DB.InApp(ctx, j.AppID, func(ctx context.Context) error {
 			_, err := insertOutbox(ctx, uuid.NewSHA1(rowID, []byte("wait")), TopicWebhook, "", j, time.Now().Add(d.Wait))

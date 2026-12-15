@@ -6,7 +6,7 @@ description: Send signed events from Parley to your backend, check the signature
 A webhook sends events of one app to an HTTP endpoint of your backend. Parley signs each call with the secret of the
 webhook. Parley retries a failed call on a fixed schedule and keeps a log of each attempt for 14 days.
 
-An app can have at most 10 webhooks. The webhook routes need a server token.
+An app can have at most 10 webhooks. The app limit `webhooks_per_app` (0 to 10) can make the number smaller. The webhook routes need a server token.
 
 ## Create a webhook
 
@@ -157,7 +157,8 @@ A policy can set `server_view` to `handles`. Then every webhook gets handles for
 Parley retries a failed call after these waits: 1 minute, 5 minutes, 30 minutes, 2 hours, 6 hours, 12 hours and 24
 hours. After the last retry fails, the delivery is dead.
 
-Parley makes at most 4 calls per app at a time on each node.
+Parley makes at most 4 calls per app at a time on each node. The instance setting
+`delivery.webhook_concurrency_per_app` (1 to 32) changes this number. A node reads the setting again every 30 seconds.
 
 Parley pauses a webhook when more than 90 % of at least 50 attempts in the last hour fail. A paused webhook gets no
 calls. Parley writes a `webhook.paused` row to the audit log. To resume it, set `status` to `active`:
@@ -253,7 +254,7 @@ The replay needs `PARLEY_QUEUEBOX_URL` and `PARLEY_QUEUEBOX_ADMIN_TOKEN` on the 
 
 | Code                | When                                                             |
 | ------------------- | ---------------------------------------------------------------- |
-| `too_many_webhooks` | The app has 10 webhooks.                                         |
+| `too_many_webhooks` | The app has the most webhooks that its limit allows.             |
 | `validation_failed` | The URL, an event filter, `disclosure` or `status` is not valid. |
 | `not_found`         | The webhook or the delivery does not exist.                      |
 | `unavailable`       | QueueBox is not set or not reachable for a replay.               |

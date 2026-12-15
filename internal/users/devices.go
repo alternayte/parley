@@ -22,14 +22,14 @@ const (
 	DeviceFCM     = "fcm"
 	DeviceWebPush = "webpush"
 
-	// MaxDevices is the number of devices per user (Appendix B.1).
+	// MaxDevices is the most devices per user that the app limit devices_per_user may allow (Appendix B.1).
 	MaxDevices = 25
 )
 
 // Errors of devices.
 var (
 	ErrDeviceNotFound = errors.New("device not found")
-	ErrTooManyDevices = errors.New("the user has 25 devices: remove one first")
+	ErrTooManyDevices = errors.New("the user has the most devices that the app allows: remove one first")
 )
 
 // Device is a push target of a user. Token is the APNs or FCM token, or the JSON of a Web Push subscription.
@@ -59,7 +59,7 @@ func tokenHash(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, kind, t
 }
 
 // RegisterDevice stores a device of a user. A token that another user of the app registered moves to this user:
-// one device has one signed-in user. A user has at most MaxDevices devices.
+// one device has one signed-in user. A user has at most the app limit devices_per_user devices.
 func RegisterDevice(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, user ids.UserID, kind, token, provider string) (*Device, error) {
 	switch kind {
 	case DeviceAPNs, DeviceFCM, DeviceWebPush:
@@ -79,7 +79,15 @@ func RegisterDevice(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, us
 		appID, string(user), kind, hash).Scan(&n); err != nil {
 		return nil, fmt.Errorf("count devices: %w", err)
 	}
-	if n >= MaxDevices {
+	app, err := apps.Get(ctx, appID)
+	if err != nil {
+		return nil, err
+	}
+	limit := app.Settings.Limits.DevicesPerUser
+	if limit < 1 || limit > MaxDevices {
+		limit = MaxDevices
+	}
+	if n >= limit {
 		return nil, ErrTooManyDevices
 	}
 	sealed, err := keys.Seal(ctx, appID, []byte(token), deviceAAD(appID, kind, hash))
