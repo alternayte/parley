@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Parley: ASP.NET Core example</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/widget/parley-widget.js"></script>
+  </head>
+  <body>
+    <main id="signin" class="card">
+      <h1>Parley example (ASP.NET Core)</h1>
+      <form id="signin-form">
+        <label>User ID <input name="user_id" required pattern="[A-Za-z0-9_.@-]{1,64}" autocomplete="off" placeholder="ana" /></label>
+        <label>Display name <input name="name" autocomplete="off" placeholder="Ana" /></label>
+        <button type="submit">Sign in</button>
+        <p class="error" id="signin-error" role="alert"></p>
+      </form>
+    </main>
+
+    <div id="app" hidden>
+      <header class="top">
+        <strong id="me"></strong>
+        <span class="badge" id="total" title="Unread messages"></span>
+        <span class="state" id="state"></span>
+        <form id="dm-form" class="inline">
+          <input name="other" required placeholder="User ID for a 1:1" autocomplete="off" />
+          <button type="submit">Open 1:1</button>
+        </form>
+        <nav class="views">
+          <button type="button" data-view="inbox" aria-pressed="true">Inbox</button>
+          <button type="button" data-view="channel" aria-pressed="false">Channel</button>
+        </nav>
+      </header>
+      <p class="error" id="app-error" role="alert"></p>
+      <section class="view" id="view-inbox"><parley-inbox id="inbox"></parley-inbox></section>
+      <section class="view" id="view-channel" hidden><parley-channel id="channel"></parley-channel></section>
+    </div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

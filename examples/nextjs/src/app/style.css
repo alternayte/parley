@@ -1,0 +1,99 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #1b1d22;
+  background: #f6f6f4;
+}
+[hidden] {
+  display: none !important;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+.card {
+  max-width: 22rem;
+  margin: 10vh auto;
+  padding: 1.5rem;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+}
+label {
+  display: block;
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+}
+.card input,
+.card select {
+  display: block;
+  width: 100%;
+  padding: 0.4rem;
+  margin-top: 0.25rem;
+  font: inherit;
+}
+button {
+  font: inherit;
+  padding: 0.35rem 0.75rem;
+  cursor: pointer;
+}
+.error {
+  color: #a40000;
+  min-height: 1.2em;
+  margin: 0;
+  padding: 0 1rem;
+}
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.6rem 1rem;
+  background: #fff;
+  border-bottom: 1px solid #ddd;
+}
+.inline {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  margin: 0;
+}
+.inline input {
+  padding: 0.3rem;
+  font: inherit;
+  width: 9rem;
+}
+.badge:not(:empty) {
+  background: #2f5d8a;
+  color: #fff;
+  border-radius: 999px;
+  padding: 0 0.5rem;
+  font-size: 0.8rem;
+}
+.state {
+  color: #8a5a12;
+  font-size: 0.8rem;
+}
+.views {
+  margin-left: auto;
+  display: flex;
+  gap: 0.25rem;
+}
+.views [aria-pressed="true"] {
+  font-weight: 600;
+}
+.view {
+  flex: 1;
+  min-height: 0;
+  padding: 1rem;
+}
+parley-inbox,
+parley-channel {
+  height: 100%;
+}

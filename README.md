@@ -4,6 +4,11 @@ Parley is an in-app messaging server that you host yourself. It gives your app 1
 
 Status: early development (`v0.0.x`). The API can change.
 
+## Documentation
+
+The docs site is in `site/` (Starlight). Run `bun run --cwd site dev` to read it locally. It has the quickstarts for
+Docker Compose and Kubernetes, the guides, the examples and the API reference.
+
 ## Quickstart
 
 You need Docker with Compose.

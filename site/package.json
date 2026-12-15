@@ -1,0 +1,17 @@
+{
+  "name": "@parley/site",
+  "private": true,
+  "version": "0.0.1",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "build": "bun scripts/sync.ts && astro build",
+    "dev": "bun scripts/sync.ts && astro dev",
+    "check": "astro check"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.43.3",
+    "astro": "7.5.1",
+    "starlight-links-validator": "0.27.2"
+  }
+}

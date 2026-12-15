@@ -1,0 +1,28 @@
+{
+  "name": "@parley/example-nextjs",
+  "private": true,
+  "version": "0.0.1",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "sdk": "bun run --cwd ../../sdk/client build && bun run --cwd ../../sdk/server build && bun run --cwd ../../sdk/widget build && bun run --cwd ../../sdk/react build",
+    "dev": "bun run sdk && next dev --port 5173",
+    "build": "bun run sdk && next build",
+    "start": "next start --port 5173",
+    "typecheck": "next typegen && tsc --noEmit"
+  },
+  "dependencies": {
+    "@parley/client": "workspace:*",
+    "@parley/react": "workspace:*",
+    "@parley/server": "workspace:*",
+    "@parley/widget": "workspace:*",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0"
+  }
+}

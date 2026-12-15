@@ -11,7 +11,9 @@
     "examples/plain-html",
     "examples/vue",
     "examples/react",
-    "tests/e2e"
+    "examples/nextjs",
+    "tests/e2e",
+    "site"
   ],
   "scripts": {
     "gen": "bun run --cwd sdk/client gen && bun run --cwd sdk/server gen && bun run --cwd web/dashboard gen"

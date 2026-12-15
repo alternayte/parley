@@ -67,7 +67,7 @@ up: image
 # Checks formatting.
 fmt-check:
     test -z "$(gofmt -l cmd internal sdk/go tools)"
-    bunx prettier --check "sdk/*/src/**/*.{ts,tsx}" "sdk/*/test/**/*.{ts,tsx}" "sdk/widget/locales/*.json" "web/dashboard/src/**/*.{ts,tsx,css}" "examples/*/{src,public}/**/*.{ts,tsx,js,html,css}" "examples/*/*.ts" "tests/e2e/**/*.ts"
+    bunx prettier --check "sdk/*/src/**/*.{ts,tsx}" "sdk/*/test/**/*.{ts,tsx}" "sdk/widget/locales/*.json" "web/dashboard/src/**/*.{ts,tsx,css}" "examples/*/{src,public}/**/*.{ts,tsx,js,html,css}" "examples/*/*.ts" "tests/e2e/**/*.ts" "site/src/**/*.{md,ts}" "site/*.mjs" "site/scripts/*.ts" "examples/*/wwwroot/**/*.{js,html,css}" "examples/nextjs/*.ts"
 
 # Static checks and forbidden words.
 lint: forbid typecheck
@@ -123,8 +123,15 @@ live:
 release-smoke: image
     PARLEY_REPORTS={{reports}} scripts/k8s-smoke.sh
 
+# Layer S (SCN-UX-008): builds the docs site (a broken internal link fails the build), builds every example, and runs
+# the Compose quickstart page word for word on a fresh stack. The Kubernetes page runs in release-smoke.
+docs: image
+    bun run --cwd site build
+    PARLEY_REPORTS={{reports}} scripts/examples-build.sh
+    PARLEY_REPORTS={{reports}} scripts/docs-quickstart.sh
+
 # The CI gate. just e2e includes the quickstart check (SCN-OPS-001).
-ci: gen-check fmt-check lint test e2e bundle-size
+ci: gen-check fmt-check lint test e2e bundle-size docs
 
 # Layer S: a release dry run (SCN-OPS-008, SCN-LOAD-001): both images for amd64 and arm64 with SBOMs, cosign
 # signatures, and the npm and NuGet packages, in a local registry. Nothing leaves the machine.
