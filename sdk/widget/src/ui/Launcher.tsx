@@ -17,20 +17,19 @@ export function Launcher({ client }: { client: ParleyClient }): JSX.Element {
   }, [open]);
   return (
     <>
-      <button
-        type="button"
-        class="pl-launcher-btn"
-        aria-expanded={open}
-        aria-label={open ? t("launcher.close") : t("launcher.open")}
-        onClick={() => setOpen(!open)}
-      >
+      <button type="button" class="pl-launcher-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z" />
         </svg>
+        {/* The name comes from the content: a screen reader hears the label and the counts, not the bare number. */}
+        <span class="pl-sr">{open ? t("launcher.close") : t("launcher.open")}</span>
         {snap.totalUnread + snap.notifications.unseen > 0 && (
-          <span class="pl-badge" aria-label={t("launcher.badge", { n: snap.totalUnread, m: snap.notifications.unseen })}>
-            {snap.totalUnread + snap.notifications.unseen}
-          </span>
+          <>
+            <span class="pl-sr">, {t("launcher.badge", { n: snap.totalUnread, m: snap.notifications.unseen })}</span>
+            <span class="pl-badge" aria-hidden="true">
+              {snap.totalUnread + snap.notifications.unseen}
+            </span>
+          </>
         )}
       </button>
       {open && (

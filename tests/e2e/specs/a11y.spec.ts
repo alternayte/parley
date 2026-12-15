@@ -74,9 +74,8 @@ test("SCN-UX-007 the dashboard works with the keyboard only", async ({ page }) =
   const acme: AppState = state().acme;
   cli(["admin", "grant", email, "app_admin", "--app", acme.id]);
 
-  // Sign in: the email field is the first stop of the Tab order.
+  // Sign in: the form appears after the session check with the focus in the email field.
   await page.goto(node1 + "/");
-  await page.keyboard.press("Tab");
   await expect(page.getByLabel("Email")).toBeFocused();
   await page.keyboard.type(email);
   await page.keyboard.press("Tab");
