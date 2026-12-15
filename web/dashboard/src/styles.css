@@ -299,7 +299,12 @@ ul.codes {
   .side {
     position: static;
     grid-auto-flow: column;
+    grid-auto-columns: max-content;
     overflow-x: auto;
+  }
+  .side a,
+  .side .app-name {
+    white-space: nowrap;
   }
 }
 
@@ -581,6 +586,17 @@ fieldset legend {
   .shell header.top,
   .shell header.top nav {
     flex-wrap: wrap;
+  }
+  /* The main links get their own row under the name and the account. */
+  .shell header.top nav {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .shell header.top .who {
+    margin-left: auto;
+  }
+  .shell header.top nav a {
+    white-space: nowrap;
   }
   table {
     display: block;

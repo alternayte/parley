@@ -214,7 +214,7 @@ export function InstancePage() {
             </p>
           )}
           {licence.claims && (
-            <dl className="stats">
+            <dl className="facts">
               <dt>{t("licence.customer")}</dt>
               <dd>{licence.claims.customer}</dd>
               <dt>{t("licence.expires")}</dt>
@@ -255,7 +255,7 @@ export function InstancePage() {
         <>
           <p className="sub">{telemetry.enabled ? tf("telemetry.on", { url: telemetry.endpoint ?? "" }) : t("telemetry.off")}</p>
           <p className="note">{t("telemetry.listIntro")}</p>
-          <dl className="stats">
+          <dl className="facts">
             <dt>{t("telemetry.version")}</dt>
             <dd>{telemetry.report.version}</dd>
             <dt>{t("telemetry.nodes")}</dt>
