@@ -20,7 +20,7 @@ func TestAppLimitsDevicesAndWebhooks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.Env.Apps.UpdateSettings(context.Background(), f.Acme.ID(), map[string]json.RawMessage{"limits": raw}, "test"); err != nil {
+	if _, err := f.Apps.UpdateSettings(context.Background(), f.Acme.ID(), map[string]json.RawMessage{"limits": raw}, "test"); err != nil {
 		t.Fatal(err)
 	}
 

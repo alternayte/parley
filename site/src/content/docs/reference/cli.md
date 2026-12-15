@@ -118,7 +118,7 @@ set and the command has no `--context` flag.
 | `parley policies <create\|get\|list\|update> [id]`                | `/v1/policy-templates`. `update` adds a new version.                                     |
 | `parley tokens <create\|delete\|list> [id]`                       | `/v1/tokens`                                                                             |
 | `parley deliveries list <webhook_id>`                             | The deliveries of a webhook. With `--dead`, the dead deliveries of the instance instead. |
-| `parley deliveries resend <webhook_id> <delivery_id>` | Sends a delivery again.                                                                  |
+| `parley deliveries resend <webhook_id> <delivery_id>`             | Sends a delivery again.                                                                  |
 | `parley audit list [--query ...] [--instance]`                    | The audit log of the app. `--instance` reads the instance rows.                          |
 | `parley usage list [--query from=YYYY-MM-DD&to=YYYY-MM-DD]`       | The usage of the app per day. `--instance` prints every app as NDJSON.                   |
 | `parley telemetry <get\|send>`                                    | Shows the telemetry state and report, or sends the report now.                           |
