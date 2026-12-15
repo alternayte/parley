@@ -125,6 +125,18 @@ ctr="$(docker create --platform linux/amd64 "$registry/parley:$version")"
 docker cp "$ctr:/usr/local/bin/parley" "$out/parley-amd64" >/dev/null
 docker rm "$ctr" >/dev/null
 binary_bytes="$(wc -c < "$out/parley-amd64" | tr -d ' ')"
+
+# The release feed of parley upgrade check: the image of this release reads it, and the release before it is told to
+# upgrade to this one.
+"$root/scripts/release-feed.sh" "$tag" > "$out/releases.json"
+previous="$(jq -r '.releases | if length > 1 then .[-2].version else "v0.0.0" end' "$out/releases.json")"
+feed_ok=false
+if next="$(docker run --rm -i --platform linux/amd64 --entrypoint parley "$registry/parley:$version" upgrade check --feed - \
+  --current "$previous" --json < "$out/releases.json" | jq -r .next.version)" && [[ "$next" == "$tag" ]]; then
+  feed_ok=true
+fi
+cp "$out/releases.json" "$reports/releases.json"
+check SCN-OPS-008-feed "$feed_ok" "\"previous\":\"$previous\",\"next\":\"${next:-}\""
 [[ "$mode" == --dry-run ]] && docker image rm "$registry/parley:$version" >/dev/null
 size_ok=false
 (( image_bytes <= 300 * 1000 * 1000 && binary_bytes <= 60 * 1000 * 1000 )) && size_ok=true
@@ -153,10 +165,16 @@ nuget_ok=false
 [[ -f "$out/Parley.Server.Sdk.$version.nupkg" ]] && nuget_ok=true
 
 pass=false
-[[ "$images_ok" == true && "$npm_ok" == true && "$nuget_ok" == true ]] && pass=true
+[[ "$images_ok" == true && "$npm_ok" == true && "$nuget_ok" == true && "$feed_ok" == true ]] && pass=true
 check SCN-OPS-008 "$pass" "\"mode\":\"${mode#--}\",\"tag\":\"$tag\",\"images\":$images_ok,\"npm\":$npm_ok,\"nuget\":$nuget_ok"
 
 if [[ "$mode" == --push && "$pass" == true ]]; then
+  # The GitHub release carries the feed, so releases/latest/download/releases.json serves the newest one.
+  if gh release view "$tag" >/dev/null 2>&1; then
+    gh release upload "$tag" "$out/releases.json" --clobber
+  else
+    gh release create "$tag" "$out/releases.json" --title "$tag" --generate-notes $([[ "$version" == *-* ]] && echo --prerelease)
+  fi
   if [[ -n "${NPM_TOKEN:-}" ]]; then
     printf '//registry.npmjs.org/:_authToken=%s\n' "$NPM_TOKEN" > "$work/.npmrc"
     for p in client widget react server; do

@@ -1,6 +1,7 @@
 # Release of a version tag (SCN-OPS-008): scripts/release.sh --push builds the parley and parley-ee images for
 # linux/amd64 and linux/arm64 with SBOMs, pushes them to ghcr.io, signs them keyless with cosign, and packs the npm
 # and NuGet packages. It publishes to npm when the secret NPM_TOKEN exists and to NuGet when NUGET_API_KEY exists.
+# It creates the GitHub release with releases.json, the feed of parley upgrade check.
 name: release
 
 on:
@@ -8,7 +9,7 @@ on:
     tags: ["v*.*.*"]
 
 permissions:
-  contents: read
+  contents: write # create the GitHub release with the release feed
   packages: write # push the images to ghcr.io
   id-token: write # cosign keyless signing and npm provenance
 
@@ -40,9 +41,12 @@ jobs:
           PARLEY_REGISTRY: ghcr.io/${{ github.repository_owner }}
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
           NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: scripts/release.sh "${GITHUB_REF_NAME}" --push
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: release-report
-          path: tmp/reports/release.jsonl
+          path: |
+            tmp/reports/release.jsonl
+            tmp/reports/releases.json

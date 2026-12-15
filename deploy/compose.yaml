@@ -24,6 +24,8 @@ x-parley-env: &parley-env
   HTTP_PROXY: ${HTTP_PROXY:-}
   NO_PROXY: ${NO_PROXY:-}
   PARLEY_EXTRA_CA_FILE: ${PARLEY_EXTRA_CA_FILE:-}
+  # The release feed of `parley upgrade check`: a URL or a path, for an instance without access to GitHub.
+  PARLEY_RELEASE_FEED: ${PARLEY_RELEASE_FEED:-}
 
 services:
   secrets:
