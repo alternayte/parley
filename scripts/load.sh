@@ -142,11 +142,14 @@ scp_() { scp -q -i "$work/id" -o StrictHostKeyChecking=no -o UserKnownHostsFile=
 scp_ deploy/sql/roles.sql "root@${pub[db]}:/root/roles.sql"
 sed "s#baseUrl: http://parley:8081#baseUrl: http://${priv[node]}:8081#" deploy/queuebox.yml > "$work/queuebox.yml"
 scp_ "$work/queuebox.yml" "root@${pub[db]}:/root/queuebox.yml"
-sshx "${pub[db]}" "docker run -d --name postgres --network host --shm-size 2g -e POSTGRES_DB=parley -e POSTGRES_PASSWORD=$pg_pw \
+sshx "${pub[db]}" "set -e; docker run -d --name postgres --network host --shm-size 2g -e POSTGRES_DB=parley -e POSTGRES_PASSWORD=$pg_pw \
   -v pgdata:/var/lib/postgresql/data postgres:17-bookworm -c max_connections=600 -c shared_buffers=8GB \
   -c effective_cache_size=24GB -c work_mem=16MB -c maintenance_work_mem=1GB -c max_wal_size=8GB -c random_page_cost=1.1 \
   -c effective_io_concurrency=200 >/dev/null
-  until docker exec postgres pg_isready -U postgres -d parley >/dev/null 2>&1; do sleep 1; done
+  # On a new volume the image starts a temporary server for its setup, stops it and starts the real one: wait for the
+  # second ready line, so roles.sql does not meet the restart.
+  until [ \"\$(docker logs postgres 2>&1 | grep -c 'ready to accept connections')\" -ge 2 ] &&
+    docker exec postgres pg_isready -U postgres -d parley >/dev/null 2>&1; do sleep 1; done
   docker exec -i postgres psql -U postgres -d parley -q -v ON_ERROR_STOP=1 -v owner_password=$owner_pw \
     -v app_password=$app_pw -v queuebox_password=$qb_pw < /root/roles.sql
   docker run -d --name queuebox --network host -v /root/queuebox.yml:/etc/queuebox/queuebox.yml:ro \
