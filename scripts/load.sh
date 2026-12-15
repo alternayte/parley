@@ -6,7 +6,8 @@
 #
 #   PARLEY_HCLOUD_TOKEN=... scripts/load.sh [scenario ...]     default: every scenario
 #
-# Scenarios: idle sockets records oracle dataset sends failover. One JSON line per check goes to
+# Scenarios: idle sockets records oracle dataset sends failover, and on request capacity (sends at lower rates).
+# One JSON line per check goes to
 # $PARLEY_REPORTS/load.jsonl. PARLEY_HCLOUD_LOCATION (default fsn1) and PARLEY_LOAD_KEEP=1 (keep the hosts, to
 # look at a failure; delete them with scripts/load.sh --down) change the run.
 set -euo pipefail
@@ -277,6 +278,13 @@ for scn in "${scenarios[@]}"; do
       ready node2
       start_node node2
       gen sends node node2 -- -rate 2000 -duration 2m | tee -a "$report"
+      ;;
+    capacity)
+      # SCN-LOAD-003 at lower rates, on the same two nodes: the highest rate that passes is the measured capacity.
+      [[ -n "${ids[node2]:-}" ]] || { create node2 ccx23; ready node2; start_node node2; }
+      for r in 1000 1250 1500 1750; do
+        gen sends node node2 -- -rate "$r" -duration 2m | tee -a "$report"
+      done
       ;;
     failover)
       [[ -n "${ids[node2]:-}" ]] || { create node2 ccx23; ready node2; start_node node2; }
