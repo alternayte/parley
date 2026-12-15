@@ -1,6 +1,7 @@
 # One image for the API, the socket endpoint, the dashboard, the worker and the operator commands (REQ-CORE-001).
 
-FROM oven/bun:1.4-debian AS web
+# The web and Go stages run on the build machine and cross-compile, so a multi-arch build emulates only the runtime.
+FROM --platform=$BUILDPLATFORM oven/bun:1.4-debian AS web
 WORKDIR /src
 COPY package.json bun.lock ./
 COPY web/dashboard/package.json web/dashboard/
@@ -18,7 +19,8 @@ COPY sdk/client sdk/client
 COPY web/dashboard web/dashboard
 RUN cd web/dashboard && bun run build
 
-FROM golang:1.26-bookworm AS server
+FROM --platform=$BUILDPLATFORM golang:1.26-bookworm AS server
+ARG TARGETOS TARGETARCH
 WORKDIR /src
 COPY go.mod go.sum ./
 # The main module points at the Go server SDK through a replace; its tests use it.
@@ -26,13 +28,17 @@ COPY sdk/go/go.mod sdk/go/go.sum sdk/go/
 RUN go mod download
 COPY cmd cmd
 COPY internal internal
+COPY ee ee
 COPY --from=web /src/internal/app/ui/dist internal/app/ui/dist
 ARG VERSION=dev
-RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X github.com/alternayte/parley/internal/app.Version=${VERSION}" -o /out/parley ./cmd/parley
+# GO_TAGS=ee builds the Enterprise image (ee/, D-223); the default image has no ee code.
+ARG GO_TAGS=""
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags "$GO_TAGS" -trimpath \
+    -ldflags "-s -w -X github.com/alternayte/parley/internal/app.Version=${VERSION}" -o /out/parley ./cmd/parley
 
 # The test fakes of §24.4 (parley fake serve) for the e2e stack and local trials; never in the release image.
 FROM server AS server-fakes
-RUN CGO_ENABLED=0 go build -tags fakes -trimpath -ldflags "-s -w -X github.com/alternayte/parley/internal/app.Version=${VERSION}" -o /out/parley ./cmd/parley
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags fakes -trimpath -ldflags "-s -w -X github.com/alternayte/parley/internal/app.Version=${VERSION}" -o /out/parley ./cmd/parley
 
 FROM debian:bookworm-slim AS runtime
 # postgresql-client-17 (PGDG) gives parley backup and restore the pg_dump of the server's major version.
