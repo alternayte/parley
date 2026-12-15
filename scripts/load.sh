@@ -6,7 +6,8 @@
 #
 #   PARLEY_HCLOUD_TOKEN=... scripts/load.sh [scenario ...]     default: every scenario
 #
-# Scenarios: idle sockets records oracle dataset sends failover, and on request capacity (sends at lower rates).
+# Scenarios: idle sockets records oracle dataset sends failover, and on request capacity (sends at the rates in
+# PARLEY_LOAD_RATES, default 1000 1250 1500 1750).
 # One JSON line per check goes to
 # $PARLEY_REPORTS/load.jsonl. PARLEY_HCLOUD_LOCATION (default fsn1) and PARLEY_LOAD_KEEP=1 (keep the hosts, to
 # look at a failure; delete them with scripts/load.sh --down) change the run.
@@ -83,7 +84,8 @@ pg_pw=$(rnd) owner_pw=$(rnd) app_pw=$(rnd) qb_pw=$(rnd) deliver=$(rnd) qb_admin=
 master=$(head -c 32 /dev/urandom | base64) anchor=$(head -c 32 /dev/urandom | base64)
 rm -f "$work/id" "$work/id.pub"
 ssh-keygen -q -t ed25519 -N "" -C parley-load -f "$work/id"
-sshx() { ssh -i "$work/id" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ServerAliveInterval=30 "root@$1" "${@:2}"; }
+sshx() { ssh -i "$work/id" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ServerAliveInterval=30 \
+  -o ConnectTimeout=15 -o ConnectionAttempts=5 "root@$1" "${@:2}"; }
 
 echo "load: creating the network, the firewall and the hosts in $location" >&2
 key_id=$(hc POST /ssh_keys "$(jq -nc --arg k "$(cat "$work/id.pub")" '{name:"parley-load",public_key:$k,labels:{"parley-load":"run"}}')" | jq -r .ssh_key.id)
@@ -282,7 +284,7 @@ for scn in "${scenarios[@]}"; do
     capacity)
       # SCN-LOAD-003 at lower rates, on the same two nodes: the highest rate that passes is the measured capacity.
       [[ -n "${ids[node2]:-}" ]] || { create node2 ccx23; ready node2; start_node node2; }
-      for r in 1000 1250 1500 1750; do
+      for r in ${PARLEY_LOAD_RATES:-1000 1250 1500 1750}; do
         gen sends node node2 -- -rate "$r" -duration 2m | tee -a "$report"
       done
       ;;
