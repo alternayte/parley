@@ -54,6 +54,12 @@ if [[ "$mode" == --dry-run ]]; then
   export DOCKER_CONFIG="$work/docker"
   mkdir -p "$DOCKER_CONFIG"
   echo '{}' > "$DOCKER_CONFIG/config.json"
+  # Without a credsStore the CLI on macOS uses docker-credential-osxkeychain; this stub answers "not found", so every
+  # pull is anonymous and no keychain prompt can block the run.
+  mkdir -p "$work/bin"
+  printf '#!/bin/sh\ncase "$1" in get) echo "credentials not found in native keychain"; exit 1;; list) echo "{}";; esac\n' > "$work/bin/docker-credential-osxkeychain"
+  chmod +x "$work/bin/docker-credential-osxkeychain"
+  export PATH="$work/bin:$PATH"
   port=5555
   registry_ctr="parley-release-registry"
   docker rm -f "$registry_ctr" >/dev/null 2>&1 || true
