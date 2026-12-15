@@ -1,0 +1,48 @@
+# Release of a version tag (SCN-OPS-008): scripts/release.sh --push builds the parley and parley-ee images for
+# linux/amd64 and linux/arm64 with SBOMs, pushes them to ghcr.io, signs them keyless with cosign, and packs the npm
+# and NuGet packages. It publishes to npm when the secret NPM_TOKEN exists and to NuGet when NUGET_API_KEY exists.
+name: release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+  packages: write # push the images to ghcr.io
+  id-token: write # cosign keyless signing and npm provenance
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Release
+        env:
+          PARLEY_REGISTRY: ghcr.io/${{ github.repository_owner }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: scripts/release.sh "${GITHUB_REF_NAME}" --push
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-report
+          path: tmp/reports/release.jsonl

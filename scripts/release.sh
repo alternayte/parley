@@ -49,6 +49,11 @@ git rev-parse -q --verify "refs/tags/$tag" >/dev/null || { [[ "$mode" == --dry-r
 git worktree add --detach "$src" "$ref" >/dev/null
 
 if [[ "$mode" == --dry-run ]]; then
+  # A dry run needs no credentials: an empty Docker configuration keeps a desktop credential helper out of it.
+  if [[ -z "${DOCKER_HOST:-}" && -S "$HOME/.docker/run/docker.sock" ]]; then export DOCKER_HOST="unix://$HOME/.docker/run/docker.sock"; fi
+  export DOCKER_CONFIG="$work/docker"
+  mkdir -p "$DOCKER_CONFIG"
+  echo '{}' > "$DOCKER_CONFIG/config.json"
   port=5555
   registry_ctr="parley-release-registry"
   docker rm -f "$registry_ctr" >/dev/null 2>&1 || true
@@ -75,7 +80,7 @@ check() { # scn pass [extra json]
 cosign() {
   docker run --rm --network host -e COSIGN_PASSWORD -e COSIGN_YES=true \
     -e SIGSTORE_ID_TOKEN -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN \
-    -v "$work:/work" -v "${DOCKER_CONFIG:-$HOME/.docker}/config.json:/root/.docker/config.json:ro" \
+    -v "$work:/work" -v "${DOCKER_CONFIG:-$HOME/.docker}:/root/.docker:ro" \
     "$cosign_image" "$@"
 }
 if [[ "$mode" == --dry-run ]]; then
