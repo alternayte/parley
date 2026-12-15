@@ -136,7 +136,7 @@ func failover(ctx context.Context, e *env, args []string) error {
 	time.Sleep(15 * time.Second)
 	wg.Wait()
 	closeAll(socks)
-	_, _, lost, missing := d.result()
+	_, _, lost, missing, _ := d.result()
 	var worst time.Duration
 	for _, r := range resync {
 		worst = max(worst, r)

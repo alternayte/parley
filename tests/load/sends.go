@@ -82,18 +82,31 @@ func cidPath(cid string) string {
 	return cid
 }
 
-// result counts lost and extra deliveries and splits the latencies by same node and other node.
-func (d *delivery) result() (same, cross []time.Duration, lost, missingMsgs int) {
+// result counts lost and extra deliveries and splits the latencies by same node and other node. byWindow is the p95
+// of every delivery, in ms, by 10 s window of send time: it tells a slow start from delays all through the run.
+func (d *delivery) result() (same, cross []time.Duration, lost, missingMsgs int, byWindow []float64) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	var s, c samples
+	var first time.Time
+	for _, snd := range d.sent {
+		if first.IsZero() || snd.at.Before(first) {
+			first = snd.at
+		}
+	}
+	var windows []samples
 	for id, snd := range d.sent {
+		w := int(snd.at.Sub(first) / (10 * time.Second))
+		for len(windows) <= w {
+			windows = append(windows, samples{})
+		}
 		got := d.got[id]
 		if want := snd.members - 1; len(got) < want {
 			lost += want - len(got)
 			missingMsgs++
 		}
 		for _, r := range got {
+			windows[w].add(r.at.Sub(snd.at))
 			if r.node == snd.node {
 				s.add(r.at.Sub(snd.at))
 			} else {
@@ -101,7 +114,10 @@ func (d *delivery) result() (same, cross []time.Duration, lost, missingMsgs int)
 			}
 		}
 	}
-	return s.sorted(), c.sorted(), lost, missingMsgs
+	for i := range windows {
+		byWindow = append(byWindow, pct(windows[i].sorted(), 95))
+	}
+	return s.sorted(), c.sorted(), lost, missingMsgs, byWindow
 }
 
 // sends runs SCN-LOAD-003 (NFR-004): standard channels of 6 members (5 recipients), -rate sends per second for
@@ -149,9 +165,9 @@ func sends(ctx context.Context, e *env, args []string) error {
 		d.send(ctx, e, u%len(e.nodes), cids[ch], users[u], *members, fmt.Sprintf("load %d", n))
 	})
 	time.Sleep(15 * time.Second) // drain
-	same, cross, lost, missing := d.result()
+	same, cross, lost, missing, byWindow := d.result()
 	fields := map[string]any{"rate": *rate, "duration_s": dur.Seconds(), "nodes": len(e.nodes), "sends": n,
-		"send_errors": d.sendErrs.Load(), "lost_deliveries": lost, "messages_with_loss": missing, "duplicates": d.dups.Load()}
+		"send_errors": d.sendErrs.Load(), "p95_by_10s_ms": byWindow, "lost_deliveries": lost, "messages_with_loss": missing, "duplicates": d.dups.Load()}
 	if v := d.firstErr.Load(); v != nil {
 		fields["first_error"] = v
 	}
