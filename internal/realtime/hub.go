@@ -54,6 +54,10 @@ type Hub struct {
 	NodeID uuid.UUID
 	// Relay sends typing frames to every node; nil turns typing off.
 	Relay *Relay
+	// OnFrames counts the frames queued to sockets, and OnLag gets the age of the newest event of each delivered
+	// batch (the metrics parley_events_sent_total and parley_fanout_lag_seconds). Either may be nil.
+	OnFrames func(n int)
+	OnLag    func(time.Duration)
 
 	typing   typingState
 	presence presenceState
@@ -96,6 +100,9 @@ func (h *Hub) Run(ctx context.Context) error {
 			h.Broadcast(ResyncRequired{Type: "resync.required", Reason: "event_source_outage"})
 		}
 		h.dispatchAll(ctx, rows)
+		if h.OnLag != nil && len(rows) > 0 {
+			h.OnLag(time.Since(rows[len(rows)-1].CreatedAt))
+		}
 	}
 }
 
@@ -280,9 +287,14 @@ func (h *Hub) localUsers(app uuid.UUID) []ids.UserID {
 
 func (h *Hub) deliver(app uuid.UUID, user ids.UserID, frame []byte) {
 	h.mu.RLock()
-	defer h.mu.RUnlock()
+	n := 0
 	for s := range h.sockets[userKey{app, user}] {
 		s.send(frame)
+		n++
+	}
+	h.mu.RUnlock()
+	if h.OnFrames != nil && n > 0 {
+		h.OnFrames(n)
 	}
 }
 

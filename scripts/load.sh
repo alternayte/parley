@@ -145,11 +145,12 @@ scp_ "$work/queuebox.yml" "root@${pub[db]}:/root/queuebox.yml"
 sshx "${pub[db]}" "set -e; docker run -d --name postgres --network host --shm-size 2g -e POSTGRES_DB=parley -e POSTGRES_PASSWORD=$pg_pw \
   -v pgdata:/var/lib/postgresql/data postgres:17-bookworm -c max_connections=600 -c shared_buffers=8GB \
   -c effective_cache_size=24GB -c work_mem=16MB -c maintenance_work_mem=1GB -c max_wal_size=8GB -c random_page_cost=1.1 \
-  -c effective_io_concurrency=200 >/dev/null
+  -c effective_io_concurrency=200 -c shared_preload_libraries=pg_stat_statements -c pg_stat_statements.max=2000 >/dev/null
   # On a new volume the image starts a temporary server for its setup, stops it and starts the real one: wait for the
   # second ready line, so roles.sql does not meet the restart.
   until [ \"\$(docker logs postgres 2>&1 | grep -c 'ready to accept connections')\" -ge 2 ] &&
     docker exec postgres pg_isready -U postgres -d parley >/dev/null 2>&1; do sleep 1; done
+  docker exec postgres psql -U postgres -d parley -qc 'CREATE EXTENSION IF NOT EXISTS pg_stat_statements'
   docker exec -i postgres psql -U postgres -d parley -q -v ON_ERROR_STOP=1 -v owner_password=$owner_pw \
     -v app_password=$app_pw -v queuebox_password=$qb_pw < /root/roles.sql
   docker run -d --name queuebox --network host -v /root/queuebox.yml:/etc/queuebox/queuebox.yml:ro \
@@ -199,7 +200,14 @@ gen() { # scenario nodes... -- args
   sshx "${pub[gen]}" "ulimit -n 1048576; /root/load $scn -nodes $(nodes_of "${roles[@]}") -api-key $app_key -secret $app_secret \
     -app $app_id -admin-token $app_token -profile '$profile' $*" || rc=$?
   for r in "${watched[@]}"; do cpu_stop "$r" "$scn"; done
+  pg_top "$scn"
   return $rc
+}
+# The statements that took the most database time in a scenario, to pg-<scenario>.txt beside the report; then reset.
+pg_top() { # scenario
+  sshx "${pub[db]}" "docker exec postgres psql -U postgres -d parley -P pager=off -c \"SELECT round(total_exec_time) AS ms,
+    calls, round((total_exec_time / calls)::numeric, 3) AS ms_per_call, rows, left(regexp_replace(query, '\\s+', ' ', 'g'), 160) AS query
+    FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 25\" -c 'SELECT pg_stat_statements_reset()'" > "$reports/pg-$1.txt" 2>&1 || true
 }
 # Host CPU while a scenario runs, every 5 s from /proc/stat, so a report shows which host was the limit. The lines go
 # to hosts.jsonl beside the report.

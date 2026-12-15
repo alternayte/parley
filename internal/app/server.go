@@ -171,7 +171,8 @@ func New(ctx context.Context, cfg Config, log *slog.Logger) (_ *Server, retErr e
 	s.Enricher = enrichment.New(d, guard(), log)
 	s.Enricher.Store, s.Enricher.Tools, s.Enricher.Keys = store, &s.Tools, keys
 	s.Relay = &realtime.Relay{DSN: dsn, Log: log}
-	s.Hub = &realtime.Hub{DB: rt, Keys: s.Keys, Auth: s.Auth, Source: s.Tailer, Tailer: s.Tailer, Log: log, NodeID: node, Relay: s.Relay}
+	s.Hub = &realtime.Hub{OnFrames: func(n int) { metrics.EventsSent.Add(float64(n)) },
+		OnLag: func(d time.Duration) { metrics.FanoutLag.Set(d.Seconds()) }, DB: rt, Keys: s.Keys, Auth: s.Auth, Source: s.Tailer, Tailer: s.Tailer, Log: log, NodeID: node, Relay: s.Relay}
 	s.Listener.OnRelay = s.Hub.HandleRelay
 	s.Dispatcher = &delivery.Dispatcher{DB: d, Keys: s.Keys, Log: log, Wake: s.Listener.Subscribe(), Trace: tp}
 	s.Deliverer = &delivery.Deliverer{DB: d, Keys: s.Keys, Guard: guard(),
