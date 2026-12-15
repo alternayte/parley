@@ -935,8 +935,11 @@ func (ls *leakSuite) captureEmail(t *testing.T) *testkit.Mailpit {
 func (ls *leakSuite) sendDigests(t *testing.T) {
 	conn := dbtest.Conn(t, ls.DBT.AdminDSN)
 	ctx := context.Background()
-	if _, err := conn.Exec(ctx, `UPDATE parley.digest_state SET pending_since = pending_since - interval '2 hours'
-		WHERE pending_since IS NOT NULL`); err != nil {
+	// The rows lock in (app, user) order, the order of MarkPending, so a delivery still in flight cannot deadlock.
+	if _, err := conn.Exec(ctx, `WITH due AS (SELECT app_id, user_id FROM parley.digest_state
+		WHERE pending_since IS NOT NULL ORDER BY app_id, user_id FOR UPDATE)
+		UPDATE parley.digest_state d SET pending_since = pending_since - interval '2 hours' FROM due
+		WHERE d.app_id = due.app_id AND d.user_id = due.user_id`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ls.N.S.SendDigests(ctx, ls.Acme.ID()); err != nil {

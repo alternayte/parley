@@ -23,7 +23,8 @@ func rawIDs(list []ids.UserID) []string {
 }
 
 // MarkPending records that a message reached users while none of their sockets was open. It keeps the oldest
-// time, and skips users without an email address.
+// time, and skips users without an email address. It writes the rows in user ID order: two deliveries whose
+// recipients overlap then take the row locks in the same order and cannot deadlock.
 func MarkPending(ctx context.Context, appID uuid.UUID, list []ids.UserID, at time.Time) error {
 	if len(list) == 0 {
 		return nil
@@ -31,6 +32,7 @@ func MarkPending(ctx context.Context, appID uuid.UUID, list []ids.UserID, at tim
 	_, err := drel.MustFromContext(ctx).Exec(ctx, `
 		INSERT INTO digest_state (app_id, user_id, pending_since)
 		SELECT $1, u.id, $3 FROM users u WHERE u.app_id = $1 AND u.id = ANY($2) AND u.email IS NOT NULL AND u.email <> ''
+		ORDER BY u.id
 		ON CONFLICT (app_id, user_id) DO UPDATE SET pending_since = coalesce(digest_state.pending_since, EXCLUDED.pending_since)`,
 		appID, rawIDs(list), at)
 	if err != nil {
