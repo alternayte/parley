@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -50,9 +51,11 @@ var Version = "dev"
 
 // Server is one Parley node.
 type Server struct {
-	Config     Config
-	Log        *slog.Logger
-	DB         *db.DB
+	Config Config
+	Log    *slog.Logger
+	DB     *db.DB
+	// Realtime is the pool of the event tailer and the socket hub (db.RealtimePoolSize).
+	Realtime   *db.DB
 	Keys       *apps.Keyring
 	Apps       *apps.Service
 	Auth       *auth.Authenticator
@@ -123,6 +126,16 @@ func New(ctx context.Context, cfg Config, log *slog.Logger) (_ *Server, retErr e
 	if err != nil {
 		return nil, err
 	}
+	rt, err := db.Open(ctx, cfg.DatabaseURL, append(slices.Clone(dbOpts), drel.WithMaxConns(db.RealtimePoolSize()))...)
+	if err != nil {
+		d.Close()
+		return nil, err
+	}
+	defer func() {
+		if retErr != nil {
+			rt.Close()
+		}
+	}()
 	dsn, _ := db.WithSchema(cfg.DatabaseURL)
 	accounts, err := dashboard.Open(ctx, dashboard.Options{DSN: dsn, PublicURL: cfg.PublicURL, Log: log})
 	if err != nil {
@@ -153,11 +166,12 @@ func New(ctx context.Context, cfg Config, log *slog.Logger) (_ *Server, retErr e
 	s.Listener = &realtime.Listener{DSN: dsn, Log: log}
 	s.Waker = &realtime.Waker{DSN: dsn, Log: log}
 	d.OnEventCommit(s.Waker.Poke)
-	s.Tailer = &realtime.Tailer{DB: d, Wake: s.Listener.Subscribe(), Log: log}
+	s.Realtime = rt
+	s.Tailer = &realtime.Tailer{DB: rt, Wake: s.Listener.Subscribe(), Log: log}
 	s.Enricher = enrichment.New(d, guard(), log)
 	s.Enricher.Store, s.Enricher.Tools, s.Enricher.Keys = store, &s.Tools, keys
 	s.Relay = &realtime.Relay{DSN: dsn, Log: log}
-	s.Hub = &realtime.Hub{DB: d, Keys: s.Keys, Auth: s.Auth, Source: s.Tailer, Tailer: s.Tailer, Log: log, NodeID: node, Relay: s.Relay}
+	s.Hub = &realtime.Hub{DB: rt, Keys: s.Keys, Auth: s.Auth, Source: s.Tailer, Tailer: s.Tailer, Log: log, NodeID: node, Relay: s.Relay}
 	s.Listener.OnRelay = s.Hub.HandleRelay
 	s.Dispatcher = &delivery.Dispatcher{DB: d, Keys: s.Keys, Log: log, Wake: s.Listener.Subscribe(), Trace: tp}
 	s.Deliverer = &delivery.Deliverer{DB: d, Keys: s.Keys, Guard: guard(),
@@ -306,6 +320,9 @@ func (s *Server) Close() {
 	}
 	if s.DB != nil {
 		s.DB.Close()
+	}
+	if s.Realtime != nil {
+		s.Realtime.Close()
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

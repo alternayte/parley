@@ -60,14 +60,22 @@ func WithSearchPath(dsn, schema string) (string, error) {
 	return u.String(), nil
 }
 
-// PoolSize is the connection pool size of a node: 4 connections per CPU and at least 16. The pgx default of one per
-// CPU (at least 4) caps a 4-vCPU node near 800 sends per second, because each send holds a connection for its
-// transaction. A pool_max_conns parameter in the URL wins; then PoolSize returns 0.
+// PoolSize is the size of a node's main connection pool (API requests and background work): 8 connections per CPU,
+// at least 16 and at most 64. A send holds its connection for the round trips of its transaction, not for CPU work,
+// so a 4-vCPU node with the pgx default of one connection per CPU (at least 4) stops near 800 sends per second. A
+// pool_max_conns parameter in the URL wins; then PoolSize returns 0.
 func PoolSize(dsn string) int {
 	if u, err := url.Parse(dsn); err == nil && u.Query().Has("pool_max_conns") {
 		return 0
 	}
-	return max(16, 4*runtime.GOMAXPROCS(0))
+	return min(64, max(16, 8*runtime.GOMAXPROCS(0)))
+}
+
+// RealtimePoolSize is the size of the pool that only the event tailer and the socket hub use: one connection per
+// dispatch worker (2 per CPU) and two for the tailer. With its own pool, the delivery of events never waits behind
+// API requests for a connection.
+func RealtimePoolSize() int {
+	return 2*runtime.GOMAXPROCS(0) + 2
 }
 
 // Open opens an engine on dsn with search_path set to the Parley schema.

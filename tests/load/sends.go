@@ -16,6 +16,7 @@ type delivery struct {
 	got      map[string]map[string]recvd // message ID → recipient → first frame
 	dups     atomic.Int64
 	sendErrs atomic.Int64
+	sendTook samples // the time of each send request, so a report tells slow sends from slow delivery
 	firstErr atomic.Value
 }
 
@@ -66,6 +67,7 @@ func (d *delivery) send(ctx context.Context, e *env, node int, cid, sender strin
 		d.firstErr.CompareAndSwap(nil, err.Error())
 		return
 	}
+	d.sendTook.add(time.Since(start))
 	d.mu.Lock()
 	d.sent[out.ID] = sent{at: start, node: node, sender: sender, members: members}
 	d.mu.Unlock()
@@ -148,6 +150,9 @@ func sends(ctx context.Context, e *env, args []string) error {
 		"send_errors": d.sendErrs.Load(), "lost_deliveries": lost, "messages_with_loss": missing, "duplicates": d.dups.Load()}
 	if v := d.firstErr.Load(); v != nil {
 		fields["first_error"] = v
+	}
+	for k, v := range summary("send_", d.sendTook.sorted()) {
+		fields[k] = v
 	}
 	for k, v := range summary("same_node_", same) {
 		fields[k] = v

@@ -47,6 +47,9 @@ services:
 
   postgres:
     image: postgres:17-bookworm
+    # Two nodes (up to 64 connections for requests and 2 per CPU plus 2 for events, each), their dashboard pools and
+    # QueueBox (40) need more than the default 100.
+    command: ["postgres", "-c", "max_connections=300"]
     depends_on:
       secrets:
         condition: service_completed_successfully

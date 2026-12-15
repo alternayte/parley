@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"runtime"
 	"slices"
 	"sync"
 	"time"
@@ -94,12 +95,66 @@ func (h *Hub) Run(ctx context.Context) error {
 		if h.Tailer != nil && h.Tailer.TakeOutage() > 5*time.Second {
 			h.Broadcast(ResyncRequired{Type: "resync.required", Reason: "event_source_outage"})
 		}
-		for _, r := range rows {
-			if err := h.dispatch(ctx, r); err != nil && ctx.Err() == nil {
-				h.log().Error("hub dispatch failed", "event_id", r.ID, "kind", r.Kind, "error", err)
-			}
+		h.dispatchAll(ctx, rows)
+	}
+}
+
+// dispatchAll sends a batch of events. Ordering is per channel (each channel event carries its seq, D-08), so the
+// events of different channels render in parallel, and the events of one channel go out in log order. An event
+// without a channel is a barrier: the events before it finish first, and the events after it wait. Every event of the
+// batch is handled when dispatchAll returns, so the tailer's delivered cursor stays exact.
+func (h *Hub) dispatchAll(ctx context.Context, rows []events.Row) {
+	workers := 2 * runtime.GOMAXPROCS(0)
+	one := func(r events.Row) {
+		if err := h.dispatch(ctx, r); err != nil && ctx.Err() == nil {
+			h.log().Error("hub dispatch failed", "event_id", r.ID, "kind", r.Kind, "error", err)
 		}
 	}
+	flush := func(segment []events.Row) {
+		if len(segment) == 0 {
+			return
+		}
+		var order []channelKey
+		lanes := map[channelKey][]events.Row{}
+		for _, r := range segment {
+			k := channelKey{r.AppID, r.CID}
+			if _, ok := lanes[k]; !ok {
+				order = append(order, k)
+			}
+			lanes[k] = append(lanes[k], r)
+		}
+		if len(order) == 1 {
+			for _, r := range lanes[order[0]] {
+				one(r)
+			}
+			return
+		}
+		var wg sync.WaitGroup
+		next := make(chan []events.Row)
+		for range min(workers, len(order)) {
+			wg.Go(func() {
+				for lane := range next {
+					for _, r := range lane {
+						one(r)
+					}
+				}
+			})
+		}
+		for _, k := range order {
+			next <- lanes[k]
+		}
+		close(next)
+		wg.Wait()
+	}
+	start := 0
+	for i, r := range rows {
+		if r.CID == "" {
+			flush(rows[start:i])
+			one(r)
+			start = i + 1
+		}
+	}
+	flush(rows[start:])
 }
 
 // Broadcast sends one frame to every socket of this node.

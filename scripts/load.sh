@@ -59,6 +59,7 @@ if [[ "${1:-}" == --down ]]; then down; exit 0; fi
 scenarios=("$@")
 [[ ${#scenarios[@]} -gt 0 ]] || scenarios=(idle sockets records oracle dataset sends failover)
 : > "$report"
+: > "$reports/hosts.jsonl"
 trap '[[ -n "${PARLEY_LOAD_KEEP:-}" ]] || down' EXIT
 
 # Build: the image and the load generator for linux/amd64. The build pulls only public images: an empty Docker
@@ -189,8 +190,37 @@ gen() { # scenario nodes... -- args
   while [[ $# -gt 0 && "$1" != -- ]]; do roles+=("$1"); shift; done
   shift
   new_app "load-$scn"
+  local r watched=("${roles[@]}" db gen)
+  for r in "${watched[@]}"; do cpu_start "$r"; done
+  local rc=0
   sshx "${pub[gen]}" "ulimit -n 1048576; /root/load $scn -nodes $(nodes_of "${roles[@]}") -api-key $app_key -secret $app_secret \
-    -app $app_id -admin-token $app_token -profile '$profile' $*"
+    -app $app_id -admin-token $app_token -profile '$profile' $*" || rc=$?
+  for r in "${watched[@]}"; do cpu_stop "$r" "$scn"; done
+  return $rc
+}
+# Host CPU while a scenario runs, every 5 s from /proc/stat, so a report shows which host was the limit. The lines go
+# to hosts.jsonl beside the report.
+cpu_start() { # role
+  sshx "${pub[$1]}" 'cat > /root/cpu.sh && rm -f /root/cpu.txt && (nohup sh /root/cpu.sh >/dev/null 2>&1 & echo $! > /root/cpu.pid)' <<'SH'
+# Busy % of the whole host over each 5 s: 100 - (idle + iowait) / total, from the first line of /proc/stat.
+read -r _ u n s i w q sq st _ < /proc/stat
+while sleep 5; do
+  read -r _ u2 n2 s2 i2 w2 q2 sq2 st2 _ < /proc/stat
+  total=$(( (u2+n2+s2+i2+w2+q2+sq2+st2) - (u+n+s+i+w+q+sq+st) ))
+  idle=$(( (i2+w2) - (i+w) ))
+  # On a node host the second column is the fan-out lag in ms (parley_fanout_lag_seconds).
+  lag=$(curl -fsS -m 2 http://127.0.0.1:8080/metrics 2>/dev/null | awk '/^parley_fanout_lag_seconds /{printf "%d", $2*1000}')
+  [ "$total" -gt 0 ] && echo "$(( 100 - 100 * idle / total )) ${lag:--1}" >> /root/cpu.txt
+  u=$u2 n=$n2 s=$s2 i=$i2 w=$w2 q=$q2 sq=$sq2 st=$st2
+done
+SH
+}
+cpu_stop() { # role scenario
+  local out avg p95 mx lag
+  out=$(sshx "${pub[$1]}" 'kill "$(cat /root/cpu.pid)" 2>/dev/null; sort -n /root/cpu.txt 2>/dev/null |
+    awk '"'"'{a[NR]=$1; s+=$1; if ($2>l) l=$2} END {if (NR) {k=int(NR*0.95); if (k<1) k=1; printf "%.0f %d %d %d", s/NR, a[k], a[NR], l}}'"'"'')
+  read -r avg p95 mx lag <<<"$out"
+  echo "{\"scn\":\"$2\",\"role\":\"$1\",\"cpu_avg_pct\":${avg:-0},\"cpu_p95_pct\":${p95:-0},\"cpu_max_pct\":${mx:-0},\"fanout_lag_max_ms\":${lag:-0}}" | tee -a "$reports/hosts.jsonl" >&2
 }
 # Process sampling on a node host: the largest RSS (MB) and the average CPU of the parley process in % of the host.
 sample() { # role seconds
