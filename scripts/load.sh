@@ -207,12 +207,14 @@ gen() { # scenario nodes... -- args
   return $rc
 }
 # The statements that took the most database time in a scenario, to pg-<scenario>.txt beside the report; then reset.
-# The plans of a sample of statements slower than 20 ms (auto_explain) go to plans-<scenario>.txt.
+# The plans of a sample of statements slower than 20 ms (auto_explain) go to plans-<scenario>.txt. Then ANALYZE: the
+# next scenario runs on tables with statistics, as a running instance does. A table that a scenario fills from empty
+# has none, and the planner then scans every row of the app for a lookup by ID.
 pg_top() { # scenario since
   sshx "${pub[db]}" "docker logs --since $2 postgres 2>&1 | grep -A30 'LOG:  duration:' | head -3000" > "$reports/plans-$1.txt" 2>&1 || true
   sshx "${pub[db]}" "docker exec postgres psql -U postgres -d parley -P pager=off -c \"SELECT round(total_exec_time) AS ms,
     calls, round((total_exec_time / calls)::numeric, 3) AS ms_per_call, rows, left(regexp_replace(query, '\\s+', ' ', 'g'), 160) AS query
-    FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 25\" -c 'SELECT pg_stat_statements_reset()'" > "$reports/pg-$1.txt" 2>&1 || true
+    FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 25\" -c 'SELECT pg_stat_statements_reset()' -c 'ANALYZE'" > "$reports/pg-$1.txt" 2>&1 || true
 }
 # Host CPU while a scenario runs, every 5 s from /proc/stat, so a report shows which host was the limit. The lines go
 # to hosts.jsonl beside the report.
