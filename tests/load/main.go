@@ -15,6 +15,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"os"
@@ -308,10 +309,11 @@ type sock struct {
 }
 
 type frame struct {
-	Type    string `json:"type"`
-	Cursor  string `json:"cursor"`
-	CID     string `json:"cid"`
-	Message *struct {
+	Type       string `json:"type"`
+	Cursor     string `json:"cursor"`
+	HeartbeatS int    `json:"heartbeat_s"`
+	CID        string `json:"cid"`
+	Message    *struct {
 		ID   string `json:"id"`
 		CID  string `json:"cid"`
 		User struct {
@@ -346,12 +348,12 @@ func (e *env) dial(ctx context.Context, user string, node int, onFrame func(*soc
 	}
 	s := &sock{user: user, node: node, conn: conn, cursor: ok.Cursor, closed: make(chan struct{})}
 	go s.read(onFrame)
+	go s.ping(time.Duration(max(5, ok.HeartbeatS)) * time.Second)
 	return s, nil
 }
 
 func (s *sock) read(onFrame func(*sock, *frame, time.Time)) {
 	defer close(s.closed)
-	pong := []byte(`{"type":"health.check"}`)
 	for {
 		_, raw, err := s.conn.Read(context.Background())
 		if err != nil {
@@ -363,14 +365,30 @@ func (s *sock) read(onFrame func(*sock, *frame, time.Time)) {
 			continue
 		}
 		if f.Type == "health.check" {
-			wctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			_ = s.conn.Write(wctx, websocket.MessageText, pong)
-			cancel()
 			continue
 		}
 		if onFrame != nil {
 			onFrame(s, &f, at)
 		}
+	}
+}
+
+// ping sends the client heartbeat, as the SDK does: a ping every heartbeat_s; the server closes a socket that sends
+// no frame for 60 s. The first ping comes at a random point of the period, so the pings of many sockets spread out.
+func (s *sock) ping(every time.Duration) {
+	frame := []byte(`{"type":"ping"}`)
+	t := time.NewTimer(time.Duration(rand.Int64N(int64(every))))
+	defer t.Stop()
+	for {
+		select {
+		case <-s.closed:
+			return
+		case <-t.C:
+		}
+		wctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		_ = s.conn.Write(wctx, websocket.MessageText, frame)
+		cancel()
+		t.Reset(every)
 	}
 }
 

@@ -404,34 +404,91 @@ func maskedFrame(payload []byte) []byte {
 // readCloseCode reads server frames until a close frame and returns its code.
 func readCloseCode(r *bufio.Reader) (int, error) {
 	for {
-		var h [2]byte
-		if _, err := io.ReadFull(r, h[:]); err != nil {
+		op, body, err := readServerFrame(r)
+		if err != nil {
 			return 0, err
 		}
-		n := int64(h[1] & 0x7f)
-		switch n {
-		case 126:
-			var b [2]byte
-			if _, err := io.ReadFull(r, b[:]); err != nil {
-				return 0, err
-			}
-			n = int64(binary.BigEndian.Uint16(b[:]))
-		case 127:
-			var b [8]byte
-			if _, err := io.ReadFull(r, b[:]); err != nil {
-				return 0, err
-			}
-			n = int64(binary.BigEndian.Uint64(b[:]))
-		}
-		body := make([]byte, n)
-		if _, err := io.ReadFull(r, body); err != nil {
-			return 0, err
-		}
-		if h[0]&0x0f == 8 {
+		if op == 8 {
 			if len(body) < 2 {
 				return 1005, nil
 			}
 			return int(binary.BigEndian.Uint16(body)), nil
+		}
+	}
+}
+
+// readServerFrame reads one unmasked server frame and returns its opcode and payload.
+func readServerFrame(r *bufio.Reader) (byte, []byte, error) {
+	var h [2]byte
+	if _, err := io.ReadFull(r, h[:]); err != nil {
+		return 0, nil, err
+	}
+	n := int64(h[1] & 0x7f)
+	switch n {
+	case 126:
+		var b [2]byte
+		if _, err := io.ReadFull(r, b[:]); err != nil {
+			return 0, nil, err
+		}
+		n = int64(binary.BigEndian.Uint16(b[:]))
+	case 127:
+		var b [8]byte
+		if _, err := io.ReadFull(r, b[:]); err != nil {
+			return 0, nil, err
+		}
+		n = int64(binary.BigEndian.Uint64(b[:]))
+	}
+	body := make([]byte, n)
+	if _, err := io.ReadFull(r, body); err != nil {
+		return 0, nil, err
+	}
+	return h[0] & 0x0f, body, nil
+}
+
+// A client may send its first frames in the same packet as the upgrade request. The node then holds them in the
+// buffer that net/http read ahead, and must hand them to the socket intact and in order.
+func TestSCN_RT_001_FramesWithTheUpgrade(t *testing.T) {
+	t.Parallel()
+	f := testkit.NewFixture(t)
+	n := startNode(t, f.Env, "api", nil)
+	u, _ := url.Parse(n.URL)
+	conn, err := net.Dial("tcp", u.Host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	tok, _ := auth.SignUserToken(f.Acme.Secret, testkit.ID("ana"), time.Hour, time.Now())
+	authFrame, _ := json.Marshal(map[string]string{"type": "auth", "api_key": f.Acme.APIKey, "token": tok})
+	req := fmt.Sprintf("GET /v1/connect HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"+
+		"Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: parley.v1\r\n\r\n", u.Host)
+	one := append([]byte(req), maskedFrame(authFrame)...)
+	one = append(one, maskedFrame([]byte(`{"type":"ping"}`))...)
+	if _, err := conn.Write(one); err != nil {
+		t.Fatal(err)
+	}
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	br := bufio.NewReader(conn)
+	status, err := br.ReadString('\n')
+	if err != nil || !strings.Contains(status, " 101 ") {
+		t.Fatalf("upgrade: %q %v", status, err)
+	}
+	for {
+		line, err := br.ReadString('\n')
+		if err != nil {
+			t.Fatal(err)
+		}
+		if line == "\r\n" {
+			break
+		}
+	}
+	for _, want := range []string{"connection.ok", "health.check"} {
+		op, body, err := readServerFrame(br)
+		if err != nil {
+			t.Fatalf("waiting for %s: %v", want, err)
+		}
+		var fr map[string]any
+		if op != 1 || json.Unmarshal(body, &fr) != nil || fr["type"] != want {
+			t.Fatalf("frame %d %s, want %s", op, body, want)
 		}
 	}
 }

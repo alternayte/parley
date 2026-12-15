@@ -28,6 +28,7 @@ func sockets(ctx context.Context, e *env, args []string) error {
 	e.nodes = e.nodes[:1]
 	start := time.Now()
 	var failed atomic.Int64
+	var firstErr atomic.Value
 	var open []*sock
 	// A failed handshake is counted, not fatal: the report shows how many of n held.
 	out := make([]*sock, len(users))
@@ -39,6 +40,7 @@ func sockets(ctx context.Context, e *env, args []string) error {
 		s, err := e.dial(ctx, users[i], 0, nil)
 		if err != nil {
 			failed.Add(1)
+			firstErr.CompareAndSwap(nil, err.Error())
 			return nil
 		}
 		out[i] = s
@@ -60,8 +62,12 @@ func sockets(ctx context.Context, e *env, args []string) error {
 			alive++
 		}
 	}
-	e.report("SCN-LOAD-002-sockets", alive == *n, map[string]any{"sockets": *n, "opened": len(open), "failed": failed.Load(),
-		"alive_after_hold": alive, "hold_s": hold.Seconds(), "open_s": opened.Seconds()})
+	fields := map[string]any{"sockets": *n, "opened": len(open), "failed": failed.Load(),
+		"alive_after_hold": alive, "hold_s": hold.Seconds(), "open_s": opened.Seconds()}
+	if v := firstErr.Load(); v != nil {
+		fields["first_error"] = v
+	}
+	e.report("SCN-LOAD-002-sockets", alive == *n, fields)
 	for _, s := range open {
 		_ = s.conn.CloseNow()
 	}

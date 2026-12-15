@@ -116,6 +116,9 @@ func New(ctx context.Context, cfg Config, log *slog.Logger) (_ *Server, retErr e
 	if tp != nil {
 		dbOpts = append(dbOpts, drel.WithTracer(tp.Drel()))
 	}
+	if n := db.PoolSize(cfg.DatabaseURL); n > 0 {
+		dbOpts = append(dbOpts, drel.WithMaxConns(n))
+	}
 	d, err := db.Open(ctx, cfg.DatabaseURL, dbOpts...)
 	if err != nil {
 		return nil, err

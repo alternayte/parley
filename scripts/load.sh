@@ -22,8 +22,16 @@ report="$reports/load.jsonl"
 label="parley-load=run"
 profile="hetzner-$location node:ccx23 db:ccx33 gen:ccx23"
 
-hc() { # method path [json]
-  curl -fsS -X "$1" "$api$2" -H "Authorization: Bearer $token" -H "Content-Type: application/json" ${3:+-d "$3"}
+hc() { # method path [json]: prints the answer; on an HTTP error prints Hetzner's error to stderr and fails
+  local out code
+  out=$(curl -sS -w '\n%{http_code}' -X "$1" "$api$2" -H "Authorization: Bearer $token" -H "Content-Type: application/json" ${3:+-d "$3"})
+  code=${out##*$'\n'}
+  out=${out%$'\n'*}
+  if [[ "$code" -ge 300 ]]; then
+    echo "load: $1 $2: $code $(jq -c '.error // .' <<<"$out" 2>/dev/null || echo "$out")" >&2
+    return 1
+  fi
+  printf '%s' "$out"
 }
 
 down() {

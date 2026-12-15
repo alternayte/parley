@@ -154,6 +154,46 @@ func Load(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, ch *channels
 	return &Set{keys: keys, AppID: appID, View: view, Profiles: profiles}, nil
 }
 
+// LoadMany loads the sets of many channels with one profile query for the people of all of them. Each set has its
+// own channel view; the profiles are shared, and a set resolves only the people that its caller asks for.
+func LoadMany(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, chans []*channels.Channel, people []ids.UserID) (map[string]*Set, error) {
+	slices.Sort(people)
+	people = slices.Compact(people)
+	profiles, err := channels.Profiles(ctx, appID, people)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]*Set, len(chans))
+	for _, ch := range chans {
+		view, err := channels.View(ctx, keys, ch)
+		if err != nil {
+			return nil, err
+		}
+		out[string(ch.CID())] = &Set{keys: keys, AppID: appID, View: view, Profiles: profiles}
+	}
+	return out, nil
+}
+
+// LoadMessagesMany is LoadMessages for the messages of many sets at once: the reactions and uploads load in one pass
+// and every set gets them.
+func LoadMessagesMany(ctx context.Context, sets map[string]*Set, list []*messages.Message, viewers ...ids.UserID) error {
+	var loader *Set
+	for _, s := range sets {
+		loader = &Set{keys: s.keys, AppID: s.AppID}
+		break
+	}
+	if loader == nil || len(list) == 0 {
+		return nil
+	}
+	if err := loader.LoadMessages(ctx, list, viewers...); err != nil {
+		return err
+	}
+	for _, s := range sets {
+		s.Reacts, s.Uploads = loader.Reacts, loader.Uploads
+	}
+	return nil
+}
+
 // People returns the user IDs that messages refer to.
 func People(list ...*messages.Message) []ids.UserID {
 	var out []ids.UserID
@@ -448,6 +488,14 @@ func Filter(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, ch *channe
 	blocks, err := users.LoadBlocks(ctx, appID, []ids.UserID{v.UserID}, nil)
 	if err != nil {
 		return nil, err
+	}
+	return FilterWith(ctx, keys, appID, ch, v, blocks)
+}
+
+// FilterWith is Filter with the viewer's blocks already loaded, for a caller that renders many channels.
+func FilterWith(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, ch *channels.Channel, v Viewer, blocks users.Blocks) (func(*messages.Message) bool, error) {
+	if v.backend() {
+		return nil, nil
 	}
 	blocked := blocks.Of(v.UserID)
 	if len(blocked) == 0 && ch.PolicyVersionID == nil {

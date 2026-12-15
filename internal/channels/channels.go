@@ -368,6 +368,48 @@ func ListMembers(ctx context.Context, appID uuid.UUID, cid ids.CID, limit int) (
 	return list, nil
 }
 
+// ListMembersMany returns the active members of each channel among cids in join order, at most limit per channel
+// (0 = all), in one query.
+func ListMembersMany(ctx context.Context, appID uuid.UUID, cids []string, limit int) (map[string][]*Member, error) {
+	out := map[string][]*Member{}
+	if len(cids) == 0 {
+		return out, nil
+	}
+	cond := drel.And(Members.AppID.Eq(appID), Members.CID.In(cids...), Members.LeftAt.IsNull())
+	if limit > 0 {
+		cond = drel.And(cond, drel.Raw(`(cid, user_id) IN (SELECT cid, user_id FROM (SELECT cid, user_id,
+			row_number() OVER (PARTITION BY cid ORDER BY joined_at, user_id) AS n FROM channel_members
+			WHERE app_id = ? AND cid = ANY(?) AND left_at IS NULL) r WHERE n <= ?)`, appID, cids, limit))
+	}
+	list, err := drel.NewTxRepository(drel.MustFromContext(ctx), MemberMeta).AsNoTracking().Where(cond).
+		OrderBy(Members.CID.Asc(), Members.JoinedAt.Asc(), Members.UserID.Asc()).All(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list members: %w", err)
+	}
+	for _, m := range list {
+		out[m.ID().CID] = append(out[m.ID().CID], m)
+	}
+	return out, nil
+}
+
+// GetMemberships returns the active memberships of one user among cids, keyed by CID.
+func GetMemberships(ctx context.Context, appID uuid.UUID, cids []string, userID ids.UserID) (map[string]*Member, error) {
+	out := map[string]*Member{}
+	if len(cids) == 0 {
+		return out, nil
+	}
+	list, err := drel.NewTxRepository(drel.MustFromContext(ctx), MemberMeta).AsNoTracking().
+		Where(drel.And(Members.AppID.Eq(appID), Members.CID.In(cids...), Members.UserID.Eq(string(userID)), Members.LeftAt.IsNull())).
+		All(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("load members: %w", err)
+	}
+	for _, m := range list {
+		out[m.ID().CID] = m
+	}
+	return out, nil
+}
+
 // AddMembers adds users to a channel, or brings back members who left.
 func AddMembers(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, cid ids.CID, in []MemberInput, actor ids.UserID) (*Channel, error) {
 	ch, err := lock(ctx, appID, cid)

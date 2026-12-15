@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"strconv"
 	"strings"
 	"time"
@@ -20,6 +21,7 @@ import (
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
 	"github.com/alternayte/parley/internal/render"
+	"github.com/alternayte/parley/internal/users"
 )
 
 // Sorts of the channel list.
@@ -198,6 +200,7 @@ func List(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, v render.Vie
 		last := hits[len(hits)-1]
 		page.NextCursor = encodeCursor(last.key, last.cid)
 	}
+	var load []ids.CID
 	for _, h := range hits {
 		if f.Member != "" {
 			ok, err := memberMatches(ctx, keys, appID, v, ids.CID(h.cid), f.Member)
@@ -208,66 +211,137 @@ func List(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, v render.Vie
 				continue
 			}
 		}
-		item, err := LoadChannelItem(ctx, keys, appID, v, ids.CID(h.cid), 100)
-		if err != nil {
-			return nil, err
+		load = append(load, ids.CID(h.cid))
+	}
+	items, err := LoadChannelItems(ctx, keys, appID, v, load, 100)
+	if err != nil {
+		return nil, err
+	}
+	for _, item := range items {
+		if item != nil {
+			page.Items = append(page.Items, *item)
 		}
-		page.Items = append(page.Items, *item)
 	}
 	return page, nil
 }
 
 // LoadChannelItem renders one channel with the viewer's membership, its last visible message and members.
 func LoadChannelItem(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, v render.Viewer, cid ids.CID, memberLimit int) (*ChannelItem, error) {
-	ch, err := channels.Get(ctx, appID, cid)
+	items, err := LoadChannelItems(ctx, keys, appID, v, []ids.CID{cid}, memberLimit)
 	if err != nil {
 		return nil, err
 	}
-	ms, err := channels.ListMembers(ctx, appID, cid, memberLimit)
+	if items[0] == nil {
+		return nil, channels.ErrNotFound
+	}
+	return items[0], nil
+}
+
+// LoadChannelItems renders channels as LoadChannelItem does, with a fixed number of queries for the whole page: a page
+// of 50 must not cost 50 times the queries of one (NFR-007). Only a channel with a viewer filter (a policy channel, or
+// a viewer who blocks someone) loads its last visible message alone. A missing channel gives a nil item.
+func LoadChannelItems(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, v render.Viewer, cidList []ids.CID, memberLimit int) ([]*ChannelItem, error) {
+	cids := make([]string, len(cidList))
+	for i, c := range cidList {
+		cids[i] = string(c)
+	}
+	chans, err := channels.GetMany(ctx, appID, cids)
 	if err != nil {
 		return nil, err
 	}
-	visible, err := render.Filter(ctx, keys, appID, ch, v)
+	members, err := channels.ListMembersMany(ctx, appID, cids, memberLimit)
 	if err != nil {
 		return nil, err
 	}
-	last, err := messages.LastVisible(ctx, appID, string(cid), visible)
-	if err != nil {
-		return nil, err
-	}
-	people := render.People(last)
-	for _, m := range ms {
-		people = append(people, ids.UserID(m.ID().UserID))
-	}
-	people = append(people, ids.UserID(ch.CreatedBy))
-	set, err := render.Load(ctx, keys, appID, ch, people)
-	if err != nil {
-		return nil, err
-	}
-	item := &ChannelItem{Channel: set.Channel(v, ch), Members: set.Members(v, ms)}
-	if last != nil {
-		if err := set.LoadMessages(ctx, []*messages.Message{last}, v.UserID); err != nil {
-			return nil, err
-		}
-		lm := set.Message(v, last)
-		item.LastMessage = &lm
-	}
+	var blocks users.Blocks
 	if v.UserID != "" {
-		own, err := channels.GetMember(ctx, appID, cid, v.UserID)
-		if err != nil && !errors.Is(err, channels.ErrNotMember) {
+		if blocks, err = users.LoadBlocks(ctx, appID, []ids.UserID{v.UserID}, nil); err != nil {
 			return nil, err
 		}
-		if own != nil {
-			item.Membership = render.OwnMembership(own)
-			item.UnreadCount, item.UnreadMentions = own.UnreadCount, own.UnreadMentions
-			item.LastVisibleAt = own.LastVisibleAt
-			if own.LastVisibleAt != nil && ch.PolicyVersionID != nil {
-				t := set.Time(*own.LastVisibleAt)
+	}
+	var plain []string
+	last := map[string]*messages.Message{}
+	for _, cid := range cids {
+		ch := chans[cid]
+		if ch == nil {
+			continue
+		}
+		visible, err := render.FilterWith(ctx, keys, appID, ch, v, blocks)
+		if err != nil {
+			return nil, err
+		}
+		if visible == nil {
+			plain = append(plain, cid)
+			continue
+		}
+		m, err := messages.LastVisible(ctx, appID, cid, visible)
+		if err != nil {
+			return nil, err
+		}
+		if m != nil {
+			last[cid] = m
+		}
+	}
+	many, err := messages.LastMany(ctx, appID, plain)
+	if err != nil {
+		return nil, err
+	}
+	maps.Copy(last, many)
+	var people []ids.UserID
+	var found []*channels.Channel
+	var lastList []*messages.Message
+	for _, cid := range cids {
+		ch := chans[cid]
+		if ch == nil {
+			continue
+		}
+		found = append(found, ch)
+		people = append(people, render.People(last[cid])...)
+		for _, m := range members[cid] {
+			people = append(people, ids.UserID(m.ID().UserID))
+		}
+		people = append(people, ids.UserID(ch.CreatedBy))
+		if m := last[cid]; m != nil {
+			lastList = append(lastList, m)
+		}
+	}
+	sets, err := render.LoadMany(ctx, keys, appID, found, people)
+	if err != nil {
+		return nil, err
+	}
+	if err := render.LoadMessagesMany(ctx, sets, lastList, v.UserID); err != nil {
+		return nil, err
+	}
+	var own map[string]*channels.Member
+	if v.UserID != "" {
+		if own, err = channels.GetMemberships(ctx, appID, cids, v.UserID); err != nil {
+			return nil, err
+		}
+	}
+	out := make([]*ChannelItem, len(cids))
+	for i, cid := range cids {
+		ch := chans[cid]
+		if ch == nil {
+			continue
+		}
+		set := sets[cid]
+		item := &ChannelItem{Channel: set.Channel(v, ch), Members: set.Members(v, members[cid])}
+		if m := last[cid]; m != nil {
+			lm := set.Message(v, m)
+			item.LastMessage = &lm
+		}
+		if o := own[cid]; o != nil {
+			item.Membership = render.OwnMembership(o)
+			item.UnreadCount, item.UnreadMentions = o.UnreadCount, o.UnreadMentions
+			item.LastVisibleAt = o.LastVisibleAt
+			if o.LastVisibleAt != nil && ch.PolicyVersionID != nil {
+				t := set.Time(*o.LastVisibleAt)
 				item.LastVisibleAt = &t
 			}
 		}
+		out[i] = item
 	}
-	return item, nil
+	return out, nil
 }
 
 // memberMatches applies the member filter to a policy channel (§7.4, §9.4): it matches only by a real user ID of a

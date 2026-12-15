@@ -465,6 +465,26 @@ func Get(ctx context.Context, appID uuid.UUID, id uuid.UUID) (*Message, error) {
 	return m, hydrate(ctx, appID, m)
 }
 
+// GetMany returns the messages among idList that exist, keyed by ID.
+func GetMany(ctx context.Context, appID uuid.UUID, idList []uuid.UUID) (map[uuid.UUID]*Message, error) {
+	out := map[uuid.UUID]*Message{}
+	if len(idList) == 0 {
+		return out, nil
+	}
+	list, err := drel.NewTxRepository(drel.MustFromContext(ctx), MessageMeta).AsNoTracking().
+		Where(drel.And(Messages.AppID.Eq(appID), Messages.ID.In(idList...))).All(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("load messages: %w", err)
+	}
+	if err := hydrate(ctx, appID, list...); err != nil {
+		return nil, err
+	}
+	for _, m := range list {
+		out[m.ID()] = m
+	}
+	return out, nil
+}
+
 // EditInput changes a message. Nil fields stay as they are.
 type EditInput struct {
 	Text        *string
@@ -828,6 +848,45 @@ func LastVisible(ctx context.Context, appID uuid.UUID, cid string, visible func(
 		}
 	}
 	return nil, nil
+}
+
+// LastMany returns the last message in the channel view of each channel among cids, for a viewer who sees every
+// message (LastVisible with a nil filter), in one query.
+func LastMany(ctx context.Context, appID uuid.UUID, cids []string) (map[string]*Message, error) {
+	out := map[string]*Message{}
+	if len(cids) == 0 {
+		return out, nil
+	}
+	rows, err := drel.MustFromContext(ctx).Query(ctx, `SELECT c.cid, m.id FROM unnest($2::text[]) c(cid)
+		CROSS JOIN LATERAL (SELECT id FROM messages WHERE app_id = $1 AND cid = c.cid AND (parent_id IS NULL OR show_in_channel)
+			ORDER BY seq DESC LIMIT 1) m`, appID, cids)
+	if err != nil {
+		return nil, fmt.Errorf("last messages: %w", err)
+	}
+	byID := map[uuid.UUID]string{}
+	var idList []uuid.UUID
+	for rows.Next() {
+		var cid string
+		var id uuid.UUID
+		if err := rows.Scan(&cid, &id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		byID[id] = cid
+		idList = append(idList, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	found, err := GetMany(ctx, appID, idList)
+	if err != nil {
+		return nil, err
+	}
+	for id, m := range found {
+		out[byID[id]] = m
+	}
+	return out, nil
 }
 
 // MarkRead sets a member's read position (§7.3). seq 0 means the latest. visible is the viewer's filter (nil: all).

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"runtime"
 	"sync/atomic"
 
 	"github.com/alternayte/drel"
@@ -57,6 +58,16 @@ func WithSearchPath(dsn, schema string) (string, error) {
 	q.Set("search_path", schema+","+Schema)
 	u.RawQuery = q.Encode()
 	return u.String(), nil
+}
+
+// PoolSize is the connection pool size of a node: 4 connections per CPU and at least 16. The pgx default of one per
+// CPU (at least 4) caps a 4-vCPU node near 800 sends per second, because each send holds a connection for its
+// transaction. A pool_max_conns parameter in the URL wins; then PoolSize returns 0.
+func PoolSize(dsn string) int {
+	if u, err := url.Parse(dsn); err == nil && u.Query().Has("pool_max_conns") {
+		return 0
+	}
+	return max(16, 4*runtime.GOMAXPROCS(0))
 }
 
 // Open opens an engine on dsn with search_path set to the Parley schema.
