@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"runtime"
+	"sync"
 	"sync/atomic"
 
 	"github.com/alternayte/drel"
@@ -102,6 +103,55 @@ type scopeKey struct{}
 
 type txScope struct{ app, reader string }
 
+type txCacheKey struct{}
+
+// TxCache holds values that one transaction read, so a value that several steps of a request need is read once. It
+// lives as long as its transaction; a function that writes a cached row must call Forget in the same transaction.
+type TxCache struct {
+	mu sync.Mutex
+	m  map[any]any
+}
+
+// Cache returns the cache of the transaction in ctx, or nil outside a transaction.
+func Cache(ctx context.Context) *TxCache {
+	c, _ := ctx.Value(txCacheKey{}).(*TxCache)
+	return c
+}
+
+// Get returns the value under key. A nil cache has none.
+func (c *TxCache) Get(key any) (any, bool) {
+	if c == nil {
+		return nil, false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	v, ok := c.m[key]
+	return v, ok
+}
+
+// Put stores a value under key. A nil cache keeps nothing.
+func (c *TxCache) Put(key, v any) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.m == nil {
+		c.m = map[any]any{}
+	}
+	c.m[key] = v
+}
+
+// Forget removes the value under key.
+func (c *TxCache) Forget(key any) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.m, key)
+}
+
 // MarkEventWritten records that the transaction in ctx appended an event_log row.
 func MarkEventWritten(ctx context.Context) {
 	if m, ok := ctx.Value(eventMarkKey{}).(*atomic.Bool); ok {
@@ -160,6 +210,7 @@ func (d *DB) run(ctx context.Context, app string, reader bool, fn func(ctx conte
 	}
 	mark := &atomic.Bool{}
 	ctx = context.WithValue(ctx, eventMarkKey{}, mark)
+	ctx = context.WithValue(ctx, txCacheKey{}, &TxCache{})
 	ctx = context.WithValue(ctx, scopeKey{}, scope)
 	err := d.WithTx(ctx, func(ctx context.Context) error {
 		if err := setScope(ctx, scope); err != nil {

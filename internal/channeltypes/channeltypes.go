@@ -9,6 +9,7 @@ import (
 	"github.com/alternayte/drel"
 	"github.com/google/uuid"
 
+	"github.com/alternayte/parley/internal/db"
 	"github.com/alternayte/parley/internal/ids"
 )
 
@@ -19,8 +20,18 @@ var (
 	ErrInUse    = errors.New("the channel type has channels: delete them first")
 )
 
-// Get returns a channel type.
+type cacheKey struct {
+	app  uuid.UUID
+	name string
+}
+
+// Get returns a channel type. A transaction reads each type once: a send needs it in several steps. Callers must not
+// change the returned value.
 func Get(ctx context.Context, appID uuid.UUID, name string) (*ChannelType, error) {
+	key := cacheKey{appID, name}
+	if v, ok := db.Cache(ctx).Get(key); ok {
+		return v.(*ChannelType), nil
+	}
 	ct, err := drel.NewTxRepository(drel.MustFromContext(ctx), ChannelTypeMeta).AsNoTracking().
 		Where(drel.And(ChannelTypes.AppID.Eq(appID), ChannelTypes.Name.Eq(name))).FirstOrNil(ctx)
 	if err != nil {
@@ -29,6 +40,7 @@ func Get(ctx context.Context, appID uuid.UUID, name string) (*ChannelType, error
 	if ct == nil {
 		return nil, ErrNotFound
 	}
+	db.Cache(ctx).Put(key, ct)
 	return ct, nil
 }
 
@@ -88,6 +100,7 @@ func Update(ctx context.Context, appID uuid.UUID, name string, cfg Config) (*Cha
 	}
 	ct.Config = cfg
 	ct.Revision++
+	db.Cache(ctx).Forget(cacheKey{appID, name})
 	return ct, nil
 }
 
@@ -96,6 +109,7 @@ func Delete(ctx context.Context, appID uuid.UUID, name string, hasChannels bool)
 	if hasChannels {
 		return ErrInUse
 	}
+	db.Cache(ctx).Forget(cacheKey{appID, name})
 	n, err := drel.MustFromContext(ctx).Exec(ctx, `DELETE FROM channel_types WHERE app_id = $1 AND name = $2`, appID, name)
 	if err != nil {
 		return fmt.Errorf("delete channel type: %w", err)

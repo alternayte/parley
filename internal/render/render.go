@@ -84,6 +84,21 @@ func (s *Set) LoadMessages(ctx context.Context, list []*messages.Message, viewer
 		return err
 	}
 	s.Reacts = r
+	return s.loadUploads(ctx, list)
+}
+
+// LoadNewMessages is LoadMessages for the message of a message.new event: it has no reactions in that event. A
+// reaction added later reaches clients as its own reaction.new event, which carries the counts, so a client that
+// applies the events in order has the right state, and the two reaction queries per render are saved.
+func (s *Set) LoadNewMessages(ctx context.Context, list []*messages.Message) error {
+	if err := messages.Decrypt(ctx, s.keys, s.AppID, list...); err != nil {
+		return err
+	}
+	s.Reacts = nil
+	return s.loadUploads(ctx, list)
+}
+
+func (s *Set) loadUploads(ctx context.Context, list []*messages.Message) error {
 	var uploadIDs []uuid.UUID
 	for _, m := range list {
 		if m == nil {
@@ -95,6 +110,7 @@ func (s *Set) LoadMessages(ctx context.Context, list []*messages.Message, viewer
 			}
 		}
 	}
+	var err error
 	if s.Uploads, err = files.GetMany(ctx, s.AppID, uploadIDs); err != nil {
 		return err
 	}

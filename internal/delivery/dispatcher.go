@@ -9,6 +9,7 @@ import (
 	"hash/fnv"
 	"log/slog"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/alternayte/drel"
@@ -51,7 +52,14 @@ type Dispatcher struct {
 	PushWindow time.Duration
 	// Trace exports one span per event, in the trace of the request that wrote the event; nil records none.
 	Trace *tracing.Provider
+
+	saved sync.Map // partition → time of its last checkpoint save on this node
 }
+
+// CheckpointIdle is how long a partition without events keeps its stored checkpoint. A poll that handles nothing
+// does not write: the next poll reads the same empty range again, which is safe. The save at this interval keeps the
+// read range of a quiet partition short.
+const CheckpointIdle = 5 * time.Second
 
 func lockKey(partition int) int64 {
 	h := fnv.New64a()
@@ -147,7 +155,16 @@ func (d *Dispatcher) Batch(ctx context.Context, partition int) (int, error) {
 				break
 			}
 		}
-		return events.SaveCheckpoint(ctx, Consumer, partition, next)
+		if handled == 0 {
+			if last, ok := d.saved.Load(partition); ok && time.Since(last.(time.Time)) < CheckpointIdle {
+				return nil
+			}
+		}
+		if err := events.SaveCheckpoint(ctx, Consumer, partition, next); err != nil {
+			return err
+		}
+		d.saved.Store(partition, time.Now())
+		return nil
 	})
 	return handled, err
 }

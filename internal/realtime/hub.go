@@ -106,6 +106,33 @@ func (h *Hub) Run(ctx context.Context) error {
 	}
 }
 
+// dispatchLane sends the events of one channel in order, in one read-only transaction: each render joins it, so an
+// event costs its queries and not a transaction of its own. A failed event aborts that transaction; then the events
+// from the failed one on go out one by one, each in its own transaction, as before. The events before it are already
+// sent, so none goes out twice.
+func (h *Hub) dispatchLane(ctx context.Context, lane []events.Row, one func(events.Row)) {
+	if len(lane) == 1 {
+		one(lane[0])
+		return
+	}
+	done := 0
+	err := h.DB.InApp(ctx, lane[0].AppID, func(ctx context.Context) error {
+		for _, r := range lane {
+			if err := h.dispatch(ctx, r); err != nil {
+				return err
+			}
+			done++
+		}
+		return nil
+	}, drel.WithReadOnly())
+	if err == nil || ctx.Err() != nil {
+		return
+	}
+	for _, r := range lane[done:] {
+		one(r)
+	}
+}
+
 // dispatchAll sends a batch of events. Ordering is per channel (each channel event carries its seq, D-08), so the
 // events of different channels render in parallel, and the events of one channel go out in log order. An event
 // without a channel is a barrier: the events before it finish first, and the events after it wait. Every event of the
@@ -131,9 +158,7 @@ func (h *Hub) dispatchAll(ctx context.Context, rows []events.Row) {
 			lanes[k] = append(lanes[k], r)
 		}
 		if len(order) == 1 {
-			for _, r := range lanes[order[0]] {
-				one(r)
-			}
+			h.dispatchLane(ctx, lanes[order[0]], one)
 			return
 		}
 		var wg sync.WaitGroup
@@ -141,9 +166,7 @@ func (h *Hub) dispatchAll(ctx context.Context, rows []events.Row) {
 		for range min(workers, len(order)) {
 			wg.Go(func() {
 				for lane := range next {
-					for _, r := range lane {
-						one(r)
-					}
+					h.dispatchLane(ctx, lane, one)
 				}
 			})
 		}
@@ -378,19 +401,21 @@ func (h *Hub) recipients(ctx context.Context, r events.Row) ([]ids.UserID, error
 			return nil, nil
 		}
 		var out []ids.UserID
+		local := make(map[ids.UserID]bool, len(candidates))
+		for _, c := range candidates {
+			local[c] = true
+		}
 		err := h.DB.InApp(ctx, r.AppID, func(ctx context.Context) error {
-			raw := make([]string, len(candidates))
-			for i, c := range candidates {
-				raw[i] = string(c)
-			}
 			// §8.4: viewers who share a channel without a policy with the subject, or who see the subject at full in
-			// a shared policy channel (and, for presence, one whose policy renders presence, §9.6).
+			// a shared policy channel (and, for presence, one whose policy renders presence, §9.6). The query reads the
+			// subject's co-members and the node keeps its own: a list of every local user as a query parameter made
+			// each event cost a scan of that list per row.
 			rows, err := drel.MustFromContext(ctx).Query(ctx, `
 				SELECT DISTINCT o.user_id, c.cid, c.policy_version_id IS NOT NULL FROM channel_members s
 				JOIN channel_members o ON o.app_id = s.app_id AND o.cid = s.cid AND o.left_at IS NULL
 				JOIN channels c ON c.app_id = s.app_id AND c.cid = s.cid AND c.deleted_at IS NULL
-				WHERE s.app_id = $1 AND s.user_id = $2 AND s.left_at IS NULL AND o.user_id = ANY($3)`,
-				r.AppID, string(subject), raw)
+				WHERE s.app_id = $1 AND s.user_id = $2 AND s.left_at IS NULL`,
+				r.AppID, string(subject))
 			if err != nil {
 				return err
 			}
@@ -401,6 +426,9 @@ func (h *Hub) recipients(ctx context.Context, r events.Row) ([]ids.UserID, error
 				if err := rows.Scan(&u, &cid, &isPolicy); err != nil {
 					rows.Close()
 					return err
+				}
+				if !local[ids.UserID(u)] {
+					continue
 				}
 				if isPolicy {
 					policy[cid] = append(policy[cid], ids.UserID(u))

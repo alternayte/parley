@@ -141,6 +141,12 @@ func optUUID(s, field string) (*uuid.UUID, error) {
 
 // renderOne renders one message for the caller after a read check on its channel.
 func (s *Server) renderOne(ctx context.Context, c *Caller, m *messages.Message) (render.Message, error) {
+	return s.renderMessage(ctx, c, m, false)
+}
+
+// renderMessage renders one message for the caller; isNew skips the reaction queries for a message that the same
+// transaction created, which has none.
+func (s *Server) renderMessage(ctx context.Context, c *Caller, m *messages.Message, isNew bool) (render.Message, error) {
 	ch, err := loadChannel(ctx, c, ids.CID(m.CID), channeltypes.ReadChannel)
 	if err != nil {
 		return render.Message{}, err
@@ -156,7 +162,12 @@ func (s *Server) renderOne(ctx context.Context, c *Caller, m *messages.Message) 
 	if err != nil {
 		return render.Message{}, err
 	}
-	if err := set.LoadMessages(ctx, []*messages.Message{m}, c.Viewer().UserID); err != nil {
+	if isNew {
+		err = set.LoadNewMessages(ctx, []*messages.Message{m})
+	} else {
+		err = set.LoadMessages(ctx, []*messages.Message{m}, c.Viewer().UserID)
+	}
+	if err != nil {
 		return render.Message{}, err
 	}
 	return set.Message(c.Viewer(), m), nil
@@ -216,7 +227,7 @@ func (s *Server) messageRoutes(api huma.API) {
 				if sent.New {
 					enrich = sent.Message
 				}
-				out, err = s.renderOne(ctx, c, sent.Message)
+				out, err = s.renderMessage(ctx, c, sent.Message, sent.New)
 				return err
 			})
 			if err != nil {

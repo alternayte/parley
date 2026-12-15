@@ -102,7 +102,12 @@ func eventsFor(ctx context.Context, keys *apps.Keyring, r events.Row, viewers []
 			if err != nil {
 				return err
 			}
-			if err := set.LoadMessages(ctx, []*messages.Message{m}, userIDs(viewers)...); err != nil {
+			if r.Kind == events.MessageNew {
+				err = set.LoadNewMessages(ctx, []*messages.Message{m})
+			} else {
+				err = set.LoadMessages(ctx, []*messages.Message{m}, userIDs(viewers)...)
+			}
+			if err != nil {
 				return err
 			}
 			blocks, err := blocksOf(ctx, r.AppID, viewers, m)
