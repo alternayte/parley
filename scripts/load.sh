@@ -145,7 +145,9 @@ scp_ "$work/queuebox.yml" "root@${pub[db]}:/root/queuebox.yml"
 sshx "${pub[db]}" "set -e; docker run -d --name postgres --network host --shm-size 2g -e POSTGRES_DB=parley -e POSTGRES_PASSWORD=$pg_pw \
   -v pgdata:/var/lib/postgresql/data postgres:17-bookworm -c max_connections=600 -c shared_buffers=8GB \
   -c effective_cache_size=24GB -c work_mem=16MB -c maintenance_work_mem=1GB -c max_wal_size=8GB -c random_page_cost=1.1 \
-  -c effective_io_concurrency=200 -c shared_preload_libraries=pg_stat_statements -c pg_stat_statements.max=2000 >/dev/null
+  -c effective_io_concurrency=200 -c shared_preload_libraries=pg_stat_statements,auto_explain -c pg_stat_statements.max=2000 \
+  -c auto_explain.log_min_duration=20 -c auto_explain.sample_rate=0.02 -c auto_explain.log_analyze=on \
+  -c auto_explain.log_timing=off -c auto_explain.log_buffers=on >/dev/null
   # On a new volume the image starts a temporary server for its setup, stops it and starts the real one: wait for the
   # second ready line, so roles.sql does not meet the restart.
   until [ \"\$(docker logs postgres 2>&1 | grep -c 'ready to accept connections')\" -ge 2 ] &&
@@ -196,15 +198,18 @@ gen() { # scenario nodes... -- args
   new_app "load-$scn"
   local r watched=("${roles[@]}" db gen)
   for r in "${watched[@]}"; do cpu_start "$r"; done
-  local rc=0
+  local rc=0 since
+  since=$(sshx "${pub[db]}" "date -u +%Y-%m-%dT%H:%M:%SZ")
   sshx "${pub[gen]}" "ulimit -n 1048576; /root/load $scn -nodes $(nodes_of "${roles[@]}") -api-key $app_key -secret $app_secret \
     -app $app_id -admin-token $app_token -profile '$profile' $*" || rc=$?
   for r in "${watched[@]}"; do cpu_stop "$r" "$scn"; done
-  pg_top "$scn"
+  pg_top "$scn" "$since"
   return $rc
 }
 # The statements that took the most database time in a scenario, to pg-<scenario>.txt beside the report; then reset.
-pg_top() { # scenario
+# The plans of a sample of statements slower than 20 ms (auto_explain) go to plans-<scenario>.txt.
+pg_top() { # scenario since
+  sshx "${pub[db]}" "docker logs --since $2 postgres 2>&1 | grep -A30 'LOG:  duration:' | head -3000" > "$reports/plans-$1.txt" 2>&1 || true
   sshx "${pub[db]}" "docker exec postgres psql -U postgres -d parley -P pager=off -c \"SELECT round(total_exec_time) AS ms,
     calls, round((total_exec_time / calls)::numeric, 3) AS ms_per_call, rows, left(regexp_replace(query, '\\s+', ' ', 'g'), 160) AS query
     FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 25\" -c 'SELECT pg_stat_statements_reset()'" > "$reports/pg-$1.txt" 2>&1 || true
