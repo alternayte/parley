@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -67,6 +68,9 @@ func failover(ctx context.Context, e *env, args []string) error {
 	var down sync.Map // node → true after its sockets closed
 	var mu sync.Mutex
 	var resync []time.Duration
+	// The parts of a resync: the first failed dial attempts, the dial that worked, and the sync request.
+	var dialWait, dialTook, syncTook samples
+	var attempts atomic.Int64
 	var failures []string
 	var wg sync.WaitGroup
 	for i, s := range socks {
@@ -86,12 +90,17 @@ func failover(ctx context.Context, e *env, args []string) error {
 			cid := fmt.Sprintf("messaging:k%05d", i / *members)
 			next := (old.node + 1) % len(e.nodes)
 			for time.Since(lostAt) < 30*time.Second {
+				attempts.Add(1)
+				dialAt := time.Now()
 				s, err := e.dial(ctx, old.user, next, onFrame)
 				if err != nil {
 					time.Sleep(200 * time.Millisecond)
 					continue
 				}
 				socks[i] = s
+				dialWait.add(dialAt.Sub(lostAt))
+				dialTook.add(time.Since(dialAt))
+				syncAt := time.Now()
 				var res struct {
 					Events []json.RawMessage `json:"events"`
 				}
@@ -103,6 +112,7 @@ func failover(ctx context.Context, e *env, args []string) error {
 					return
 				}
 				now := time.Now()
+				syncTook.add(now.Sub(syncAt))
 				for _, raw := range res.Events {
 					var f frame
 					if json.Unmarshal(raw, &f) == nil {
@@ -145,6 +155,16 @@ func failover(ctx context.Context, e *env, args []string) error {
 	fields := map[string]any{"rate": *rate, "nodes": len(e.nodes), "sends": n, "send_errors": d.sendErrs.Load(),
 		"affected_clients": affected, "resynced": len(resync), "resync_max_s": worst.Seconds(), "lost_deliveries": lost,
 		"messages_with_loss": missing}
+	fields["dial_attempts"] = attempts.Load()
+	for k, v := range summary("dial_wait_", dialWait.sorted()) {
+		fields[k] = v
+	}
+	for k, v := range summary("dial_", dialTook.sorted()) {
+		fields[k] = v
+	}
+	for k, v := range summary("sync_", syncTook.sorted()) {
+		fields[k] = v
+	}
 	if len(failures) > 0 {
 		fields["failures"] = len(failures)
 		fields["first_failure"] = failures[0]
