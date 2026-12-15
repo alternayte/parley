@@ -110,8 +110,9 @@ func TestSCN_RT_002_EventsInOrderOnlyToMembers(t *testing.T) {
 	}
 }
 
+// TestSCN_RT_003 measures a 100 ms latency, so it does not run in parallel: Go runs it before the parallel tests of
+// the package start, and the other tests' CPU use does not count against Parley.
 func TestSCN_RT_003_TwoNodesWithAndWithoutNotify(t *testing.T) {
-	t.Parallel()
 	f := testkit.NewFixture(t)
 	n1 := startNode(t, f.Env, "all", nil)
 	n2 := startNode(t, f.Env, "api", nil)
