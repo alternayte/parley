@@ -59,10 +59,14 @@ func TestSCN_EE_001_LicenceKeys(t *testing.T) {
 	}
 	body, sig, _ := strings.Cut(strings.TrimPrefix(key, Prefix), ".")
 	changed := Prefix + body[:len(body)-2] + "x" + body[len(body)-1:] + "." + sig
+	flip := "A" // a first character that differs from the signature's, which is random
+	if sig[0] == 'A' {
+		flip = "B"
+	}
 	other, _, _ := ed25519.GenerateKey(rand.Reader)
 	for name, k := range map[string]string{
 		"changed claims":    changed,
-		"changed signature": Prefix + body + "." + "A" + sig[1:],
+		"changed signature": Prefix + body + "." + flip + sig[1:],
 		"no prefix":         strings.TrimPrefix(key, Prefix),
 		"empty":             "",
 	} {
