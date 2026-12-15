@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/alternayte/drel"
@@ -142,16 +144,44 @@ func ReapUser(ctx context.Context, s Stale) error {
 	return SetSockets(ctx, s.AppID, s.UserID, s.NodeID, 0)
 }
 
-// Online returns the users among list that are online now. Invisible users are never online for others.
-func Online(ctx context.Context, appID uuid.UUID, list []ids.UserID) (map[ids.UserID]bool, error) {
+// LiveFor is how long a node reuses its answer to "has this user a live socket". Rendering asks it for every person
+// in every message, on every node; presence changes with heartbeats of several seconds anyway.
+const LiveFor = time.Second
+
+type liveKey struct {
+	app  uuid.UUID
+	user ids.UserID
+}
+
+type liveEntry struct {
+	live bool
+	at   time.Time
+}
+
+var liveCache sync.Map // liveKey → liveEntry
+
+// Live returns the users among list that have a live socket on a node with a fresh heartbeat. It does not apply
+// invisibility: a caller that shows presence to others must treat an invisible user as offline, from a user row it
+// read now. An answer is reused for LiveFor.
+func Live(ctx context.Context, appID uuid.UUID, list []ids.UserID) (map[ids.UserID]bool, error) {
 	out := map[ids.UserID]bool{}
-	if len(list) == 0 {
+	now := time.Now()
+	var ask []ids.UserID
+	for _, u := range list {
+		if v, ok := liveCache.Load(liveKey{appID, u}); ok && now.Sub(v.(liveEntry).at) < LiveFor {
+			if v.(liveEntry).live {
+				out[u] = true
+			}
+			continue
+		}
+		ask = append(ask, u)
+	}
+	if len(ask) == 0 {
 		return out, nil
 	}
 	rows, err := drel.MustFromContext(ctx).Query(ctx, `SELECT DISTINCT p.user_id FROM presence p
 		JOIN nodes n ON n.id = p.node_id AND n.heartbeat_at > now() - interval '15 seconds'
-		JOIN users u ON u.app_id = p.app_id AND u.id = p.user_id AND NOT u.invisible
-		WHERE p.app_id = $1 AND p.user_id = ANY($2) AND p.sockets > 0`, appID, rawIDs(list))
+		WHERE p.app_id = $1 AND p.user_id = ANY($2) AND p.sockets > 0`, appID, rawIDs(ask))
 	if err != nil {
 		return nil, fmt.Errorf("online users: %w", err)
 	}
@@ -163,8 +193,32 @@ func Online(ctx context.Context, appID uuid.UUID, list []ids.UserID) (map[ids.Us
 		}
 		out[ids.UserID(u)] = true
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if liveCount.Add(int64(len(ask))) > liveSweep {
+		liveCount.Store(0)
+		liveCache.Range(func(k, v any) bool {
+			if now.Sub(v.(liveEntry).at) >= LiveFor {
+				liveCache.Delete(k)
+			}
+			return true
+		})
+	}
+	for _, u := range ask {
+		liveCache.Store(liveKey{appID, u}, liveEntry{live: out[u], at: now})
+	}
+	return out, nil
 }
+
+// ForgetLive drops the reused answer for a user. Every node's hub calls it for each presence event before it sends
+// the event, so a client that got the event reads the new presence in its next request.
+func ForgetLive(appID uuid.UUID, user ids.UserID) { liveCache.Delete(liveKey{appID, user}) }
+
+// The cache is swept after every liveSweep stores, so it holds about the users asked for in the last second.
+const liveSweep = 50000
+
+var liveCount atomic.Int64
 
 // presenceOnVisibility appends a presence change when an online user turns invisible (offline for others) or visible again.
 // It runs after the user row changed, in the same transaction.

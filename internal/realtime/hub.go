@@ -22,6 +22,7 @@ import (
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/modrules"
 	"github.com/alternayte/parley/internal/render"
+	"github.com/alternayte/parley/internal/users"
 )
 
 type userKey struct {
@@ -493,6 +494,9 @@ func (h *Hub) recipients(ctx context.Context, r events.Row) ([]ids.UserID, error
 func (h *Hub) dispatch(ctx context.Context, r events.Row) error {
 	if r.Kind.BackendOnly() {
 		return nil
+	}
+	if r.Kind == events.UserPresenceChanged {
+		users.ForgetLive(r.AppID, ids.UserID(r.UserID))
 	}
 	all, err := h.recipients(ctx, r)
 	if err != nil {

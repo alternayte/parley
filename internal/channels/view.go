@@ -69,7 +69,7 @@ func Profiles(ctx context.Context, appID uuid.UUID, list []ids.UserID) (map[ids.
 	if err != nil {
 		return nil, err
 	}
-	online, err := users.Online(ctx, appID, list)
+	live, err := users.Live(ctx, appID, list)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +81,7 @@ func Profiles(ctx context.Context, appID uuid.UUID, list []ids.UserID) (map[ids.
 			continue
 		}
 		p := profileOf(u)
-		p.Online = online[id]
+		p.Online = live[id] && !u.Invisible // invisible users are never online for others, from the row read now
 		p.Presence = true
 		out[id] = p
 	}
