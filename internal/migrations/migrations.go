@@ -21,6 +21,8 @@ import (
 	ingest "github.com/alternayte/parley/internal/ingest/migrations"
 	jobs "github.com/alternayte/parley/internal/jobs/migrations"
 	messages "github.com/alternayte/parley/internal/messages/migrations"
+	moderation "github.com/alternayte/parley/internal/moderation/migrations"
+	modrules "github.com/alternayte/parley/internal/modrules/migrations"
 	notifications "github.com/alternayte/parley/internal/notifications/migrations"
 	privacy "github.com/alternayte/parley/internal/privacy/migrations"
 	records "github.com/alternayte/parley/internal/records/migrations"
@@ -39,7 +41,9 @@ func Sets() []fs.FS {
 		disclosure.FS,
 		channeltypes.FS,
 		channels.FS,
+		modrules.FS,
 		messages.FS,
+		moderation.FS,
 		notifications.FS,
 		files.FS,
 		privacy.FS,

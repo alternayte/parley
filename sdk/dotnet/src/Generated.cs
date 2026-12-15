@@ -5254,6 +5254,680 @@ namespace Parley.Server.Sdk
         }
 
         /// <summary>
+        /// Lift a ban
+        /// </summary>
+        /// <remarks>
+        /// The same callers as banUser may lift a ban.
+        /// </remarks>
+        /// <param name="cid">The channel of a channel ban; leave out for an app-wide ban</param>
+        /// <returns>No Content</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual System.Threading.Tasks.Task UnbanUserAsync(string user_id, string? cid)
+        {
+            return UnbanUserAsync(user_id, cid, System.Threading.CancellationToken.None);
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Lift a ban
+        /// </summary>
+        /// <remarks>
+        /// The same callers as banUser may lift a ban.
+        /// </remarks>
+        /// <param name="cid">The channel of a channel ban; leave out for an app-wide ban</param>
+        /// <returns>No Content</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task UnbanUserAsync(string user_id, string? cid, System.Threading.CancellationToken cancellationToken)
+        {
+            if (user_id == null)
+                throw new System.ArgumentNullException("user_id");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Method = new System.Net.Http.HttpMethod("DELETE");
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "v1/bans"
+                    urlBuilder_.Append("v1/bans");
+                    urlBuilder_.Append('?');
+                    urlBuilder_.Append(System.Uri.EscapeDataString("user_id")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(user_id, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    if (cid != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("cid")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(cid, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    urlBuilder_.Length--;
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 204)
+                        {
+                            return;
+                        }
+                        else
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Problem>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<Problem>("Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// List bans
+        /// </summary>
+        /// <param name="active">Only bans that apply now</param>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual System.Threading.Tasks.Task<BanListOutBody> ListBansAsync(string? user_id, string? cid, bool? active, long? limit)
+        {
+            return ListBansAsync(user_id, cid, active, limit, System.Threading.CancellationToken.None);
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// List bans
+        /// </summary>
+        /// <param name="active">Only bans that apply now</param>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<BanListOutBody> ListBansAsync(string? user_id, string? cid, bool? active, long? limit, System.Threading.CancellationToken cancellationToken)
+        {
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Method = new System.Net.Http.HttpMethod("GET");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "v1/bans"
+                    urlBuilder_.Append("v1/bans");
+                    urlBuilder_.Append('?');
+                    if (user_id != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("user_id")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(user_id, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (cid != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("cid")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(cid, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (active != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("active")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(active, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (limit != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("limit")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(limit, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    urlBuilder_.Length--;
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<BanListOutBody>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Problem>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<Problem>("Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Ban a user in a channel or in the whole app
+        /// </summary>
+        /// <remarks>
+        /// A channel ban keeps the member from writing in the channel and from its events. An app-wide ban keeps the user from writing in any channel and closes the user's sockets with 4003. A user token bans in a channel where it holds ban_user; an app-wide ban by a user token needs the app role moderator or admin.
+        /// </remarks>
+        /// <returns>No Content</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual System.Threading.Tasks.Task BanUserAsync(BanInBody body)
+        {
+            return BanUserAsync(body, System.Threading.CancellationToken.None);
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Ban a user in a channel or in the whole app
+        /// </summary>
+        /// <remarks>
+        /// A channel ban keeps the member from writing in the channel and from its events. An app-wide ban keeps the user from writing in any channel and closes the user's sockets with 4003. A user token bans in a channel where it holds ban_user; an app-wide ban by a user token needs the app role moderator or admin.
+        /// </remarks>
+        /// <returns>No Content</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task BanUserAsync(BanInBody body, System.Threading.CancellationToken cancellationToken)
+        {
+            if (body == null)
+                throw new System.ArgumentNullException("body");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    var json_ = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(body, JsonSerializerSettings);
+                    var content_ = new System.Net.Http.ByteArrayContent(json_);
+                    content_.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse("application/json");
+                    request_.Content = content_;
+                    request_.Method = new System.Net.Http.HttpMethod("POST");
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "v1/bans"
+                    urlBuilder_.Append("v1/bans");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 204)
+                        {
+                            return;
+                        }
+                        else
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Problem>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<Problem>("Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// List the blocklists of the app
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual System.Threading.Tasks.Task<BlocklistListOutBody> ListBlocklistsAsync()
+        {
+            return ListBlocklistsAsync(System.Threading.CancellationToken.None);
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// List the blocklists of the app
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<BlocklistListOutBody> ListBlocklistsAsync(System.Threading.CancellationToken cancellationToken)
+        {
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Method = new System.Net.Http.HttpMethod("GET");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "v1/blocklists"
+                    urlBuilder_.Append("v1/blocklists");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<BlocklistListOutBody>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Problem>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<Problem>("Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Delete a blocklist that no channel type uses
+        /// </summary>
+        /// <returns>No Content</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual System.Threading.Tasks.Task DeleteBlocklistAsync(string name)
+        {
+            return DeleteBlocklistAsync(name, System.Threading.CancellationToken.None);
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Delete a blocklist that no channel type uses
+        /// </summary>
+        /// <returns>No Content</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task DeleteBlocklistAsync(string name, System.Threading.CancellationToken cancellationToken)
+        {
+            if (name == null)
+                throw new System.ArgumentNullException("name");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Method = new System.Net.Http.HttpMethod("DELETE");
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "v1/blocklists/{name}"
+                    urlBuilder_.Append("v1/blocklists/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(name, System.Globalization.CultureInfo.InvariantCulture)));
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 204)
+                        {
+                            return;
+                        }
+                        else
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Problem>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<Problem>("Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Get a blocklist
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual System.Threading.Tasks.Task<Blocklist> GetBlocklistAsync(string name)
+        {
+            return GetBlocklistAsync(name, System.Threading.CancellationToken.None);
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Get a blocklist
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<Blocklist> GetBlocklistAsync(string name, System.Threading.CancellationToken cancellationToken)
+        {
+            if (name == null)
+                throw new System.ArgumentNullException("name");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Method = new System.Net.Http.HttpMethod("GET");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "v1/blocklists/{name}"
+                    urlBuilder_.Append("v1/blocklists/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(name, System.Globalization.CultureInfo.InvariantCulture)));
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Blocklist>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Problem>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<Problem>("Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Create or replace a blocklist
+        /// </summary>
+        /// <remarks>
+        /// mode word matches whole words and phrases; mode regex matches each entry as a regular expression (RE2). Matching ignores case and diacritics and undoes the substitutions 0→o, 1→i, 3→e, 4→a, 5→s, @→a, $→s. A channel type assigns lists in its config with the action block, flag or mask.
+        /// </remarks>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual System.Threading.Tasks.Task<Blocklist> PutBlocklistAsync(string name, PutBlocklistInBody body)
+        {
+            return PutBlocklistAsync(name, body, System.Threading.CancellationToken.None);
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Create or replace a blocklist
+        /// </summary>
+        /// <remarks>
+        /// mode word matches whole words and phrases; mode regex matches each entry as a regular expression (RE2). Matching ignores case and diacritics and undoes the substitutions 0→o, 1→i, 3→e, 4→a, 5→s, @→a, $→s. A channel type assigns lists in its config with the action block, flag or mask.
+        /// </remarks>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<Blocklist> PutBlocklistAsync(string name, PutBlocklistInBody body, System.Threading.CancellationToken cancellationToken)
+        {
+            if (name == null)
+                throw new System.ArgumentNullException("name");
+
+            if (body == null)
+                throw new System.ArgumentNullException("body");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    var json_ = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(body, JsonSerializerSettings);
+                    var content_ = new System.Net.Http.ByteArrayContent(json_);
+                    content_.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse("application/json");
+                    request_.Content = content_;
+                    request_.Method = new System.Net.Http.HttpMethod("PUT");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "v1/blocklists/{name}"
+                    urlBuilder_.Append("v1/blocklists/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(name, System.Globalization.CultureInfo.InvariantCulture)));
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Blocklist>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Problem>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<Problem>("Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <summary>
         /// Unblock a user
         /// </summary>
         /// <returns>No Content</returns>
@@ -6820,7 +7494,7 @@ namespace Parley.Server.Sdk
         }
 
         /// <summary>
-        /// Change the name, image, custom data or frozen state of a channel
+        /// Change the name, image, custom data, frozen state or slow mode of a channel
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="ApiException">A server side error occurred.</exception>
@@ -6831,7 +7505,7 @@ namespace Parley.Server.Sdk
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// Change the name, image, custom data or frozen state of a channel
+        /// Change the name, image, custom data, frozen state or slow mode of a channel
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="ApiException">A server side error occurred.</exception>
@@ -10801,6 +11475,427 @@ namespace Parley.Server.Sdk
         }
 
         /// <summary>
+        /// List the review queue: flags of messages and reports of users
+        /// </summary>
+        /// <remarks>
+        /// People are shown at full. A dashboard or token read of a policy channel's flags writes an audit row.
+        /// </remarks>
+        /// <param name="status">Leave out for every status</param>
+        /// <param name="kind">Leave out for both</param>
+        /// <param name="before">Cursor: the created_at of the last item of the previous page</param>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual System.Threading.Tasks.Task<FlagList> ListFlagsAsync(Status? status, Kind? kind, string? cid, System.DateTimeOffset? before, long? limit)
+        {
+            return ListFlagsAsync(status, kind, cid, before, limit, System.Threading.CancellationToken.None);
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// List the review queue: flags of messages and reports of users
+        /// </summary>
+        /// <remarks>
+        /// People are shown at full. A dashboard or token read of a policy channel's flags writes an audit row.
+        /// </remarks>
+        /// <param name="status">Leave out for every status</param>
+        /// <param name="kind">Leave out for both</param>
+        /// <param name="before">Cursor: the created_at of the last item of the previous page</param>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<FlagList> ListFlagsAsync(Status? status, Kind? kind, string? cid, System.DateTimeOffset? before, long? limit, System.Threading.CancellationToken cancellationToken)
+        {
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Method = new System.Net.Http.HttpMethod("GET");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "v1/flags"
+                    urlBuilder_.Append("v1/flags");
+                    urlBuilder_.Append('?');
+                    if (status != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("status")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(status, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (kind != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("kind")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(kind, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (cid != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("cid")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(cid, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (before != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("before")).Append('=').Append(System.Uri.EscapeDataString(before.Value.ToString("s", System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (limit != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("limit")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(limit, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    urlBuilder_.Length--;
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<FlagList>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Problem>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<Problem>("Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Flag a message for the review queue
+        /// </summary>
+        /// <remarks>
+        /// A user flags a message that they can see, with the flag_message grant. A second open flag of the same user on the same message returns the first.
+        /// </remarks>
+        /// <returns>Created</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual System.Threading.Tasks.Task<FlagReceipt> FlagMessageAsync(FlagMessageInBody body)
+        {
+            return FlagMessageAsync(body, System.Threading.CancellationToken.None);
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Flag a message for the review queue
+        /// </summary>
+        /// <remarks>
+        /// A user flags a message that they can see, with the flag_message grant. A second open flag of the same user on the same message returns the first.
+        /// </remarks>
+        /// <returns>Created</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<FlagReceipt> FlagMessageAsync(FlagMessageInBody body, System.Threading.CancellationToken cancellationToken)
+        {
+            if (body == null)
+                throw new System.ArgumentNullException("body");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    var json_ = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(body, JsonSerializerSettings);
+                    var content_ = new System.Net.Http.ByteArrayContent(json_);
+                    content_.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse("application/json");
+                    request_.Content = content_;
+                    request_.Method = new System.Net.Http.HttpMethod("POST");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "v1/flags"
+                    urlBuilder_.Append("v1/flags");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 201)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<FlagReceipt>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Problem>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<Problem>("Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Get one flag or report
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual System.Threading.Tasks.Task<Flag> GetFlagAsync(System.Guid flag_id)
+        {
+            return GetFlagAsync(flag_id, System.Threading.CancellationToken.None);
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Get one flag or report
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<Flag> GetFlagAsync(System.Guid flag_id, System.Threading.CancellationToken cancellationToken)
+        {
+            if (flag_id == null)
+                throw new System.ArgumentNullException("flag_id");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Method = new System.Net.Http.HttpMethod("GET");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "v1/flags/{flag_id}"
+                    urlBuilder_.Append("v1/flags/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(flag_id, System.Globalization.CultureInfo.InvariantCulture)));
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Flag>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Problem>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<Problem>("Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Act on a flag: dismiss it, delete the message, ban the user or freeze the channel
+        /// </summary>
+        /// <remarks>
+        /// Each action writes an audit row and its event. Deleting a message also closes the other open flags of that message. A decided flag cannot be decided again.
+        /// </remarks>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual System.Threading.Tasks.Task<Flag> DecideFlagAsync(System.Guid flag_id, DecideInBody body)
+        {
+            return DecideFlagAsync(flag_id, body, System.Threading.CancellationToken.None);
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Act on a flag: dismiss it, delete the message, ban the user or freeze the channel
+        /// </summary>
+        /// <remarks>
+        /// Each action writes an audit row and its event. Deleting a message also closes the other open flags of that message. A decided flag cannot be decided again.
+        /// </remarks>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<Flag> DecideFlagAsync(System.Guid flag_id, DecideInBody body, System.Threading.CancellationToken cancellationToken)
+        {
+            if (flag_id == null)
+                throw new System.ArgumentNullException("flag_id");
+
+            if (body == null)
+                throw new System.ArgumentNullException("body");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    var json_ = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(body, JsonSerializerSettings);
+                    var content_ = new System.Net.Http.ByteArrayContent(json_);
+                    content_.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse("application/json");
+                    request_.Content = content_;
+                    request_.Method = new System.Net.Http.HttpMethod("POST");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "v1/flags/{flag_id}/decision"
+                    urlBuilder_.Append("v1/flags/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(flag_id, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/decision");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Flag>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Problem>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<Problem>("Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <summary>
         /// Get the unread totals and the newest channels of the caller
         /// </summary>
         /// <returns>OK</returns>
@@ -13952,6 +15047,107 @@ namespace Parley.Server.Sdk
         }
 
         /// <summary>
+        /// Report a user for the review queue
+        /// </summary>
+        /// <remarks>
+        /// With cid, the user is a member of that channel, named as the channel shows them to the caller. In a policy channel a real user ID names only a member whom the caller sees at full; use the handle for others.
+        /// </remarks>
+        /// <returns>Created</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual System.Threading.Tasks.Task<FlagReceipt> ReportUserAsync(ReportUserInBody body)
+        {
+            return ReportUserAsync(body, System.Threading.CancellationToken.None);
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Report a user for the review queue
+        /// </summary>
+        /// <remarks>
+        /// With cid, the user is a member of that channel, named as the channel shows them to the caller. In a policy channel a real user ID names only a member whom the caller sees at full; use the handle for others.
+        /// </remarks>
+        /// <returns>Created</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<FlagReceipt> ReportUserAsync(ReportUserInBody body, System.Threading.CancellationToken cancellationToken)
+        {
+            if (body == null)
+                throw new System.ArgumentNullException("body");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    var json_ = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(body, JsonSerializerSettings);
+                    var content_ = new System.Net.Http.ByteArrayContent(json_);
+                    content_.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse("application/json");
+                    request_.Content = content_;
+                    request_.Method = new System.Net.Http.HttpMethod("POST");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "v1/reports"
+                    urlBuilder_.Append("v1/reports");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 201)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<FlagReceipt>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Problem>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<Problem>("Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <summary>
         /// Search the messages that the caller can see
         /// </summary>
         /// <param name="as_user">With a server token or as a dashboard app admin: render the content as this member sees it. Each use writes an audit row.</param>
@@ -16457,7 +17653,7 @@ namespace Parley.Server.Sdk
         /// <param name="limit">At most 200; default 50</param>
         /// <returns>OK</returns>
         /// <exception cref="ApiException">A server side error occurred.</exception>
-        public virtual System.Threading.Tasks.Task<DeliveryLog> ListWebhookDeliveriesAsync(System.Guid webhook_id, Status? status, long? before, long? limit)
+        public virtual System.Threading.Tasks.Task<DeliveryLog> ListWebhookDeliveriesAsync(System.Guid webhook_id, Status2? status, long? before, long? limit)
         {
             return ListWebhookDeliveriesAsync(webhook_id, status, before, limit, System.Threading.CancellationToken.None);
         }
@@ -16471,7 +17667,7 @@ namespace Parley.Server.Sdk
         /// <param name="limit">At most 200; default 50</param>
         /// <returns>OK</returns>
         /// <exception cref="ApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<DeliveryLog> ListWebhookDeliveriesAsync(System.Guid webhook_id, Status? status, long? before, long? limit, System.Threading.CancellationToken cancellationToken)
+        public virtual async System.Threading.Tasks.Task<DeliveryLog> ListWebhookDeliveriesAsync(System.Guid webhook_id, Status2? status, long? before, long? limit, System.Threading.CancellationToken cancellationToken)
         {
             if (webhook_id == null)
                 throw new System.ArgumentNullException("webhook_id");
@@ -17186,6 +18382,89 @@ namespace Parley.Server.Sdk
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class Ban
+    {
+
+        /// <summary>
+        /// The channel of a channel ban; left out for an app-wide ban
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("cid")]
+        public string? Cid { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("created_at")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public System.DateTimeOffset Created_at { get; set; } = default!;
+
+        /// <summary>
+        /// Left out for a ban without an end
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("expires_at")]
+        public System.DateTimeOffset? Expires_at { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("reason")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Reason { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("user")]
+        [System.ComponentModel.DataAnnotations.Required]
+        public Participant User { get; set; } = new Participant();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class BanInBody
+    {
+
+        /// <summary>
+        /// A URL to the JSON Schema for this object.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("$schema")]
+        public System.Uri? Schema { get; set; } = default!;
+
+        /// <summary>
+        /// The channel of a channel ban; leave out for an app-wide ban
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("cid")]
+        [System.ComponentModel.DataAnnotations.StringLength(130)]
+        public string? Cid { get; set; } = default!;
+
+        /// <summary>
+        /// Seconds until the ban ends; leave out for no end
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("expires_in_s")]
+        [System.ComponentModel.DataAnnotations.Range(0L, 31536000L)]
+        public long? Expires_in_s { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("reason")]
+        [System.ComponentModel.DataAnnotations.StringLength(500)]
+        public string? Reason { get; set; } = default!;
+
+        /// <summary>
+        /// The user to ban. A user token in a policy channel names a member as for reports.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("user_id")]
+        [System.ComponentModel.DataAnnotations.Required]
+        [System.ComponentModel.DataAnnotations.StringLength(255, MinimumLength = 1)]
+        public string User_id { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class BanListOutBody
+    {
+
+        /// <summary>
+        /// A URL to the JSON Schema for this object.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("$schema")]
+        public System.Uri? Schema { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("bans")]
+        public System.Collections.Generic.ICollection<Ban>? Bans { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class BlockInBody
     {
 
@@ -17202,6 +18481,53 @@ namespace Parley.Server.Sdk
         [System.ComponentModel.DataAnnotations.Required]
         [System.ComponentModel.DataAnnotations.StringLength(255, MinimumLength = 1)]
         public string User_id { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class Blocklist
+    {
+
+        /// <summary>
+        /// A URL to the JSON Schema for this object.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("$schema")]
+        public System.Uri? Schema { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("created_at")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public System.DateTimeOffset Created_at { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("mode")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<BlocklistMode>))]
+        public BlocklistMode Mode { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("name")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Name { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("updated_at")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public System.DateTimeOffset Updated_at { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("words")]
+        public System.Collections.Generic.ICollection<string>? Words { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class BlocklistListOutBody
+    {
+
+        /// <summary>
+        /// A URL to the JSON Schema for this object.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("$schema")]
+        public System.Uri? Schema { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("blocklists")]
+        public System.Collections.Generic.ICollection<Blocklist>? Blocklists { get; set; } = default!;
 
     }
 
@@ -17262,6 +18588,18 @@ namespace Parley.Server.Sdk
 
         [System.Text.Json.Serialization.JsonPropertyName("event_id")]
         public long Event_id { get; set; } = default!;
+
+        /// <summary>
+        /// user.banned: the end of the ban; left out for a ban without an end
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("expires_at")]
+        public System.DateTimeOffset? Expires_at { get; set; } = default!;
+
+        /// <summary>
+        /// flag.new and report.new: the flag or the report
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("flag")]
+        public Flag? Flag { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonPropertyName("last_read_seq")]
         public long? Last_read_seq { get; set; } = default!;
@@ -17468,6 +18806,12 @@ namespace Parley.Server.Sdk
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("record")]
         public bool Record { get; set; } = default!;
+
+        /// <summary>
+        /// Slow mode: seconds between two messages of one user who is not a moderator; 0 is off
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("slow_mode_s")]
+        public long Slow_mode_s { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonPropertyName("type")]
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
@@ -18041,6 +19385,41 @@ namespace Parley.Server.Sdk
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("dead")]
         public long Dead { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class DecideInBody
+    {
+
+        /// <summary>
+        /// A URL to the JSON Schema for this object.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("$schema")]
+        public System.Uri? Schema { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("action")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<DecideInBodyAction>))]
+        public DecideInBodyAction Action { get; set; } = default!;
+
+        /// <summary>
+        /// ban_user: channel (the default when the flag has a channel) or app
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("ban_scope")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<DecideInBodyBan_scope>))]
+        public DecideInBodyBan_scope? Ban_scope { get; set; } = default!;
+
+        /// <summary>
+        /// ban_user: the length of the ban; leave out for no end
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("ban_seconds")]
+        [System.ComponentModel.DataAnnotations.Range(0L, 31536000L)]
+        public long? Ban_seconds { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("reason")]
+        [System.ComponentModel.DataAnnotations.StringLength(500)]
+        public string? Reason { get; set; } = default!;
 
     }
 
@@ -18880,6 +20259,18 @@ namespace Parley.Server.Sdk
         [System.Text.Json.Serialization.JsonPropertyName("email")]
         public EmailContent? Email { get; set; } = default!;
 
+        /// <summary>
+        /// user.banned: the end of the ban; left out for a ban without an end
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("expires_at")]
+        public System.DateTimeOffset? Expires_at { get; set; } = default!;
+
+        /// <summary>
+        /// flag.new and report.new: the flag or the report
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("flag")]
+        public Flag? Flag { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonPropertyName("last_read_seq")]
         public long? Last_read_seq { get; set; } = default!;
 
@@ -19073,6 +20464,12 @@ namespace Parley.Server.Sdk
     public partial class File
     {
 
+        /// <summary>
+        /// Word and regex lists that channel types assign in config.blocklists
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("blocklists")]
+        public System.Collections.Generic.ICollection<FileBlocklist>? Blocklists { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonPropertyName("channel_types")]
         public System.Collections.Generic.ICollection<ChannelType>? Channel_types { get; set; } = default!;
 
@@ -19099,6 +20496,156 @@ namespace Parley.Server.Sdk
 
         [System.Text.Json.Serialization.JsonPropertyName("webhooks")]
         public System.Collections.Generic.ICollection<Webhook>? Webhooks { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class FileBlocklist
+    {
+
+        /// <summary>
+        /// Default word
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("mode")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<FileBlocklistMode>))]
+        public FileBlocklistMode? Mode { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("name")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Name { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("words")]
+        public System.Collections.Generic.ICollection<string>? Words { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class Flag
+    {
+
+        /// <summary>
+        /// A URL to the JSON Schema for this object.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("$schema")]
+        public System.Uri? Schema { get; set; } = default!;
+
+        /// <summary>
+        /// The channel of the flagged message or of the report
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("cid")]
+        public string? Cid { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("created_at")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public System.DateTimeOffset Created_at { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("decided_at")]
+        public System.DateTimeOffset? Decided_at { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("decision")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<FlagDecision>))]
+        public FlagDecision? Decision { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("id")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Id { get; set; } = default!;
+
+        /// <summary>
+        /// flag: a flag of a message; report: a report of a user
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("kind")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<FlagKind>))]
+        public FlagKind Kind { get; set; } = default!;
+
+        /// <summary>
+        /// flag: the flagged message
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("message")]
+        public Message? Message { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("reason")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Reason { get; set; } = default!;
+
+        /// <summary>
+        /// Left out for a flag of the backend or of a blocklist
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("reporter")]
+        public Participant? Reporter { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("status")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<FlagStatus>))]
+        public FlagStatus Status { get; set; } = default!;
+
+        /// <summary>
+        /// report: the reported user
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("user")]
+        public Participant? User { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class FlagList
+    {
+
+        /// <summary>
+        /// A URL to the JSON Schema for this object.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("$schema")]
+        public System.Uri? Schema { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("flags")]
+        public System.Collections.Generic.ICollection<Flag>? Flags { get; set; } = default!;
+
+        /// <summary>
+        /// The before value of the next page; left out on the last page
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("next")]
+        public System.DateTimeOffset? Next { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class FlagMessageInBody
+    {
+
+        /// <summary>
+        /// A URL to the JSON Schema for this object.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("$schema")]
+        public System.Uri? Schema { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("message_id")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public System.Guid Message_id { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("reason")]
+        [System.ComponentModel.DataAnnotations.StringLength(500)]
+        public string? Reason { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class FlagReceipt
+    {
+
+        /// <summary>
+        /// A URL to the JSON Schema for this object.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("$schema")]
+        public System.Uri? Schema { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("id")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Id { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("status")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<FlagReceiptStatus>))]
+        public FlagReceiptStatus Status { get; set; } = default!;
 
     }
 
@@ -20922,6 +22469,27 @@ namespace Parley.Server.Sdk
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PutBlocklistInBody
+    {
+
+        /// <summary>
+        /// A URL to the JSON Schema for this object.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("$schema")]
+        public System.Uri? Schema { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("mode")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<PutBlocklistInBodyMode>))]
+        public PutBlocklistInBodyMode Mode { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("words")]
+        [System.ComponentModel.DataAnnotations.MaxLength(10000)]
+        public System.Collections.Generic.ICollection<string>? Words { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class Reaction
     {
 
@@ -21113,6 +22681,37 @@ namespace Parley.Server.Sdk
 
         [System.Text.Json.Serialization.JsonPropertyName("removed")]
         public System.Collections.Generic.ICollection<string>? Removed { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ReportUserInBody
+    {
+
+        /// <summary>
+        /// A URL to the JSON Schema for this object.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("$schema")]
+        public System.Uri? Schema { get; set; } = default!;
+
+        /// <summary>
+        /// The channel where the user behaved badly
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("cid")]
+        [System.ComponentModel.DataAnnotations.StringLength(130)]
+        public string? Cid { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("reason")]
+        [System.ComponentModel.DataAnnotations.StringLength(500)]
+        public string? Reason { get; set; } = default!;
+
+        /// <summary>
+        /// The user to report. In a policy channel: a handle, or a real user ID only of a member whom the caller sees at full.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("user_id")]
+        [System.ComponentModel.DataAnnotations.Required]
+        [System.ComponentModel.DataAnnotations.StringLength(255, MinimumLength = 1)]
+        public string User_id { get; set; } = default!;
 
     }
 
@@ -21948,6 +23547,13 @@ namespace Parley.Server.Sdk
         [System.ComponentModel.DataAnnotations.StringLength(255)]
         public string? Name { get; set; } = default!;
 
+        /// <summary>
+        /// Slow mode: seconds between two messages of one user who is not a moderator; 0 turns it off. Needs the freeze_channel grant.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("slow_mode_s")]
+        [System.ComponentModel.DataAnnotations.Range(0L, 3600L)]
+        public long? Slow_mode_s { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
@@ -22422,6 +24028,18 @@ namespace Parley.Server.Sdk
 
         [System.Text.Json.Serialization.JsonPropertyName("event_id")]
         public long Event_id { get; set; } = default!;
+
+        /// <summary>
+        /// user.banned: the end of the ban; left out for a ban without an end
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("expires_at")]
+        public System.DateTimeOffset? Expires_at { get; set; } = default!;
+
+        /// <summary>
+        /// flag.new and report.new: the flag or the report
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("flag")]
+        public Flag? Flag { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonPropertyName("last_read_seq")]
         public long? Last_read_seq { get; set; } = default!;
@@ -23009,6 +24627,44 @@ namespace Parley.Server.Sdk
     }
 
     /// <summary>
+    /// Leave out for every status
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum Status
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"open")]
+        [System.Runtime.Serialization.EnumMember(Value = @"open")]
+        Open = 0,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"dismissed")]
+        [System.Runtime.Serialization.EnumMember(Value = @"dismissed")]
+        Dismissed = 1,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"actioned")]
+        [System.Runtime.Serialization.EnumMember(Value = @"actioned")]
+        Actioned = 2,
+
+    }
+
+    /// <summary>
+    /// Leave out for both
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum Kind
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"flag")]
+        [System.Runtime.Serialization.EnumMember(Value = @"flag")]
+        Flag = 0,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"report")]
+        [System.Runtime.Serialization.EnumMember(Value = @"report")]
+        Report = 1,
+
+    }
+
+    /// <summary>
     /// hard deletes the user's data; anonymize keeps standard messages under a tombstone ID. Default: the app setting on_user_delete.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
@@ -23029,7 +24685,7 @@ namespace Parley.Server.Sdk
     /// Only attempts with this result
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public enum Status
+    public enum Status2
     {
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName(@"delivered")]
@@ -23093,6 +24749,20 @@ namespace Parley.Server.Sdk
         [System.Text.Json.Serialization.JsonStringEnumMemberName(@"url")]
         [System.Runtime.Serialization.EnumMember(Value = @"url")]
         Url = 1,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum BlocklistMode
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"word")]
+        [System.Runtime.Serialization.EnumMember(Value = @"word")]
+        Word = 0,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"regex")]
+        [System.Runtime.Serialization.EnumMember(Value = @"regex")]
+        Regex = 1,
 
     }
 
@@ -23252,29 +24922,33 @@ namespace Parley.Server.Sdk
         [System.Runtime.Serialization.EnumMember(Value = @"policy_template")]
         Policy_template = 1,
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"blocklist")]
+        [System.Runtime.Serialization.EnumMember(Value = @"blocklist")]
+        Blocklist = 2,
+
         [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel_type")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel_type")]
-        Channel_type = 2,
+        Channel_type = 3,
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName(@"webhook")]
         [System.Runtime.Serialization.EnumMember(Value = @"webhook")]
-        Webhook = 3,
+        Webhook = 4,
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName(@"hook")]
         [System.Runtime.Serialization.EnumMember(Value = @"hook")]
-        Hook = 4,
+        Hook = 5,
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel")]
         [System.Runtime.Serialization.EnumMember(Value = @"channel")]
-        Channel = 5,
+        Channel = 6,
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName(@"push_provider")]
         [System.Runtime.Serialization.EnumMember(Value = @"push_provider")]
-        Push_provider = 6,
+        Push_provider = 7,
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName(@"email")]
         [System.Runtime.Serialization.EnumMember(Value = @"email")]
-        Email = 7,
+        Email = 8,
 
     }
 
@@ -23303,6 +24977,42 @@ namespace Parley.Server.Sdk
         [System.Text.Json.Serialization.JsonStringEnumMemberName(@"ci")]
         [System.Runtime.Serialization.EnumMember(Value = @"ci")]
         Ci = 2,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum DecideInBodyAction
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"dismiss")]
+        [System.Runtime.Serialization.EnumMember(Value = @"dismiss")]
+        Dismiss = 0,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"delete_message")]
+        [System.Runtime.Serialization.EnumMember(Value = @"delete_message")]
+        Delete_message = 1,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"ban_user")]
+        [System.Runtime.Serialization.EnumMember(Value = @"ban_user")]
+        Ban_user = 2,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"freeze_channel")]
+        [System.Runtime.Serialization.EnumMember(Value = @"freeze_channel")]
+        Freeze_channel = 3,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum DecideInBodyBan_scope
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"channel")]
+        [System.Runtime.Serialization.EnumMember(Value = @"channel")]
+        Channel = 0,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"app")]
+        [System.Runtime.Serialization.EnumMember(Value = @"app")]
+        App = 1,
 
     }
 
@@ -23728,6 +25438,92 @@ namespace Parley.Server.Sdk
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum FileBlocklistMode
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"word")]
+        [System.Runtime.Serialization.EnumMember(Value = @"word")]
+        Word = 0,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"regex")]
+        [System.Runtime.Serialization.EnumMember(Value = @"regex")]
+        Regex = 1,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum FlagDecision
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"dismiss")]
+        [System.Runtime.Serialization.EnumMember(Value = @"dismiss")]
+        Dismiss = 0,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"delete_message")]
+        [System.Runtime.Serialization.EnumMember(Value = @"delete_message")]
+        Delete_message = 1,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"ban_user")]
+        [System.Runtime.Serialization.EnumMember(Value = @"ban_user")]
+        Ban_user = 2,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"freeze_channel")]
+        [System.Runtime.Serialization.EnumMember(Value = @"freeze_channel")]
+        Freeze_channel = 3,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum FlagKind
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"flag")]
+        [System.Runtime.Serialization.EnumMember(Value = @"flag")]
+        Flag = 0,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"report")]
+        [System.Runtime.Serialization.EnumMember(Value = @"report")]
+        Report = 1,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum FlagStatus
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"open")]
+        [System.Runtime.Serialization.EnumMember(Value = @"open")]
+        Open = 0,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"dismissed")]
+        [System.Runtime.Serialization.EnumMember(Value = @"dismissed")]
+        Dismissed = 1,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"actioned")]
+        [System.Runtime.Serialization.EnumMember(Value = @"actioned")]
+        Actioned = 2,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum FlagReceiptStatus
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"open")]
+        [System.Runtime.Serialization.EnumMember(Value = @"open")]
+        Open = 0,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"dismissed")]
+        [System.Runtime.Serialization.EnumMember(Value = @"dismissed")]
+        Dismissed = 1,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"actioned")]
+        [System.Runtime.Serialization.EnumMember(Value = @"actioned")]
+        Actioned = 2,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public enum HealthCheckType
     {
 
@@ -24108,6 +25904,20 @@ namespace Parley.Server.Sdk
         [System.Text.Json.Serialization.JsonStringEnumMemberName(@"webpush")]
         [System.Runtime.Serialization.EnumMember(Value = @"webpush")]
         Webpush = 2,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum PutBlocklistInBodyMode
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"word")]
+        [System.Runtime.Serialization.EnumMember(Value = @"word")]
+        Word = 0,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName(@"regex")]
+        [System.Runtime.Serialization.EnumMember(Value = @"regex")]
+        Regex = 1,
 
     }
 

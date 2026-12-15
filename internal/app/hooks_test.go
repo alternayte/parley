@@ -97,6 +97,21 @@ func TestSCN_INT_002_BeforeSendHook(t *testing.T) {
 		}
 	})
 
+	t.Run("a rewrite that adds a blocklisted word is refused", func(t *testing.T) {
+		srv.must(http.StatusOK, "PUT", "/v1/blocklists/hookspam", map[string]any{"mode": "word", "words": []string{"spam"}})
+		setBlocklist(t, srv, "hookspam", "block")
+		hs.Set(fakehooks.Script{Mode: "rewrite", Message: map[string]any{"text": "now with sp4m"}})
+		checkProblem(t, send(ana, "messaging:t1", "clean text", nil), http.StatusBadRequest, "blocklist_blocked")
+		setBlocklist(t, srv, "hookspam", "mask")
+		r := send(ana, "messaging:t1", "clean text", nil)
+		if r.Status != http.StatusOK || r.JSON(t)["text"] != "now with ****" {
+			t.Fatalf("a masked rewrite: %d %s", r.Status, r.Body)
+		}
+		cfg := srv.must(http.StatusOK, "GET", "/v1/channel-types/messaging", nil).JSON(t)["config"].(map[string]any)
+		cfg["blocklists"] = []map[string]any{}
+		srv.must(http.StatusOK, "PUT", "/v1/channel-types/messaging", map[string]any{"config": cfg})
+	})
+
 	t.Run("a rewrite that adds an external attachment in a policy channel is refused", func(t *testing.T) {
 		hs.Set(fakehooks.Script{Mode: "rewrite", Message: map[string]any{"attachments": []map[string]any{{"url": "https://docs.test/a"}}}})
 		checkProblem(t, send(rae, "review:m1", "my review", nil), http.StatusBadRequest, "validation_failed")

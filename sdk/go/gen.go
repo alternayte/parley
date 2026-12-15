@@ -43,6 +43,12 @@ const (
 	AttachmentTypeUrl  AttachmentType = "url"
 )
 
+// Defines values for BlocklistMode.
+const (
+	BlocklistModeRegex BlocklistMode = "regex"
+	BlocklistModeWord  BlocklistMode = "word"
+)
+
 // Defines values for BridgePayloadType.
 const (
 	BridgePayloadTypeChannelCreated             BridgePayloadType = "channel.created"
@@ -86,6 +92,7 @@ const (
 
 // Defines values for ChangeKind.
 const (
+	ChangeKindBlocklist      ChangeKind = "blocklist"
 	ChangeKindChannel        ChangeKind = "channel"
 	ChangeKindChannelType    ChangeKind = "channel_type"
 	ChangeKindEmail          ChangeKind = "email"
@@ -106,6 +113,20 @@ const (
 	CreateTokenInBodyKindAgent  CreateTokenInBodyKind = "agent"
 	CreateTokenInBodyKindCi     CreateTokenInBodyKind = "ci"
 	CreateTokenInBodyKindPerson CreateTokenInBodyKind = "person"
+)
+
+// Defines values for DecideInBodyAction.
+const (
+	DecideInBodyActionBanUser       DecideInBodyAction = "ban_user"
+	DecideInBodyActionDeleteMessage DecideInBodyAction = "delete_message"
+	DecideInBodyActionDismiss       DecideInBodyAction = "dismiss"
+	DecideInBodyActionFreezeChannel DecideInBodyAction = "freeze_channel"
+)
+
+// Defines values for DecideInBodyBanScope.
+const (
+	DecideInBodyBanScopeApp     DecideInBodyBanScope = "app"
+	DecideInBodyBanScopeChannel DecideInBodyBanScope = "channel"
 )
 
 // Defines values for DefinitionNameGuard.
@@ -248,6 +269,40 @@ const (
 	ExportViewViewFull   ExportViewView = "full"
 	ExportViewViewMember ExportViewView = "member"
 	ExportViewViewUser   ExportViewView = "user"
+)
+
+// Defines values for FileBlocklistMode.
+const (
+	FileBlocklistModeRegex FileBlocklistMode = "regex"
+	FileBlocklistModeWord  FileBlocklistMode = "word"
+)
+
+// Defines values for FlagDecision.
+const (
+	FlagDecisionBanUser       FlagDecision = "ban_user"
+	FlagDecisionDeleteMessage FlagDecision = "delete_message"
+	FlagDecisionDismiss       FlagDecision = "dismiss"
+	FlagDecisionFreezeChannel FlagDecision = "freeze_channel"
+)
+
+// Defines values for FlagKind.
+const (
+	FlagKindFlag   FlagKind = "flag"
+	FlagKindReport FlagKind = "report"
+)
+
+// Defines values for FlagStatus.
+const (
+	FlagStatusActioned  FlagStatus = "actioned"
+	FlagStatusDismissed FlagStatus = "dismissed"
+	FlagStatusOpen      FlagStatus = "open"
+)
+
+// Defines values for FlagReceiptStatus.
+const (
+	FlagReceiptStatusActioned  FlagReceiptStatus = "actioned"
+	FlagReceiptStatusDismissed FlagReceiptStatus = "dismissed"
+	FlagReceiptStatusOpen      FlagReceiptStatus = "open"
 )
 
 // Defines values for HealthCheckType.
@@ -406,6 +461,12 @@ const (
 	PushProviderViewKindWebpush PushProviderViewKind = "webpush"
 )
 
+// Defines values for PutBlocklistInBodyMode.
+const (
+	PutBlocklistInBodyModeRegex PutBlocklistInBodyMode = "regex"
+	PutBlocklistInBodyModeWord  PutBlocklistInBodyMode = "word"
+)
+
 // Defines values for ResyncRequiredType.
 const (
 	ResyncRequiredTypeResyncRequired ResyncRequiredType = "resync.required"
@@ -551,6 +612,19 @@ const (
 	ListChannelsParamsSortUnreadCount   ListChannelsParamsSort = "unread_count"
 )
 
+// Defines values for ListFlagsParamsStatus.
+const (
+	ListFlagsParamsStatusActioned  ListFlagsParamsStatus = "actioned"
+	ListFlagsParamsStatusDismissed ListFlagsParamsStatus = "dismissed"
+	ListFlagsParamsStatusOpen      ListFlagsParamsStatus = "open"
+)
+
+// Defines values for ListFlagsParamsKind.
+const (
+	ListFlagsParamsKindFlag   ListFlagsParamsKind = "flag"
+	ListFlagsParamsKindReport ListFlagsParamsKind = "report"
+)
+
 // Defines values for DeleteUserParamsMode.
 const (
 	DeleteUserParamsModeAnonymize DeleteUserParamsMode = "anonymize"
@@ -691,6 +765,41 @@ type AuthResponse struct {
 	User                      User    `json:"user"`
 }
 
+// Ban defines model for Ban.
+type Ban struct {
+	// Cid The channel of a channel ban; left out for an app-wide ban
+	Cid       *string   `json:"cid,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+
+	// ExpiresAt Left out for a ban without an end
+	ExpiresAt *time.Time  `json:"expires_at,omitempty"`
+	Reason    string      `json:"reason"`
+	User      Participant `json:"user"`
+}
+
+// BanInBody defines model for BanInBody.
+type BanInBody struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string `json:"$schema,omitempty"`
+
+	// Cid The channel of a channel ban; leave out for an app-wide ban
+	Cid *string `json:"cid,omitempty"`
+
+	// ExpiresInS Seconds until the ban ends; leave out for no end
+	ExpiresInS *int64  `json:"expires_in_s,omitempty"`
+	Reason     *string `json:"reason,omitempty"`
+
+	// UserId The user to ban. A user token in a policy channel names a member as for reports.
+	UserId string `json:"user_id"`
+}
+
+// BanListOutBody defines model for BanListOutBody.
+type BanListOutBody struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string `json:"$schema,omitempty"`
+	Bans   *[]Ban  `json:"bans"`
+}
+
 // BlockInBody defines model for BlockInBody.
 type BlockInBody struct {
 	// Schema A URL to the JSON Schema for this object.
@@ -698,6 +807,27 @@ type BlockInBody struct {
 
 	// UserId The user to block, by real user ID
 	UserId string `json:"user_id"`
+}
+
+// Blocklist defines model for Blocklist.
+type Blocklist struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema    *string       `json:"$schema,omitempty"`
+	CreatedAt time.Time     `json:"created_at"`
+	Mode      BlocklistMode `json:"mode"`
+	Name      string        `json:"name"`
+	UpdatedAt time.Time     `json:"updated_at"`
+	Words     *[]string     `json:"words"`
+}
+
+// BlocklistMode defines model for Blocklist.Mode.
+type BlocklistMode string
+
+// BlocklistListOutBody defines model for BlocklistListOutBody.
+type BlocklistListOutBody struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema     *string      `json:"$schema,omitempty"`
+	Blocklists *[]Blocklist `json:"blocklists"`
 }
 
 // BlocklistRef defines model for BlocklistRef.
@@ -722,6 +852,10 @@ type BridgePayload struct {
 	CreatedAt    *time.Time    `json:"created_at,omitempty"`
 	Email        *EmailContent `json:"email,omitempty"`
 	EventId      int64         `json:"event_id"`
+
+	// ExpiresAt user.banned: the end of the ban; left out for a ban without an end
+	ExpiresAt    *time.Time    `json:"expires_at,omitempty"`
+	Flag         *Flag         `json:"flag,omitempty"`
 	LastReadSeq  *int64        `json:"last_read_seq,omitempty"`
 	Member       *Member       `json:"member,omitempty"`
 	Message      *Message      `json:"message,omitempty"`
@@ -810,7 +944,10 @@ type Channel struct {
 	Policy      *ChannelPolicy `json:"policy,omitempty"`
 
 	// Record A record channel keeps every event in a hash chain (§10)
-	Record    bool      `json:"record"`
+	Record bool `json:"record"`
+
+	// SlowModeS Slow mode: seconds between two messages of one user who is not a moderator; 0 is off
+	SlowModeS int64     `json:"slow_mode_s"`
 	Type      string    `json:"type"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
@@ -1046,6 +1183,26 @@ type DeadDeliveries struct {
 	// Dead Dead deliver rows in the QueueBox outbox. More than 0 needs an operator: see the deliver endpoint logs, then replay.
 	Dead int64 `json:"dead"`
 }
+
+// DecideInBody defines model for DecideInBody.
+type DecideInBody struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string            `json:"$schema,omitempty"`
+	Action DecideInBodyAction `json:"action"`
+
+	// BanScope ban_user: channel (the default when the flag has a channel) or app
+	BanScope *DecideInBodyBanScope `json:"ban_scope,omitempty"`
+
+	// BanSeconds ban_user: the length of the ban; leave out for no end
+	BanSeconds *int64  `json:"ban_seconds,omitempty"`
+	Reason     *string `json:"reason,omitempty"`
+}
+
+// DecideInBodyAction defines model for DecideInBody.Action.
+type DecideInBodyAction string
+
+// DecideInBodyBanScope ban_user: channel (the default when the flag has a channel) or app
+type DecideInBodyBanScope string
 
 // Definition defines model for Definition.
 type Definition struct {
@@ -1425,6 +1582,10 @@ type Event struct {
 	Cid          *string       `json:"cid,omitempty"`
 	CreatedAt    *time.Time    `json:"created_at,omitempty"`
 	Email        *EmailContent `json:"email,omitempty"`
+
+	// ExpiresAt user.banned: the end of the ban; left out for a ban without an end
+	ExpiresAt    *time.Time    `json:"expires_at,omitempty"`
+	Flag         *Flag         `json:"flag,omitempty"`
 	LastReadSeq  *int64        `json:"last_read_seq,omitempty"`
 	Member       *Member       `json:"member,omitempty"`
 	Message      *Message      `json:"message,omitempty"`
@@ -1518,6 +1679,8 @@ type Features struct {
 
 // File defines model for File.
 type File struct {
+	// Blocklists Word and regex lists that channel types assign in config.blocklists
+	Blocklists      *[]FileBlocklist  `json:"blocklists"`
 	ChannelTypes    *[]ChannelType    `json:"channel_types"`
 	Email           *Email            `json:"email,omitempty"`
 	Hooks           *[]Hook           `json:"hooks"`
@@ -1528,6 +1691,76 @@ type File struct {
 	Settings *map[string]interface{} `json:"settings,omitempty"`
 	Webhooks *[]Webhook              `json:"webhooks"`
 }
+
+// FileBlocklist defines model for FileBlocklist.
+type FileBlocklist struct {
+	// Mode Default word
+	Mode  *FileBlocklistMode `json:"mode,omitempty"`
+	Name  string             `json:"name"`
+	Words *[]string          `json:"words"`
+}
+
+// FileBlocklistMode Default word
+type FileBlocklistMode string
+
+// Flag defines model for Flag.
+type Flag struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string `json:"$schema,omitempty"`
+
+	// Cid The channel of the flagged message or of the report
+	Cid       *string       `json:"cid,omitempty"`
+	CreatedAt time.Time     `json:"created_at"`
+	DecidedAt *time.Time    `json:"decided_at,omitempty"`
+	Decision  *FlagDecision `json:"decision,omitempty"`
+	Id        string        `json:"id"`
+
+	// Kind flag: a flag of a message; report: a report of a user
+	Kind     FlagKind     `json:"kind"`
+	Message  *Message     `json:"message,omitempty"`
+	Reason   string       `json:"reason"`
+	Reporter *Participant `json:"reporter,omitempty"`
+	Status   FlagStatus   `json:"status"`
+	User     *Participant `json:"user,omitempty"`
+}
+
+// FlagDecision defines model for Flag.Decision.
+type FlagDecision string
+
+// FlagKind flag: a flag of a message; report: a report of a user
+type FlagKind string
+
+// FlagStatus defines model for Flag.Status.
+type FlagStatus string
+
+// FlagList defines model for FlagList.
+type FlagList struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string `json:"$schema,omitempty"`
+	Flags  *[]Flag `json:"flags"`
+
+	// Next The before value of the next page; left out on the last page
+	Next *time.Time `json:"next,omitempty"`
+}
+
+// FlagMessageInBody defines model for FlagMessageInBody.
+type FlagMessageInBody struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema    *string            `json:"$schema,omitempty"`
+	MessageId openapi_types.UUID `json:"message_id"`
+	Reason    *string            `json:"reason,omitempty"`
+}
+
+// FlagReceipt defines model for FlagReceipt.
+type FlagReceipt struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string           `json:"$schema,omitempty"`
+	Id     string            `json:"id"`
+	Status FlagReceiptStatus `json:"status"`
+}
+
+// FlagReceiptStatus defines model for FlagReceipt.Status.
+type FlagReceiptStatus string
 
 // HealthCheck defines model for HealthCheck.
 type HealthCheck struct {
@@ -2332,6 +2565,17 @@ type PushProviderView struct {
 // PushProviderViewKind defines model for PushProviderView.Kind.
 type PushProviderViewKind string
 
+// PutBlocklistInBody defines model for PutBlocklistInBody.
+type PutBlocklistInBody struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string                `json:"$schema,omitempty"`
+	Mode   PutBlocklistInBodyMode `json:"mode"`
+	Words  *[]string              `json:"words"`
+}
+
+// PutBlocklistInBodyMode defines model for PutBlocklistInBody.Mode.
+type PutBlocklistInBodyMode string
+
 // Reaction defines model for Reaction.
 type Reaction struct {
 	MessageId string       `json:"message_id"`
@@ -2414,6 +2658,19 @@ type RepliesOutBody struct {
 // Report defines model for Report.
 type Report struct {
 	Removed *[]string `json:"removed"`
+}
+
+// ReportUserInBody defines model for ReportUserInBody.
+type ReportUserInBody struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string `json:"$schema,omitempty"`
+
+	// Cid The channel where the user behaved badly
+	Cid    *string `json:"cid,omitempty"`
+	Reason *string `json:"reason,omitempty"`
+
+	// UserId The user to report. In a policy channel: a handle, or a real user ID only of a member whom the caller sees at full.
+	UserId string `json:"user_id"`
 }
 
 // Result defines model for Result.
@@ -2750,6 +3007,9 @@ type UpdateChannelInBody struct {
 	Frozen *bool       `json:"frozen,omitempty"`
 	Image  *string     `json:"image,omitempty"`
 	Name   *string     `json:"name,omitempty"`
+
+	// SlowModeS Slow mode: seconds between two messages of one user who is not a moderator; 0 turns it off. Needs the freeze_channel grant.
+	SlowModeS *int64 `json:"slow_mode_s,omitempty"`
 }
 
 // UpdateTypeInBody defines model for UpdateTypeInBody.
@@ -2952,6 +3212,10 @@ type WebhookPayload struct {
 	CreatedAt    *time.Time    `json:"created_at,omitempty"`
 	Email        *EmailContent `json:"email,omitempty"`
 	EventId      int64         `json:"event_id"`
+
+	// ExpiresAt user.banned: the end of the ban; left out for a ban without an end
+	ExpiresAt    *time.Time    `json:"expires_at,omitempty"`
+	Flag         *Flag         `json:"flag,omitempty"`
 	LastReadSeq  *int64        `json:"last_read_seq,omitempty"`
 	Member       *Member       `json:"member,omitempty"`
 	Message      *Message      `json:"message,omitempty"`
@@ -3146,6 +3410,24 @@ type UpdateInstanceSettingsJSONBody map[string]interface{}
 // UpdateAppSettingsJSONBody defines parameters for UpdateAppSettings.
 type UpdateAppSettingsJSONBody map[string]interface{}
 
+// UnbanUserParams defines parameters for UnbanUser.
+type UnbanUserParams struct {
+	UserId string `form:"user_id" json:"user_id"`
+
+	// Cid The channel of a channel ban; leave out for an app-wide ban
+	Cid *string `form:"cid,omitempty" json:"cid,omitempty"`
+}
+
+// ListBansParams defines parameters for ListBans.
+type ListBansParams struct {
+	UserId *string `form:"user_id,omitempty" json:"user_id,omitempty"`
+	Cid    *string `form:"cid,omitempty" json:"cid,omitempty"`
+
+	// Active Only bans that apply now
+	Active *bool  `form:"active,omitempty" json:"active,omitempty"`
+	Limit  *int64 `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // UnblockParams defines parameters for Unblock.
 type UnblockParams struct {
 	UserId string `form:"user_id" json:"user_id"`
@@ -3226,6 +3508,26 @@ type DownloadExportParams struct {
 	Expires *int64  `form:"expires,omitempty" json:"expires,omitempty"`
 	Sig     *string `form:"sig,omitempty" json:"sig,omitempty"`
 }
+
+// ListFlagsParams defines parameters for ListFlags.
+type ListFlagsParams struct {
+	// Status Leave out for every status
+	Status *ListFlagsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Kind Leave out for both
+	Kind *ListFlagsParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+	Cid  *string              `form:"cid,omitempty" json:"cid,omitempty"`
+
+	// Before Cursor: the created_at of the last item of the previous page
+	Before *time.Time `form:"before,omitempty" json:"before,omitempty"`
+	Limit  *int64     `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListFlagsParamsStatus defines parameters for ListFlags.
+type ListFlagsParamsStatus string
+
+// ListFlagsParamsKind defines parameters for ListFlags.
+type ListFlagsParamsKind string
 
 // DeleteMessageParams defines parameters for DeleteMessage.
 type DeleteMessageParams struct {
@@ -3401,6 +3703,12 @@ type TestAppJWKSJSONRequestBody = JwksTestInBody
 // UpdateAppSettingsJSONRequestBody defines body for UpdateAppSettings for application/json ContentType.
 type UpdateAppSettingsJSONRequestBody UpdateAppSettingsJSONBody
 
+// BanUserJSONRequestBody defines body for BanUser for application/json ContentType.
+type BanUserJSONRequestBody = BanInBody
+
+// PutBlocklistJSONRequestBody defines body for PutBlocklist for application/json ContentType.
+type PutBlocklistJSONRequestBody = PutBlocklistInBody
+
 // BlockJSONRequestBody defines body for Block for application/json ContentType.
 type BlockJSONRequestBody = BlockInBody
 
@@ -3476,6 +3784,12 @@ type SetEmailSettingsJSONRequestBody = EmailSettingsBody
 // TestEmailSettingsJSONRequestBody defines body for TestEmailSettings for application/json ContentType.
 type TestEmailSettingsJSONRequestBody = EmailTestInBody
 
+// FlagMessageJSONRequestBody defines body for FlagMessage for application/json ContentType.
+type FlagMessageJSONRequestBody = FlagMessageInBody
+
+// DecideFlagJSONRequestBody defines body for DecideFlag for application/json ContentType.
+type DecideFlagJSONRequestBody = DecideInBody
+
 // UpdateMessageJSONRequestBody defines body for UpdateMessage for application/json ContentType.
 type UpdateMessageJSONRequestBody = EditInBody
 
@@ -3514,6 +3828,9 @@ type UpdatePushProviderJSONRequestBody = PushProviderSettings
 
 // TestPushProviderJSONRequestBody defines body for TestPushProvider for application/json ContentType.
 type TestPushProviderJSONRequestBody = ProviderTestInBody
+
+// ReportUserJSONRequestBody defines body for ReportUser for application/json ContentType.
+type ReportUserJSONRequestBody = ReportUserInBody
 
 // CompleteSetupJSONRequestBody defines body for CompleteSetup for application/json ContentType.
 type CompleteSetupJSONRequestBody = SetupInBody
@@ -3821,6 +4138,31 @@ type ClientInterface interface {
 	// ListAppSettingsHistory request
 	ListAppSettingsHistory(ctx context.Context, appId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UnbanUser request
+	UnbanUser(ctx context.Context, params *UnbanUserParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListBans request
+	ListBans(ctx context.Context, params *ListBansParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BanUserWithBody request with any body
+	BanUserWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	BanUser(ctx context.Context, body BanUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListBlocklists request
+	ListBlocklists(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteBlocklist request
+	DeleteBlocklist(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetBlocklist request
+	GetBlocklist(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutBlocklistWithBody request with any body
+	PutBlocklistWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PutBlocklist(ctx context.Context, name string, body PutBlocklistJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// Unblock request
 	Unblock(ctx context.Context, params *UnblockParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -4039,6 +4381,22 @@ type ClientInterface interface {
 	// GetExport request
 	GetExport(ctx context.Context, exportId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListFlags request
+	ListFlags(ctx context.Context, params *ListFlagsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FlagMessageWithBody request with any body
+	FlagMessageWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	FlagMessage(ctx context.Context, body FlagMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetFlag request
+	GetFlag(ctx context.Context, flagId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideFlagWithBody request with any body
+	DecideFlagWithBody(ctx context.Context, flagId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	DecideFlag(ctx context.Context, flagId openapi_types.UUID, body DecideFlagJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetInbox request
 	GetInbox(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -4163,6 +4521,11 @@ type ClientInterface interface {
 
 	// GetWebPushKey request
 	GetWebPushKey(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportUserWithBody request with any body
+	ReportUserWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	ReportUser(ctx context.Context, body ReportUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SearchMessages request
 	SearchMessages(ctx context.Context, params *SearchMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5196,6 +5559,114 @@ func (c *Client) ListAppSettingsHistory(ctx context.Context, appId openapi_types
 	return c.Client.Do(req)
 }
 
+func (c *Client) UnbanUser(ctx context.Context, params *UnbanUserParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUnbanUserRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListBans(ctx context.Context, params *ListBansParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBansRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) BanUserWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBanUserRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) BanUser(ctx context.Context, body BanUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBanUserRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListBlocklists(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBlocklistsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeleteBlocklist(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteBlocklistRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetBlocklist(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBlocklistRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PutBlocklistWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutBlocklistRequestWithBody(c.Server, name, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PutBlocklist(ctx context.Context, name string, body PutBlocklistJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutBlocklistRequest(c.Server, name, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) Unblock(ctx context.Context, params *UnblockParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUnblockRequest(c.Server, params)
 	if err != nil {
@@ -6168,6 +6639,78 @@ func (c *Client) GetExport(ctx context.Context, exportId string, reqEditors ...R
 	return c.Client.Do(req)
 }
 
+func (c *Client) ListFlags(ctx context.Context, params *ListFlagsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListFlagsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) FlagMessageWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFlagMessageRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) FlagMessage(ctx context.Context, body FlagMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFlagMessageRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetFlag(ctx context.Context, flagId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetFlagRequest(c.Server, flagId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DecideFlagWithBody(ctx context.Context, flagId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideFlagRequestWithBody(c.Server, flagId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DecideFlag(ctx context.Context, flagId openapi_types.UUID, body DecideFlagJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideFlagRequest(c.Server, flagId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) GetInbox(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetInboxRequest(c.Server)
 	if err != nil {
@@ -6710,6 +7253,30 @@ func (c *Client) TestPushProvider(ctx context.Context, providerId openapi_types.
 
 func (c *Client) GetWebPushKey(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetWebPushKeyRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ReportUserWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportUserRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ReportUser(ctx context.Context, body ReportUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportUserRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -8962,6 +9529,346 @@ func NewListAppSettingsHistoryRequest(server string, appId openapi_types.UUID) (
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewUnbanUserRequest generates requests for UnbanUser
+func NewUnbanUserRequest(server string, params *UnbanUserParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/bans")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if queryFrag, err := runtime.StyleParamWithLocation("form", false, "user_id", runtime.ParamLocationQuery, params.UserId); err != nil {
+			return nil, err
+		} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+			return nil, err
+		} else {
+			for k, v := range parsed {
+				for _, v2 := range v {
+					queryValues.Add(k, v2)
+				}
+			}
+		}
+
+		if params.Cid != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "cid", runtime.ParamLocationQuery, *params.Cid); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListBansRequest generates requests for ListBans
+func NewListBansRequest(server string, params *ListBansParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/bans")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.UserId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "user_id", runtime.ParamLocationQuery, *params.UserId); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Cid != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "cid", runtime.ParamLocationQuery, *params.Cid); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Active != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "active", runtime.ParamLocationQuery, *params.Active); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "limit", runtime.ParamLocationQuery, *params.Limit); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewBanUserRequest calls the generic BanUser builder with application/json body
+func NewBanUserRequest(server string, body BanUserJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewBanUserRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewBanUserRequestWithBody generates requests for BanUser with any type of body
+func NewBanUserRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/bans")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListBlocklistsRequest generates requests for ListBlocklists
+func NewListBlocklistsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/blocklists")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteBlocklistRequest generates requests for DeleteBlocklist
+func NewDeleteBlocklistRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "name", runtime.ParamLocationPath, name)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/blocklists/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetBlocklistRequest generates requests for GetBlocklist
+func NewGetBlocklistRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "name", runtime.ParamLocationPath, name)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/blocklists/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutBlocklistRequest calls the generic PutBlocklist builder with application/json body
+func NewPutBlocklistRequest(server string, name string, body PutBlocklistJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutBlocklistRequestWithBody(server, name, "application/json", bodyReader)
+}
+
+// NewPutBlocklistRequestWithBody generates requests for PutBlocklist with any type of body
+func NewPutBlocklistRequestWithBody(server string, name string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "name", runtime.ParamLocationPath, name)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/blocklists/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PUT", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -11685,6 +12592,240 @@ func NewGetExportRequest(server string, exportId string) (*http.Request, error) 
 	return req, nil
 }
 
+// NewListFlagsRequest generates requests for ListFlags
+func NewListFlagsRequest(server string, params *ListFlagsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/flags")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.Status != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "status", runtime.ParamLocationQuery, *params.Status); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Kind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "kind", runtime.ParamLocationQuery, *params.Kind); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Cid != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "cid", runtime.ParamLocationQuery, *params.Cid); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "before", runtime.ParamLocationQuery, *params.Before); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "limit", runtime.ParamLocationQuery, *params.Limit); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewFlagMessageRequest calls the generic FlagMessage builder with application/json body
+func NewFlagMessageRequest(server string, body FlagMessageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewFlagMessageRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewFlagMessageRequestWithBody generates requests for FlagMessage with any type of body
+func NewFlagMessageRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/flags")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetFlagRequest generates requests for GetFlag
+func NewGetFlagRequest(server string, flagId openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "flag_id", runtime.ParamLocationPath, flagId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/flags/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDecideFlagRequest calls the generic DecideFlag builder with application/json body
+func NewDecideFlagRequest(server string, flagId openapi_types.UUID, body DecideFlagJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDecideFlagRequestWithBody(server, flagId, "application/json", bodyReader)
+}
+
+// NewDecideFlagRequestWithBody generates requests for DecideFlag with any type of body
+func NewDecideFlagRequestWithBody(server string, flagId openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "flag_id", runtime.ParamLocationPath, flagId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/flags/%s/decision", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetInboxRequest generates requests for GetInbox
 func NewGetInboxRequest(server string) (*http.Request, error) {
 	var err error
@@ -13100,6 +14241,46 @@ func NewGetWebPushKeyRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewReportUserRequest calls the generic ReportUser builder with application/json body
+func NewReportUserRequest(server string, body ReportUserJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReportUserRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewReportUserRequestWithBody generates requests for ReportUser with any type of body
+func NewReportUserRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/reports")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -14616,6 +15797,31 @@ type ClientWithResponsesInterface interface {
 	// ListAppSettingsHistoryWithResponse request
 	ListAppSettingsHistoryWithResponse(ctx context.Context, appId openapi_types.UUID, reqEditors ...RequestEditorFn) (*ListAppSettingsHistoryResponse, error)
 
+	// UnbanUserWithResponse request
+	UnbanUserWithResponse(ctx context.Context, params *UnbanUserParams, reqEditors ...RequestEditorFn) (*UnbanUserResponse, error)
+
+	// ListBansWithResponse request
+	ListBansWithResponse(ctx context.Context, params *ListBansParams, reqEditors ...RequestEditorFn) (*ListBansResponse, error)
+
+	// BanUserWithBodyWithResponse request with any body
+	BanUserWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BanUserResponse, error)
+
+	BanUserWithResponse(ctx context.Context, body BanUserJSONRequestBody, reqEditors ...RequestEditorFn) (*BanUserResponse, error)
+
+	// ListBlocklistsWithResponse request
+	ListBlocklistsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListBlocklistsResponse, error)
+
+	// DeleteBlocklistWithResponse request
+	DeleteBlocklistWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*DeleteBlocklistResponse, error)
+
+	// GetBlocklistWithResponse request
+	GetBlocklistWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetBlocklistResponse, error)
+
+	// PutBlocklistWithBodyWithResponse request with any body
+	PutBlocklistWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutBlocklistResponse, error)
+
+	PutBlocklistWithResponse(ctx context.Context, name string, body PutBlocklistJSONRequestBody, reqEditors ...RequestEditorFn) (*PutBlocklistResponse, error)
+
 	// UnblockWithResponse request
 	UnblockWithResponse(ctx context.Context, params *UnblockParams, reqEditors ...RequestEditorFn) (*UnblockResponse, error)
 
@@ -14834,6 +16040,22 @@ type ClientWithResponsesInterface interface {
 	// GetExportWithResponse request
 	GetExportWithResponse(ctx context.Context, exportId string, reqEditors ...RequestEditorFn) (*GetExportResponse, error)
 
+	// ListFlagsWithResponse request
+	ListFlagsWithResponse(ctx context.Context, params *ListFlagsParams, reqEditors ...RequestEditorFn) (*ListFlagsResponse, error)
+
+	// FlagMessageWithBodyWithResponse request with any body
+	FlagMessageWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FlagMessageResponse, error)
+
+	FlagMessageWithResponse(ctx context.Context, body FlagMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*FlagMessageResponse, error)
+
+	// GetFlagWithResponse request
+	GetFlagWithResponse(ctx context.Context, flagId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetFlagResponse, error)
+
+	// DecideFlagWithBodyWithResponse request with any body
+	DecideFlagWithBodyWithResponse(ctx context.Context, flagId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideFlagResponse, error)
+
+	DecideFlagWithResponse(ctx context.Context, flagId openapi_types.UUID, body DecideFlagJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideFlagResponse, error)
+
 	// GetInboxWithResponse request
 	GetInboxWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInboxResponse, error)
 
@@ -14958,6 +16180,11 @@ type ClientWithResponsesInterface interface {
 
 	// GetWebPushKeyWithResponse request
 	GetWebPushKeyWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWebPushKeyResponse, error)
+
+	// ReportUserWithBodyWithResponse request with any body
+	ReportUserWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportUserResponse, error)
+
+	ReportUserWithResponse(ctx context.Context, body ReportUserJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportUserResponse, error)
 
 	// SearchMessagesWithResponse request
 	SearchMessagesWithResponse(ctx context.Context, params *SearchMessagesParams, reqEditors ...RequestEditorFn) (*SearchMessagesResponse, error)
@@ -16229,6 +17456,164 @@ func (r ListAppSettingsHistoryResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r ListAppSettingsHistoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type UnbanUserResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r UnbanUserResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UnbanUserResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type ListBansResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *BanListOutBody
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBansResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBansResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type BanUserResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r BanUserResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r BanUserResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type ListBlocklistsResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *BlocklistListOutBody
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBlocklistsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBlocklistsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type DeleteBlocklistResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteBlocklistResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteBlocklistResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetBlocklistResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *Blocklist
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBlocklistResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBlocklistResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type PutBlocklistResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *Blocklist
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r PutBlocklistResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutBlocklistResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -17509,6 +18894,98 @@ func (r GetExportResponse) StatusCode() int {
 	return 0
 }
 
+type ListFlagsResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *FlagList
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r ListFlagsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListFlagsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type FlagMessageResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON201                       *FlagReceipt
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r FlagMessageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FlagMessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetFlagResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *Flag
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r GetFlagResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetFlagResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type DecideFlagResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *Flag
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r DecideFlagResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DecideFlagResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type GetInboxResponse struct {
 	Body                          []byte
 	HTTPResponse                  *http.Response
@@ -18255,6 +19732,29 @@ func (r GetWebPushKeyResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r GetWebPushKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type ReportUserResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON201                       *FlagReceipt
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r ReportUserResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReportUserResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -19588,6 +21088,85 @@ func (c *ClientWithResponses) ListAppSettingsHistoryWithResponse(ctx context.Con
 	return ParseListAppSettingsHistoryResponse(rsp)
 }
 
+// UnbanUserWithResponse request returning *UnbanUserResponse
+func (c *ClientWithResponses) UnbanUserWithResponse(ctx context.Context, params *UnbanUserParams, reqEditors ...RequestEditorFn) (*UnbanUserResponse, error) {
+	rsp, err := c.UnbanUser(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUnbanUserResponse(rsp)
+}
+
+// ListBansWithResponse request returning *ListBansResponse
+func (c *ClientWithResponses) ListBansWithResponse(ctx context.Context, params *ListBansParams, reqEditors ...RequestEditorFn) (*ListBansResponse, error) {
+	rsp, err := c.ListBans(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBansResponse(rsp)
+}
+
+// BanUserWithBodyWithResponse request with arbitrary body returning *BanUserResponse
+func (c *ClientWithResponses) BanUserWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BanUserResponse, error) {
+	rsp, err := c.BanUserWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBanUserResponse(rsp)
+}
+
+func (c *ClientWithResponses) BanUserWithResponse(ctx context.Context, body BanUserJSONRequestBody, reqEditors ...RequestEditorFn) (*BanUserResponse, error) {
+	rsp, err := c.BanUser(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBanUserResponse(rsp)
+}
+
+// ListBlocklistsWithResponse request returning *ListBlocklistsResponse
+func (c *ClientWithResponses) ListBlocklistsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListBlocklistsResponse, error) {
+	rsp, err := c.ListBlocklists(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBlocklistsResponse(rsp)
+}
+
+// DeleteBlocklistWithResponse request returning *DeleteBlocklistResponse
+func (c *ClientWithResponses) DeleteBlocklistWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*DeleteBlocklistResponse, error) {
+	rsp, err := c.DeleteBlocklist(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteBlocklistResponse(rsp)
+}
+
+// GetBlocklistWithResponse request returning *GetBlocklistResponse
+func (c *ClientWithResponses) GetBlocklistWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetBlocklistResponse, error) {
+	rsp, err := c.GetBlocklist(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBlocklistResponse(rsp)
+}
+
+// PutBlocklistWithBodyWithResponse request with arbitrary body returning *PutBlocklistResponse
+func (c *ClientWithResponses) PutBlocklistWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutBlocklistResponse, error) {
+	rsp, err := c.PutBlocklistWithBody(ctx, name, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutBlocklistResponse(rsp)
+}
+
+func (c *ClientWithResponses) PutBlocklistWithResponse(ctx context.Context, name string, body PutBlocklistJSONRequestBody, reqEditors ...RequestEditorFn) (*PutBlocklistResponse, error) {
+	rsp, err := c.PutBlocklist(ctx, name, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutBlocklistResponse(rsp)
+}
+
 // UnblockWithResponse request returning *UnblockResponse
 func (c *ClientWithResponses) UnblockWithResponse(ctx context.Context, params *UnblockParams, reqEditors ...RequestEditorFn) (*UnblockResponse, error) {
 	rsp, err := c.Unblock(ctx, params, reqEditors...)
@@ -20292,6 +21871,58 @@ func (c *ClientWithResponses) GetExportWithResponse(ctx context.Context, exportI
 	return ParseGetExportResponse(rsp)
 }
 
+// ListFlagsWithResponse request returning *ListFlagsResponse
+func (c *ClientWithResponses) ListFlagsWithResponse(ctx context.Context, params *ListFlagsParams, reqEditors ...RequestEditorFn) (*ListFlagsResponse, error) {
+	rsp, err := c.ListFlags(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListFlagsResponse(rsp)
+}
+
+// FlagMessageWithBodyWithResponse request with arbitrary body returning *FlagMessageResponse
+func (c *ClientWithResponses) FlagMessageWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FlagMessageResponse, error) {
+	rsp, err := c.FlagMessageWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFlagMessageResponse(rsp)
+}
+
+func (c *ClientWithResponses) FlagMessageWithResponse(ctx context.Context, body FlagMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*FlagMessageResponse, error) {
+	rsp, err := c.FlagMessage(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFlagMessageResponse(rsp)
+}
+
+// GetFlagWithResponse request returning *GetFlagResponse
+func (c *ClientWithResponses) GetFlagWithResponse(ctx context.Context, flagId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetFlagResponse, error) {
+	rsp, err := c.GetFlag(ctx, flagId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetFlagResponse(rsp)
+}
+
+// DecideFlagWithBodyWithResponse request with arbitrary body returning *DecideFlagResponse
+func (c *ClientWithResponses) DecideFlagWithBodyWithResponse(ctx context.Context, flagId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideFlagResponse, error) {
+	rsp, err := c.DecideFlagWithBody(ctx, flagId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideFlagResponse(rsp)
+}
+
+func (c *ClientWithResponses) DecideFlagWithResponse(ctx context.Context, flagId openapi_types.UUID, body DecideFlagJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideFlagResponse, error) {
+	rsp, err := c.DecideFlag(ctx, flagId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideFlagResponse(rsp)
+}
+
 // GetInboxWithResponse request returning *GetInboxResponse
 func (c *ClientWithResponses) GetInboxWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInboxResponse, error) {
 	rsp, err := c.GetInbox(ctx, reqEditors...)
@@ -20691,6 +22322,23 @@ func (c *ClientWithResponses) GetWebPushKeyWithResponse(ctx context.Context, req
 		return nil, err
 	}
 	return ParseGetWebPushKeyResponse(rsp)
+}
+
+// ReportUserWithBodyWithResponse request with arbitrary body returning *ReportUserResponse
+func (c *ClientWithResponses) ReportUserWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportUserResponse, error) {
+	rsp, err := c.ReportUserWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportUserResponse(rsp)
+}
+
+func (c *ClientWithResponses) ReportUserWithResponse(ctx context.Context, body ReportUserJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportUserResponse, error) {
+	rsp, err := c.ReportUser(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportUserResponse(rsp)
 }
 
 // SearchMessagesWithResponse request returning *SearchMessagesResponse
@@ -22938,6 +24586,216 @@ func ParseListAppSettingsHistoryResponse(rsp *http.Response) (*ListAppSettingsHi
 	return response, nil
 }
 
+// ParseUnbanUserResponse parses an HTTP response from a UnbanUserWithResponse call
+func ParseUnbanUserResponse(rsp *http.Response) (*UnbanUserResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UnbanUserResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListBansResponse parses an HTTP response from a ListBansWithResponse call
+func ParseListBansResponse(rsp *http.Response) (*ListBansResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBansResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BanListOutBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseBanUserResponse parses an HTTP response from a BanUserWithResponse call
+func ParseBanUserResponse(rsp *http.Response) (*BanUserResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &BanUserResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListBlocklistsResponse parses an HTTP response from a ListBlocklistsWithResponse call
+func ParseListBlocklistsResponse(rsp *http.Response) (*ListBlocklistsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBlocklistsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BlocklistListOutBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteBlocklistResponse parses an HTTP response from a DeleteBlocklistWithResponse call
+func ParseDeleteBlocklistResponse(rsp *http.Response) (*DeleteBlocklistResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteBlocklistResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetBlocklistResponse parses an HTTP response from a GetBlocklistWithResponse call
+func ParseGetBlocklistResponse(rsp *http.Response) (*GetBlocklistResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBlocklistResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Blocklist
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutBlocklistResponse parses an HTTP response from a PutBlocklistWithResponse call
+func ParsePutBlocklistResponse(rsp *http.Response) (*PutBlocklistResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutBlocklistResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Blocklist
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseUnblockResponse parses an HTTP response from a UnblockWithResponse call
 func ParseUnblockResponse(rsp *http.Response) (*UnblockResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -24676,6 +26534,138 @@ func ParseGetExportResponse(rsp *http.Response) (*GetExportResponse, error) {
 	return response, nil
 }
 
+// ParseListFlagsResponse parses an HTTP response from a ListFlagsWithResponse call
+func ParseListFlagsResponse(rsp *http.Response) (*ListFlagsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListFlagsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FlagList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseFlagMessageResponse parses an HTTP response from a FlagMessageWithResponse call
+func ParseFlagMessageResponse(rsp *http.Response) (*FlagMessageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FlagMessageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest FlagReceipt
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetFlagResponse parses an HTTP response from a GetFlagWithResponse call
+func ParseGetFlagResponse(rsp *http.Response) (*GetFlagResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetFlagResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Flag
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDecideFlagResponse parses an HTTP response from a DecideFlagWithResponse call
+func ParseDecideFlagResponse(rsp *http.Response) (*DecideFlagResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DecideFlagResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Flag
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetInboxResponse parses an HTTP response from a GetInboxWithResponse call
 func ParseGetInboxResponse(rsp *http.Response) (*GetInboxResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -25703,6 +27693,39 @@ func ParseGetWebPushKeyResponse(rsp *http.Response) (*GetWebPushKeyResponse, err
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReportUserResponse parses an HTTP response from a ReportUserWithResponse call
+func ParseReportUserResponse(rsp *http.Response) (*ReportUserResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReportUserResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest FlagReceipt
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Problem

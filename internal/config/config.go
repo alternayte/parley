@@ -23,12 +23,14 @@ import (
 	"github.com/alternayte/parley/internal/disclosure"
 	"github.com/alternayte/parley/internal/hooks"
 	"github.com/alternayte/parley/internal/ids"
+	"github.com/alternayte/parley/internal/modrules"
 )
 
 // File is a parley.yaml file. Every list is optional: apply manages only what the file names and deletes nothing.
 type File struct {
 	Settings        map[string]json.RawMessage `json:"settings,omitempty" doc:"App settings by key; keys left out keep their value"`
 	PolicyTemplates []PolicyTemplate           `json:"policy_templates,omitempty"`
+	Blocklists      []FileBlocklist            `json:"blocklists,omitempty" doc:"Word and regex lists that channel types assign in config.blocklists"`
 	ChannelTypes    []ChannelType              `json:"channel_types,omitempty"`
 	Webhooks        []Webhook                  `json:"webhooks,omitempty"`
 	Hooks           []Hook                     `json:"hooks,omitempty"`
@@ -41,6 +43,13 @@ type PolicyTemplate struct {
 	Name       string                 `json:"name"`
 	Preset     string                 `json:"preset,omitempty" doc:"A preset of Appendix D.2; or give definition"`
 	Definition *disclosure.Definition `json:"definition,omitempty"`
+}
+
+// FileBlocklist declares a blocklist by its name (§14).
+type FileBlocklist struct {
+	Name  string   `json:"name"`
+	Mode  string   `json:"mode,omitempty" enum:"word,regex" doc:"Default word"`
+	Words []string `json:"words"`
 }
 
 // ChannelType declares a channel type. config holds only the keys that differ from the defaults.
@@ -70,7 +79,7 @@ type Hook struct {
 
 // Change is one item of a plan or an apply.
 type Change struct {
-	Kind   string   `json:"kind" enum:"settings,policy_template,channel_type,webhook,hook,channel,push_provider,email"`
+	Kind   string   `json:"kind" enum:"settings,policy_template,blocklist,channel_type,webhook,hook,channel,push_provider,email"`
 	Name   string   `json:"name"`
 	Action string   `json:"action" enum:"create,update,upgrade"`
 	Fields []string `json:"fields,omitempty" doc:"The fields that change"`
@@ -115,6 +124,9 @@ func Run(ctx context.Context, env Env, f *File, plan bool) (*Result, error) {
 	}
 	templates, err := applyTemplates(ctx, env, f, r)
 	if err != nil {
+		return nil, err
+	}
+	if err := applyBlocklists(ctx, env, f, r); err != nil {
 		return nil, err
 	}
 	if err := applyTypes(ctx, env, f, templates, r); err != nil {
@@ -337,6 +349,9 @@ func applyTypes(ctx context.Context, env Env, f *File, templates map[string]uuid
 		if err != nil {
 			return fmt.Errorf("channel type %s: %w", t.Name, err)
 		}
+		if err := modrules.CheckRefs(ctx, cfg.Blocklists); err != nil {
+			return fmt.Errorf("channel type %s: %w", t.Name, err)
+		}
 		ct, err := channeltypes.Get(ctx, appID, t.Name)
 		if errors.Is(err, channeltypes.ErrNotFound) {
 			if _, err := channeltypes.Create(ctx, appID, channeltypes.Input{Name: t.Name, Config: cfg, PolicyTemplateID: tpl, Record: t.Record}); err != nil {
@@ -368,6 +383,43 @@ func applyTypes(ctx context.Context, env Env, f *File, templates map[string]uuid
 			return err
 		}
 		r.Changes = append(r.Changes, Change{Kind: "channel_type", Name: t.Name, Action: "update", Fields: fields})
+	}
+	return nil
+}
+
+func applyBlocklists(ctx context.Context, env Env, f *File, r *Result) error {
+	seen := map[string]bool{}
+	for _, b := range f.Blocklists {
+		if seen[b.Name] {
+			return invalid("blocklist %s is declared twice", b.Name)
+		}
+		seen[b.Name] = true
+		words := b.Words
+		if words == nil {
+			words = []string{}
+		}
+		mode := orDefault(b.Mode, modrules.ModeWord)
+		cur, err := modrules.GetBlocklist(ctx, b.Name)
+		if err != nil && !errors.Is(err, modrules.ErrBlocklistNotFound) {
+			return err
+		}
+		if cur != nil && cur.Mode == mode && slices.Equal(cur.Words, words) {
+			continue
+		}
+		if _, _, err := modrules.PutBlocklist(ctx, env.App.ID(), env.Actor, modrules.Blocklist{Name: b.Name, Mode: mode, Words: words}); err != nil {
+			return fmt.Errorf("blocklist %s: %w", b.Name, err)
+		}
+		c := Change{Kind: "blocklist", Name: b.Name, Action: "create"}
+		if cur != nil {
+			c.Action = "update"
+			if cur.Mode != mode {
+				c.Fields = append(c.Fields, "mode")
+			}
+			if !slices.Equal(cur.Words, words) {
+				c.Fields = append(c.Fields, "words")
+			}
+		}
+		r.Changes = append(r.Changes, c)
 	}
 	return nil
 }

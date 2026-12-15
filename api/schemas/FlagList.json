@@ -1,0 +1,32 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/FlagList.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "flags": {
+      "items": {
+        "$ref": "#/components/schemas/Flag"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "next": {
+      "description": "The before value of the next page; left out on the last page",
+      "format": "date-time",
+      "type": "string"
+    }
+  },
+  "required": [
+    "flags"
+  ],
+  "type": "object"
+}

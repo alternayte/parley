@@ -21,6 +21,13 @@
     "name": {
       "maxLength": 255,
       "type": "string"
+    },
+    "slow_mode_s": {
+      "description": "Slow mode: seconds between two messages of one user who is not a moderator; 0 turns it off. Needs the freeze_channel grant.",
+      "format": "int64",
+      "maximum": 3600,
+      "minimum": 0,
+      "type": "integer"
     }
   },
   "type": "object"

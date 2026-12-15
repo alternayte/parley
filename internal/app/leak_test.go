@@ -202,6 +202,22 @@ var crawlList = map[string]leakOp{
 	"removeDevice":   {crawl: fixedCall("DELETE", "/v1/devices/00000000-0000-4000-8000-000000000000", nil)},
 	"setNotificationPreferences": {crawl: fixedCall("PUT", "/v1/notification-preferences", map[string]any{"preferences": []map[string]any{
 		{"category": "review", "in_app": true, "push": false, "email": true}}})},
+	"flagMessage": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
+		return []leakCall{{"POST", "/v1/flags", map[string]any{"message_id": lc.first, "reason": "crawl"}}}
+	}},
+	"reportUser": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
+		var out []leakCall
+		for _, m := range lc.members {
+			out = append(out, leakCall{"POST", "/v1/reports", map[string]any{"user_id": string(m.id), "cid": lc.cid, "reason": "crawl"}})
+		}
+		return out
+	}},
+	"banUser": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
+		return []leakCall{{"POST", "/v1/bans", map[string]any{"user_id": string(lc.outsider), "cid": lc.cid}}}
+	}},
+	"unbanUser": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
+		return []leakCall{{"DELETE", "/v1/bans?user_id=" + string(lc.outsider) + "&cid=" + url.QueryEscape(lc.cid), nil}}
+	}},
 	"getExport": {crawl: func(lc *leakChannel, _ *leakViewer) []leakCall {
 		lc.mu.Lock()
 		defer lc.mu.Unlock()
@@ -224,9 +240,10 @@ var leakEvents = map[string]string{
 	string(events.ChannelStageChanged): "moveChannelStage and signChannel", string(events.MemberAdded): "addChannelMembers",
 	string(events.MemberRemoved): "removeChannelMember", string(events.MemberUpdated): "setChannelMemberRole",
 	string(events.UserPresenceChanged): "connect and disconnect", string(events.UserUpdated): "updateUser",
-	string(events.UserBanned): "no emitter before moderation", string(events.UserUnbanned): "no emitter before moderation",
+	string(events.UserBanned): "a channel ban in the session", string(events.UserUnbanned): "the unban in the session",
 	string(events.UserDeleted): "webhook and bridge only: handles webhooks never get user events", string(events.NotificationNew): "createNotifications in the session",
-	string(events.FlagNew): "webhook and bridge only: the handles webhook capture", string(events.ReportNew): "webhook and bridge only: the handles webhook capture",
+	string(events.FlagNew):                   "webhook and bridge only: flags in the session, the handles webhook capture",
+	string(events.ReportNew):                 "webhook and bridge only: reports in the session, the handles webhook capture",
 	string(events.NotificationPushRequested): "full webhooks and bridges only (§13.4)", string(events.NotificationEmailRequested): "full webhooks and bridges only (§13.4)",
 	string(events.ChannelLegalHoldChanged): "webhook and bridge only: the handles webhook capture", string(events.WebhookTest): "test call: no person in it",
 	string(events.NotificationRead): "markNotificationsRead", string(events.NotificationDeleted): "group_key replaces in the session",
@@ -693,6 +710,36 @@ func (ls *leakSuite) session(t *testing.T, lc *leakChannel) {
 		server.must(http.StatusCreated, "POST", "/v1/notifications", map[string]any{"user_ids": all, "category": "review",
 			"title": "Activity", "actor_user_id": string(m.id), "cid": lc.cid, "group_key": "g-" + strconv.Itoa(i%len(lc.members))})
 	}
+	// A flag of a message and a report of a member by each member, and a channel ban and unban: flag.new and
+	// report.new reach the handles webhook, user.banned and user.unbanned reach the sockets (§14).
+	for _, m := range lc.members {
+		v := lc.viewers[m.id]
+		r := v.c.do("POST", "/v1/flags", map[string]any{"message_id": first, "reason": "flag " + token("f")})
+		lc.check(t, v.id, "the flag answer", r.Body)
+		// The member reports the first other member as the member list shows them: a handle below full.
+		var list struct {
+			Members []struct {
+				User struct {
+					ID string `json:"id"`
+				} `json:"user"`
+			} `json:"members"`
+		}
+		ml := v.c.do("GET", lc.path()+"/members", nil)
+		lc.check(t, v.id, "the member list", ml.Body)
+		ml.Decode(t, &list)
+		for _, o := range list.Members {
+			if o.User.ID != string(v.id) && o.User.ID != "hidden" {
+				r := v.c.do("POST", "/v1/reports", map[string]any{"user_id": o.User.ID, "cid": lc.cid, "reason": "report"})
+				lc.check(t, v.id, "the report answer", r.Body)
+				if r.Status != http.StatusCreated {
+					t.Fatalf("%s: %s reports %s: %d %s", lc.preset, v.id, o.User.ID, r.Status, r.Body)
+				}
+				break
+			}
+		}
+	}
+	server.must(http.StatusNoContent, "POST", "/v1/bans", map[string]any{"user_id": string(b.id), "cid": lc.cid, "expires_in_s": 600})
+	server.must(http.StatusNoContent, "DELETE", "/v1/bans?user_id="+string(b.id)+"&cid="+url.QueryEscape(lc.cid), nil)
 	a.c.must(http.StatusNoContent, "POST", lc.path()+"/hide", map[string]any{})
 	a.c.must(http.StatusNoContent, "POST", lc.path()+"/show", nil)
 	server.must(http.StatusOK, "PATCH", lc.path(), map[string]any{"name": "renamed"})
@@ -1063,7 +1110,18 @@ func TestSCN_DSC_017_OraclePass(t *testing.T) {
 			func(id string) leakCall {
 				return leakCall{"POST", "/v1/channels", map[string]any{"type": lc.typ, "id": "o" + token(""), "members": []map[string]any{{"user_id": id}}}}
 			},
+			func(id string) leakCall {
+				return leakCall{"POST", "/v1/reports", map[string]any{"user_id": id, "cid": lc.cid, "reason": "oracle"}}
+			},
+			func(id string) leakCall {
+				return leakCall{"POST", "/v1/bans", map[string]any{"user_id": id, "cid": lc.cid}}
+			},
+			func(id string) leakCall {
+				return leakCall{"DELETE", "/v1/bans?user_id=" + id + "&cid=" + url.QueryEscape(lc.cid), nil}
+			},
 		}
+		// The viewer holds ban_user as a channel moderator, so the ban inputs reach the member lookup.
+		ls.Server.must(http.StatusOK, "PATCH", lc.path()+"/members/"+string(viewer), map[string]any{"channel_role": "moderator"})
 		for _, in := range inputs {
 			real, other := in(string(subject)), in(string(lc.outsider))
 			a := v.c.do(real.method, real.path, real.body)

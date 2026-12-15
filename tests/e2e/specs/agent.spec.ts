@@ -103,10 +103,14 @@ test("SCN-AGT-004 parley.yaml: plan lists the creates, apply is idempotent, expo
     "policy_templates:",
     "  - name: blind",
     "    preset: peer_review_double_blind",
+    "blocklists:",
+    "  - name: profanity",
+    "    words: [darn, heck]",
     "channel_types:",
     "  - name: support",
     "    config:",
     "      max_members: 50",
+    "      blocklists: [{ name: profanity, action: mask }]",
     "  - name: papers",
     "    policy_template: blind",
     "webhooks:",
@@ -119,6 +123,7 @@ test("SCN-AGT-004 parley.yaml: plan lists the creates, apply is idempotent, expo
   expect(plan.code, plan.err).toBe(0);
   for (const line of [
     "create  policy_template blind",
+    "create  blocklist       profanity",
     "create  channel_type    support",
     "create  channel_type    papers",
     "create  webhook",
@@ -135,6 +140,7 @@ test("SCN-AGT-004 parley.yaml: plan lists the creates, apply is idempotent, expo
   const exported = remote(config, ["export", ...app]);
   expect(exported.code, exported.err).toBe(0);
   expect(exported.out).toContain("preset: peer_review_double_blind");
+  expect(exported.out).toContain("name: profanity");
   expect(remote(config, ["apply", "-f", "-", ...app], exported.out).out.trim()).toBe("no changes");
   expect(remote(config, ["export", ...app]).out).toBe(exported.out);
 

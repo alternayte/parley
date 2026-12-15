@@ -25,6 +25,8 @@ import (
 	"github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
+	"github.com/alternayte/parley/internal/moderation"
+	"github.com/alternayte/parley/internal/modrules"
 	"github.com/alternayte/parley/internal/notifications"
 	"github.com/alternayte/parley/internal/records"
 	"github.com/alternayte/parley/internal/records/export"
@@ -124,6 +126,12 @@ func DeleteUser(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, user i
 			if err := notifications.Remove(ctx, appID, user); err != nil {
 				return nil, nil, err
 			}
+			if err := moderation.ForgetUser(ctx, user, ""); err != nil {
+				return nil, nil, err
+			}
+			if err := modrules.ForgetUser(ctx, user); err != nil {
+				return nil, nil, err
+			}
 			if err := users.Remove(ctx, appID, user); err != nil {
 				return nil, nil, err
 			}
@@ -145,6 +153,12 @@ func DeleteUser(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, user i
 				return nil, nil, err
 			}
 			if err := notifications.Anonymize(ctx, appID, user, tomb); err != nil {
+				return nil, nil, err
+			}
+			if err := moderation.ForgetUser(ctx, user, tomb); err != nil {
+				return nil, nil, err
+			}
+			if err := modrules.ForgetUser(ctx, user); err != nil {
 				return nil, nil, err
 			}
 			if err := users.DropAnonymized(ctx, appID, user); err != nil {

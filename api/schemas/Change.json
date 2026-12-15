@@ -23,6 +23,7 @@
       "enum": [
         "settings",
         "policy_template",
+        "blocklist",
         "channel_type",
         "webhook",
         "hook",

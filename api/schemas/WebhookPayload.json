@@ -33,6 +33,15 @@
       "format": "int64",
       "type": "integer"
     },
+    "expires_at": {
+      "description": "user.banned: the end of the ban; left out for a ban without an end",
+      "format": "date-time",
+      "type": "string"
+    },
+    "flag": {
+      "$ref": "#/components/schemas/Flag",
+      "description": "flag.new and report.new: the flag or the report"
+    },
     "last_read_seq": {
       "format": "int64",
       "type": "integer"

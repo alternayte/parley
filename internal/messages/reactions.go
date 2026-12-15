@@ -14,6 +14,7 @@ import (
 	"github.com/alternayte/parley/internal/channeltypes"
 	"github.com/alternayte/parley/internal/events"
 	"github.com/alternayte/parley/internal/ids"
+	"github.com/alternayte/parley/internal/modrules"
 	"github.com/alternayte/parley/internal/records"
 )
 
@@ -46,6 +47,11 @@ func AddReaction(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, c Cal
 	}
 	if ch.Frozen {
 		return nil, ErrFrozen
+	}
+	if !c.Server {
+		if err := modrules.CheckBan(ctx, user, ch.ID().CID); err != nil {
+			return nil, err
+		}
 	}
 	who, err := person(ctx, keys, appID, ch, user)
 	if err != nil {

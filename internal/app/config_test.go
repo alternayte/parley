@@ -24,8 +24,10 @@ func TestConfigPlanApplyExport(t *testing.T) {
 	file := map[string]any{
 		"settings":         map[string]any{"allowed_origins": []string{"https://app.acme.test"}},
 		"policy_templates": []any{map[string]any{"name": "blind2", "preset": "peer_review_double_blind"}},
+		"blocklists":       []any{map[string]any{"name": "profanity", "words": []string{"darn", "heck"}}},
 		"channel_types": []any{
-			map[string]any{"name": "support", "config": map[string]any{"max_members": 50}},
+			map[string]any{"name": "support", "config": map[string]any{"max_members": 50,
+				"blocklists": []map[string]any{{"name": "profanity", "action": "mask"}}}},
 			map[string]any{"name": "papers", "policy_template": "blind2"},
 		},
 		"webhooks": []any{map[string]any{"url": "https://hooks.acme.test/config", "events": []string{"message.new"}}},
@@ -42,7 +44,8 @@ func TestConfigPlanApplyExport(t *testing.T) {
 		Changes []change          `json:"changes"`
 		Secrets map[string]string `json:"secrets"`
 	}
-	want := []change{{"settings", "settings", "update"}, {"policy_template", "blind2", "create"}, {"channel_type", "support", "create"},
+	want := []change{{"settings", "settings", "update"}, {"policy_template", "blind2", "create"}, {"blocklist", "profanity", "create"},
+		{"channel_type", "support", "create"},
 		{"channel_type", "papers", "create"}, {"webhook", "https://hooks.acme.test/config", "create"},
 		{"push_provider", "webpush/default", "create"}, {"push_provider", "fcm/default", "create"}, {"email", "smtp", "create"}}
 
@@ -65,6 +68,9 @@ func TestConfigPlanApplyExport(t *testing.T) {
 		ct := srv.must(http.StatusOK, "GET", "/v1/channel-types/support", nil).JSON(t)
 		if ct["config"].(map[string]any)["max_members"] != float64(50) {
 			t.Fatalf("support %v", ct["config"])
+		}
+		if bl := srv.must(http.StatusOK, "GET", "/v1/blocklists/profanity", nil).JSON(t); bl["mode"] != "word" || len(bl["words"].([]any)) != 2 {
+			t.Fatalf("blocklist %v", bl)
 		}
 		res.Changes = nil
 		srv.must(http.StatusOK, "POST", "/v1/config/apply", map[string]any{"config": file}).Decode(t, &res)

@@ -352,6 +352,97 @@
         ],
         "type": "object"
       },
+      "Ban": {
+        "additionalProperties": false,
+        "properties": {
+          "cid": {
+            "description": "The channel of a channel ban; left out for an app-wide ban",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expires_at": {
+            "description": "Left out for a ban without an end",
+            "format": "date-time",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/Participant"
+          }
+        },
+        "required": [
+          "user",
+          "reason",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "BanInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/BanInBody.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "cid": {
+            "description": "The channel of a channel ban; leave out for an app-wide ban",
+            "maxLength": 130,
+            "type": "string"
+          },
+          "expires_in_s": {
+            "description": "Seconds until the ban ends; leave out for no end",
+            "format": "int64",
+            "maximum": 31536000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "user_id": {
+            "description": "The user to ban. A user token in a policy channel names a member as for reports.",
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "BanListOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/BanListOutBody.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "bans": {
+            "items": {
+              "$ref": "#/components/schemas/Ban"
+            },
+            "nullable": true,
+            "type": "array"
+          }
+        },
+        "required": [
+          "bans"
+        ],
+        "type": "object"
+      },
       "BlockInBody": {
         "additionalProperties": false,
         "properties": {
@@ -371,6 +462,74 @@
         },
         "required": [
           "user_id"
+        ],
+        "type": "object"
+      },
+      "Blocklist": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/Blocklist.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "word",
+              "regex"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "words": {
+            "items": {
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "mode",
+          "words",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "BlocklistListOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/BlocklistListOutBody.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "blocklists": {
+            "items": {
+              "$ref": "#/components/schemas/Blocklist"
+            },
+            "nullable": true,
+            "type": "array"
+          }
+        },
+        "required": [
+          "blocklists"
         ],
         "type": "object"
       },
@@ -427,6 +586,15 @@
           "event_id": {
             "format": "int64",
             "type": "integer"
+          },
+          "expires_at": {
+            "description": "user.banned: the end of the ban; left out for a ban without an end",
+            "format": "date-time",
+            "type": "string"
+          },
+          "flag": {
+            "$ref": "#/components/schemas/Flag",
+            "description": "flag.new and report.new: the flag or the report"
           },
           "last_read_seq": {
             "format": "int64",
@@ -609,6 +777,7 @@
             "enum": [
               "settings",
               "policy_template",
+              "blocklist",
               "channel_type",
               "webhook",
               "hook",
@@ -675,6 +844,11 @@
             "description": "A record channel keeps every event in a hash chain (§10)",
             "type": "boolean"
           },
+          "slow_mode_s": {
+            "description": "Slow mode: seconds between two messages of one user who is not a moderator; 0 is off",
+            "format": "int64",
+            "type": "integer"
+          },
           "type": {
             "type": "string"
           },
@@ -691,6 +865,7 @@
           "custom",
           "member_count",
           "frozen",
+          "slow_mode_s",
           "last_seq",
           "record",
           "created_at",
@@ -1387,6 +1562,50 @@
         },
         "required": [
           "dead"
+        ],
+        "type": "object"
+      },
+      "DecideInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/DecideInBody.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "action": {
+            "enum": [
+              "dismiss",
+              "delete_message",
+              "ban_user",
+              "freeze_channel"
+            ],
+            "type": "string"
+          },
+          "ban_scope": {
+            "description": "ban_user: channel (the default when the flag has a channel) or app",
+            "enum": [
+              "channel",
+              "app"
+            ],
+            "type": "string"
+          },
+          "ban_seconds": {
+            "description": "ban_user: the length of the ban; leave out for no end",
+            "format": "int64",
+            "maximum": 31536000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
         ],
         "type": "object"
       },
@@ -2369,6 +2588,15 @@
             "$ref": "#/components/schemas/EmailContent",
             "description": "notification.email_requested: the rendered digest"
           },
+          "expires_at": {
+            "description": "user.banned: the end of the ban; left out for a ban without an end",
+            "format": "date-time",
+            "type": "string"
+          },
+          "flag": {
+            "$ref": "#/components/schemas/Flag",
+            "description": "flag.new and report.new: the flag or the report"
+          },
           "last_read_seq": {
             "format": "int64",
             "type": "integer"
@@ -2605,6 +2833,14 @@
       "File": {
         "additionalProperties": false,
         "properties": {
+          "blocklists": {
+            "description": "Word and regex lists that channel types assign in config.blocklists",
+            "items": {
+              "$ref": "#/components/schemas/FileBlocklist"
+            },
+            "nullable": true,
+            "type": "array"
+          },
           "channel_types": {
             "items": {
               "$ref": "#/components/schemas/ChannelType"
@@ -2650,6 +2886,189 @@
             "type": "array"
           }
         },
+        "type": "object"
+      },
+      "FileBlocklist": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "description": "Default word",
+            "enum": [
+              "word",
+              "regex"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "words": {
+            "items": {
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "words"
+        ],
+        "type": "object"
+      },
+      "Flag": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/Flag.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "cid": {
+            "description": "The channel of the flagged message or of the report",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "decided_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "decision": {
+            "enum": [
+              "dismiss",
+              "delete_message",
+              "ban_user",
+              "freeze_channel"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "description": "flag: a flag of a message; report: a report of a user",
+            "enum": [
+              "flag",
+              "report"
+            ],
+            "type": "string"
+          },
+          "message": {
+            "$ref": "#/components/schemas/Message",
+            "description": "flag: the flagged message"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "reporter": {
+            "$ref": "#/components/schemas/Participant",
+            "description": "Left out for a flag of the backend or of a blocklist"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "dismissed",
+              "actioned"
+            ],
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/Participant",
+            "description": "report: the reported user"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "reason",
+          "status",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "FlagList": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/FlagList.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/Flag"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "next": {
+            "description": "The before value of the next page; left out on the last page",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "flags"
+        ],
+        "type": "object"
+      },
+      "FlagMessageInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/FlagMessageInBody.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "message_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id"
+        ],
+        "type": "object"
+      },
+      "FlagReceipt": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/FlagReceipt.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "dismissed",
+              "actioned"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ],
         "type": "object"
       },
       "HealthCheck": {
@@ -4725,6 +5144,38 @@
         ],
         "type": "object"
       },
+      "PutBlocklistInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/PutBlocklistInBody.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "word",
+              "regex"
+            ],
+            "type": "string"
+          },
+          "words": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10000,
+            "nullable": true,
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode",
+          "words"
+        ],
+        "type": "object"
+      },
       "Reaction": {
         "additionalProperties": false,
         "properties": {
@@ -4943,6 +5394,37 @@
         },
         "required": [
           "removed"
+        ],
+        "type": "object"
+      },
+      "ReportUserInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/v1/schemas/ReportUserInBody.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "cid": {
+            "description": "The channel where the user behaved badly",
+            "maxLength": 130,
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "user_id": {
+            "description": "The user to report. In a policy channel: a handle, or a real user ID only of a member whom the caller sees at full.",
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
         ],
         "type": "object"
       },
@@ -5868,6 +6350,13 @@
           "name": {
             "maxLength": 255,
             "type": "string"
+          },
+          "slow_mode_s": {
+            "description": "Slow mode: seconds between two messages of one user who is not a moderator; 0 turns it off. Needs the freeze_channel grant.",
+            "format": "int64",
+            "maximum": 3600,
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "type": "object"
@@ -6413,6 +6902,15 @@
           "event_id": {
             "format": "int64",
             "type": "integer"
+          },
+          "expires_at": {
+            "description": "user.banned: the end of the ban; left out for a ban without an end",
+            "format": "date-time",
+            "type": "string"
+          },
+          "flag": {
+            "$ref": "#/components/schemas/Flag",
+            "description": "flag.new and report.new: the flag or the report"
           },
           "last_read_seq": {
             "format": "int64",
@@ -9336,6 +9834,393 @@
         "x-parley-caller": "account"
       }
     },
+    "/v1/bans": {
+      "delete": {
+        "description": "The same callers as banUser may lift a ban.",
+        "operationId": "unbanUser",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The channel of a channel ban; leave out for an app-wide ban",
+            "explode": false,
+            "in": "query",
+            "name": "cid",
+            "schema": {
+              "description": "The channel of a channel ban; leave out for an app-wide ban",
+              "maxLength": 130,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Lift a ban",
+        "tags": [
+          "Moderation"
+        ],
+        "x-parley-caller": "app"
+      },
+      "get": {
+        "operationId": "listBans",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "user_id",
+            "schema": {
+              "maxLength": 255,
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "cid",
+            "schema": {
+              "maxLength": 130,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only bans that apply now",
+            "explode": false,
+            "in": "query",
+            "name": "active",
+            "schema": {
+              "description": "Only bans that apply now",
+              "type": "boolean"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BanListOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "List bans",
+        "tags": [
+          "Moderation"
+        ],
+        "x-parley-caller": "moderator"
+      },
+      "post": {
+        "description": "A channel ban keeps the member from writing in the channel and from its events. An app-wide ban keeps the user from writing in any channel and closes the user's sockets with 4003. A user token bans in a channel where it holds ban_user; an app-wide ban by a user token needs the app role moderator or admin.",
+        "operationId": "banUser",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BanInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Ban a user in a channel or in the whole app",
+        "tags": [
+          "Moderation"
+        ],
+        "x-parley-caller": "app"
+      }
+    },
+    "/v1/blocklists": {
+      "get": {
+        "operationId": "listBlocklists",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlocklistListOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "List the blocklists of the app",
+        "tags": [
+          "Blocklists"
+        ],
+        "x-parley-caller": "moderator"
+      }
+    },
+    "/v1/blocklists/{name}": {
+      "delete": {
+        "operationId": "deleteBlocklist",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Delete a blocklist that no channel type uses",
+        "tags": [
+          "Blocklists"
+        ],
+        "x-parley-caller": "moderator"
+      },
+      "get": {
+        "operationId": "getBlocklist",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Blocklist"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Get a blocklist",
+        "tags": [
+          "Blocklists"
+        ],
+        "x-parley-caller": "moderator"
+      },
+      "put": {
+        "description": "mode word matches whole words and phrases; mode regex matches each entry as a regular expression (RE2). Matching ignores case and diacritics and undoes the substitutions 0→o, 1→i, 3→e, 4→a, 5→s, @→a, $→s. A channel type assigns lists in its config with the action block, flag or mask.",
+        "operationId": "putBlocklist",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutBlocklistInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Blocklist"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Create or replace a blocklist",
+        "tags": [
+          "Blocklists"
+        ],
+        "x-parley-caller": "moderator"
+      }
+    },
     "/v1/blocks": {
       "delete": {
         "operationId": "unblock",
@@ -10335,7 +11220,7 @@
             "session": []
           }
         ],
-        "summary": "Change the name, image, custom data or frozen state of a channel",
+        "summary": "Change the name, image, custom data, frozen state or slow mode of a channel",
         "tags": [
           "Channels"
         ],
@@ -12702,6 +13587,280 @@
         "x-parley-caller": "app"
       }
     },
+    "/v1/flags": {
+      "get": {
+        "description": "People are shown at full. A dashboard or token read of a policy channel's flags writes an audit row.",
+        "operationId": "listFlags",
+        "parameters": [
+          {
+            "description": "Leave out for every status",
+            "explode": false,
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "description": "Leave out for every status",
+              "enum": [
+                "open",
+                "dismissed",
+                "actioned"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Leave out for both",
+            "explode": false,
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "description": "Leave out for both",
+              "enum": [
+                "flag",
+                "report"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "cid",
+            "schema": {
+              "maxLength": 130,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Cursor: the created_at of the last item of the previous page",
+            "explode": false,
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "description": "Cursor: the created_at of the last item of the previous page",
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "format": "int64",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "List the review queue: flags of messages and reports of users",
+        "tags": [
+          "Moderation"
+        ],
+        "x-parley-caller": "moderator"
+      },
+      "post": {
+        "description": "A user flags a message that they can see, with the flag_message grant. A second open flag of the same user on the same message returns the first.",
+        "operationId": "flagMessage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlagMessageInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagReceipt"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Flag a message for the review queue",
+        "tags": [
+          "Moderation"
+        ],
+        "x-parley-caller": "app"
+      }
+    },
+    "/v1/flags/{flag_id}": {
+      "get": {
+        "operationId": "getFlag",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "flag_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Flag"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Get one flag or report",
+        "tags": [
+          "Moderation"
+        ],
+        "x-parley-caller": "moderator"
+      }
+    },
+    "/v1/flags/{flag_id}/decision": {
+      "post": {
+        "description": "Each action writes an audit row and its event. Deleting a message also closes the other open flags of that message. A decided flag cannot be decided again.",
+        "operationId": "decideFlag",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "flag_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Flag"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Act on a flag: dismiss it, delete the message, ban the user or freeze the channel",
+        "tags": [
+          "Moderation"
+        ],
+        "x-parley-caller": "moderator"
+      }
+    },
     "/v1/inbox": {
       "get": {
         "operationId": "getInbox",
@@ -14504,6 +15663,59 @@
         "summary": "Get the VAPID public key of the app's Web Push provider",
         "tags": [
           "Push"
+        ],
+        "x-parley-caller": "app"
+      }
+    },
+    "/v1/reports": {
+      "post": {
+        "description": "With cid, the user is a member of that channel, named as the channel shows them to the caller. In a policy channel a real user ID names only a member whom the caller sees at full; use the handle for others.",
+        "operationId": "reportUser",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportUserInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagReceipt"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "Report a user for the review queue",
+        "tags": [
+          "Moderation"
         ],
         "x-parley-caller": "app"
       }

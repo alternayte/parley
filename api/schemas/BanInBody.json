@@ -1,0 +1,40 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/BanInBody.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "cid": {
+      "description": "The channel of a channel ban; leave out for an app-wide ban",
+      "maxLength": 130,
+      "type": "string"
+    },
+    "expires_in_s": {
+      "description": "Seconds until the ban ends; leave out for no end",
+      "format": "int64",
+      "maximum": 31536000,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "reason": {
+      "maxLength": 500,
+      "type": "string"
+    },
+    "user_id": {
+      "description": "The user to ban. A user token in a policy channel names a member as for reports.",
+      "maxLength": 255,
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": [
+    "user_id"
+  ],
+  "type": "object"
+}

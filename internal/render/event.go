@@ -22,6 +22,9 @@ type Event struct {
 	ParentID    string                     `json:"parent_id,omitempty" doc:"typing in a thread: the parent message"`
 	Online      *bool                      `json:"online,omitempty" doc:"user.presence.changed: the new state"`
 	Reason      string                     `json:"reason,omitempty" doc:"channel.stage_changed: stage, signed or upgraded"`
+	// Moderation events (§14).
+	Flag      *Flag      `json:"flag,omitempty" doc:"flag.new and report.new: the flag or the report"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty" doc:"user.banned: the end of the ban; left out for a ban without an end"`
 	// Notification events (§13.1).
 	Notification   *Notification `json:"notification,omitempty" doc:"notification.new: the new notification"`
 	NotificationID string        `json:"notification_id,omitempty" doc:"notification.read and notification.deleted: the notification"`

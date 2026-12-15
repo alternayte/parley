@@ -590,6 +590,8 @@ type Patch struct {
 	Image  *string
 	Custom json.RawMessage
 	Frozen *bool
+	// SlowModeS sets the slow mode cooldown in seconds; 0 turns it off (§14).
+	SlowModeS *int
 }
 
 // Update changes channel fields and sends channel.updated.
@@ -624,6 +626,15 @@ func Update(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, cid ids.CI
 	}
 	if p.Frozen != nil {
 		ch.Frozen = *p.Frozen
+	}
+	if p.SlowModeS != nil {
+		if *p.SlowModeS < 0 || *p.SlowModeS > MaxSlowModeS {
+			return nil, invalid("slow_mode_s must be 0 to %d", MaxSlowModeS)
+		}
+		ch.SlowModeS = *p.SlowModeS
+	}
+	if err := drel.MustFromContext(ctx).SaveChanges(ctx); err != nil {
+		return nil, fmt.Errorf("update channel: %w", err)
 	}
 	if _, err := events.Append(ctx, events.Event{AppID: appID, CID: string(cid), Kind: events.ChannelUpdated,
 		Refs: map[string]string{"actor": actorRef}}); err != nil {
@@ -735,3 +746,44 @@ func ReadCount(ctx context.Context, appID uuid.UUID, cid ids.CID, seq int64) (in
 	}
 	return n, nil
 }
+
+// SetBanned bans a member from a channel until a time (nil lifts the ban) and sends user.banned or user.unbanned
+// to the channel. A banned member gets no events of the channel and cannot write in it (§8.2, §14).
+func SetBanned(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, cid ids.CID, userID ids.UserID, until *time.Time) error {
+	ch, err := lock(ctx, appID, cid)
+	if err != nil {
+		return err
+	}
+	rec := newRecorder(ctx, keys, appID, ch)
+	n, err := drel.MustFromContext(ctx).Exec(ctx, `UPDATE channel_members SET banned_until = $4, updated_at = now()
+		WHERE app_id = $1 AND cid = $2 AND user_id = $3 AND left_at IS NULL`, appID, string(cid), string(userID), until)
+	if err != nil {
+		return fmt.Errorf("set ban: %w", err)
+	}
+	if n == 0 {
+		return ErrNotMember
+	}
+	version, err := bumpMembers(ctx, appID, cid)
+	if err != nil {
+		return err
+	}
+	who, err := rec.ref(userID)
+	if err != nil {
+		return err
+	}
+	kind, refs := events.UserUnbanned, map[string]string{"member": who}
+	if until != nil {
+		kind = events.UserBanned
+		if !until.Equal(BannedForever) {
+			refs["expires_at"] = until.UTC().Format(time.RFC3339)
+		}
+	}
+	_, err = events.Append(ctx, events.Event{AppID: appID, CID: string(cid), Kind: kind, MembersVersion: version, Refs: refs})
+	return err
+}
+
+// MaxSlowModeS is the longest slow mode cooldown.
+const MaxSlowModeS = 3600
+
+// BannedForever is the banned_until of a ban without an end.
+var BannedForever = time.Date(9999, 12, 31, 0, 0, 0, 0, time.UTC)

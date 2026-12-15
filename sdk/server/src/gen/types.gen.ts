@@ -132,6 +132,48 @@ export type AuthResponse = {
     user: User;
 };
 
+export type Ban = {
+    /**
+     * The channel of a channel ban; left out for an app-wide ban
+     */
+    cid?: string;
+    created_at: string;
+    /**
+     * Left out for a ban without an end
+     */
+    expires_at?: string;
+    reason: string;
+    user: Participant;
+};
+
+export type BanInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * The channel of a channel ban; leave out for an app-wide ban
+     */
+    cid?: string;
+    /**
+     * Seconds until the ban ends; leave out for no end
+     */
+    expires_in_s?: number;
+    reason?: string;
+    /**
+     * The user to ban. A user token in a policy channel names a member as for reports.
+     */
+    user_id: string;
+};
+
+export type BanListOutBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    bans: Array<Ban> | null;
+};
+
 export type BlockInBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -141,6 +183,26 @@ export type BlockInBody = {
      * The user to block, by real user ID
      */
     user_id: string;
+};
+
+export type Blocklist = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    created_at: string;
+    mode: 'word' | 'regex';
+    name: string;
+    updated_at: string;
+    words: Array<string> | null;
+};
+
+export type BlocklistListOutBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    blocklists: Array<Blocklist> | null;
 };
 
 export type BlocklistRef = {
@@ -170,6 +232,14 @@ export type BridgePayload = {
      */
     email?: EmailContent;
     event_id: number;
+    /**
+     * user.banned: the end of the ban; left out for a ban without an end
+     */
+    expires_at?: string;
+    /**
+     * flag.new and report.new: the flag or the report
+     */
+    flag?: Flag;
     last_read_seq?: number;
     member?: Member;
     message?: Message;
@@ -241,7 +311,7 @@ export type Change = {
      * The fields that change
      */
     fields?: Array<string> | null;
-    kind: 'settings' | 'policy_template' | 'channel_type' | 'webhook' | 'hook' | 'channel' | 'push_provider' | 'email';
+    kind: 'settings' | 'policy_template' | 'blocklist' | 'channel_type' | 'webhook' | 'hook' | 'channel' | 'push_provider' | 'email';
     name: string;
 };
 
@@ -268,6 +338,10 @@ export type Channel = {
      * A record channel keeps every event in a hash chain (§10)
      */
     record: boolean;
+    /**
+     * Slow mode: seconds between two messages of one user who is not a moderator; 0 is off
+     */
+    slow_mode_s: number;
     type: string;
     updated_at: string;
 };
@@ -535,6 +609,23 @@ export type DeadDeliveries = {
      * Dead deliver rows in the QueueBox outbox. More than 0 needs an operator: see the deliver endpoint logs, then replay.
      */
     dead: number;
+};
+
+export type DecideInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    action: 'dismiss' | 'delete_message' | 'ban_user' | 'freeze_channel';
+    /**
+     * ban_user: channel (the default when the flag has a channel) or app
+     */
+    ban_scope?: 'channel' | 'app';
+    /**
+     * ban_user: the length of the ban; leave out for no end
+     */
+    ban_seconds?: number;
+    reason?: string;
 };
 
 export type Definition = {
@@ -946,6 +1037,14 @@ export type Event = {
      * notification.email_requested: the rendered digest
      */
     email?: EmailContent;
+    /**
+     * user.banned: the end of the ban; left out for a ban without an end
+     */
+    expires_at?: string;
+    /**
+     * flag.new and report.new: the flag or the report
+     */
+    flag?: Flag;
     last_read_seq?: number;
     member?: Member;
     message?: Message;
@@ -1040,6 +1139,10 @@ export type Features = {
 };
 
 export type File = {
+    /**
+     * Word and regex lists that channel types assign in config.blocklists
+     */
+    blocklists?: Array<FileBlocklist> | null;
     channel_types?: Array<ChannelType> | null;
     /**
      * The app's SMTP override; leave it out to use the instance settings
@@ -1055,6 +1158,78 @@ export type File = {
         [key: string]: unknown;
     };
     webhooks?: Array<Webhook> | null;
+};
+
+export type FileBlocklist = {
+    /**
+     * Default word
+     */
+    mode?: 'word' | 'regex';
+    name: string;
+    words: Array<string> | null;
+};
+
+export type Flag = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * The channel of the flagged message or of the report
+     */
+    cid?: string;
+    created_at: string;
+    decided_at?: string;
+    decision?: 'dismiss' | 'delete_message' | 'ban_user' | 'freeze_channel';
+    id: string;
+    /**
+     * flag: a flag of a message; report: a report of a user
+     */
+    kind: 'flag' | 'report';
+    /**
+     * flag: the flagged message
+     */
+    message?: Message;
+    reason: string;
+    /**
+     * Left out for a flag of the backend or of a blocklist
+     */
+    reporter?: Participant;
+    status: 'open' | 'dismissed' | 'actioned';
+    /**
+     * report: the reported user
+     */
+    user?: Participant;
+};
+
+export type FlagList = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    flags: Array<Flag> | null;
+    /**
+     * The before value of the next page; left out on the last page
+     */
+    next?: string;
+};
+
+export type FlagMessageInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    message_id: string;
+    reason?: string;
+};
+
+export type FlagReceipt = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    id: string;
+    status: 'open' | 'dismissed' | 'actioned';
 };
 
 export type HealthCheck = {
@@ -1869,6 +2044,15 @@ export type PushProviderView = {
     tested_at?: string;
 };
 
+export type PutBlocklistInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    mode: 'word' | 'regex';
+    words: Array<string> | null;
+};
+
 export type Reaction = {
     message_id: string;
     type: string;
@@ -1964,6 +2148,22 @@ export type RepliesOutBody = {
 
 export type Report = {
     removed: Array<string> | null;
+};
+
+export type ReportUserInBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * The channel where the user behaved badly
+     */
+    cid?: string;
+    reason?: string;
+    /**
+     * The user to report. In a policy channel: a handle, or a real user ID only of a member whom the caller sees at full.
+     */
+    user_id: string;
 };
 
 export type Result = {
@@ -2307,6 +2507,10 @@ export type UpdateChannelInBody = {
     frozen?: boolean;
     image?: string;
     name?: string;
+    /**
+     * Slow mode: seconds between two messages of one user who is not a moderator; 0 turns it off. Needs the freeze_channel grant.
+     */
+    slow_mode_s?: number;
 };
 
 export type UpdateTypeInBody = {
@@ -2518,6 +2722,14 @@ export type WebhookPayload = {
      */
     email?: EmailContent;
     event_id: number;
+    /**
+     * user.banned: the end of the ban; left out for a ban without an end
+     */
+    expires_at?: string;
+    /**
+     * flag.new and report.new: the flag or the report
+     */
+    flag?: Flag;
     last_read_seq?: number;
     member?: Member;
     message?: Message;
@@ -2649,11 +2861,57 @@ export type AppsOutBodyWritable = {
     apps: Array<AppViewWritable> | null;
 };
 
+export type BanWritable = {
+    /**
+     * The channel of a channel ban; left out for an app-wide ban
+     */
+    cid?: string;
+    created_at: string;
+    /**
+     * Left out for a ban without an end
+     */
+    expires_at?: string;
+    reason: string;
+    user: ParticipantWritable;
+};
+
+export type BanInBodyWritable = {
+    /**
+     * The channel of a channel ban; leave out for an app-wide ban
+     */
+    cid?: string;
+    /**
+     * Seconds until the ban ends; leave out for no end
+     */
+    expires_in_s?: number;
+    reason?: string;
+    /**
+     * The user to ban. A user token in a policy channel names a member as for reports.
+     */
+    user_id: string;
+};
+
+export type BanListOutBodyWritable = {
+    bans: Array<BanWritable> | null;
+};
+
 export type BlockInBodyWritable = {
     /**
      * The user to block, by real user ID
      */
     user_id: string;
+};
+
+export type BlocklistWritable = {
+    created_at: string;
+    mode: 'word' | 'regex';
+    name: string;
+    updated_at: string;
+    words: Array<string> | null;
+};
+
+export type BlocklistListOutBodyWritable = {
+    blocklists: Array<BlocklistWritable> | null;
 };
 
 export type BridgePayloadWritable = {
@@ -2678,6 +2936,14 @@ export type BridgePayloadWritable = {
      */
     email?: EmailContent;
     event_id: number;
+    /**
+     * user.banned: the end of the ban; left out for a ban without an end
+     */
+    expires_at?: string;
+    /**
+     * flag.new and report.new: the flag or the report
+     */
+    flag?: FlagWritable;
     last_read_seq?: number;
     member?: MemberWritable;
     message?: MessageWritable;
@@ -2758,6 +3024,10 @@ export type ChannelWritable = {
      * A record channel keeps every event in a hash chain (§10)
      */
     record: boolean;
+    /**
+     * Slow mode: seconds between two messages of one user who is not a moderator; 0 is off
+     */
+    slow_mode_s: number;
     type: string;
     updated_at: string;
 };
@@ -2919,6 +3189,19 @@ export type DeadDeliveriesWritable = {
      * Dead deliver rows in the QueueBox outbox. More than 0 needs an operator: see the deliver endpoint logs, then replay.
      */
     dead: number;
+};
+
+export type DecideInBodyWritable = {
+    action: 'dismiss' | 'delete_message' | 'ban_user' | 'freeze_channel';
+    /**
+     * ban_user: channel (the default when the flag has a channel) or app
+     */
+    ban_scope?: 'channel' | 'app';
+    /**
+     * ban_user: the length of the ban; leave out for no end
+     */
+    ban_seconds?: number;
+    reason?: string;
 };
 
 export type DeliveryLogWritable = {
@@ -3144,6 +3427,14 @@ export type EventWritable = {
      * notification.email_requested: the rendered digest
      */
     email?: EmailContent;
+    /**
+     * user.banned: the end of the ban; left out for a ban without an end
+     */
+    expires_at?: string;
+    /**
+     * flag.new and report.new: the flag or the report
+     */
+    flag?: FlagWritable;
     last_read_seq?: number;
     member?: MemberWritable;
     message?: MessageWritable;
@@ -3208,6 +3499,53 @@ export type ExportViewWritable = {
     kind: 'channel' | 'user';
     status: 'pending' | 'done' | 'failed';
     view: 'full' | 'member' | 'user';
+};
+
+export type FlagWritable = {
+    /**
+     * The channel of the flagged message or of the report
+     */
+    cid?: string;
+    created_at: string;
+    decided_at?: string;
+    decision?: 'dismiss' | 'delete_message' | 'ban_user' | 'freeze_channel';
+    id: string;
+    /**
+     * flag: a flag of a message; report: a report of a user
+     */
+    kind: 'flag' | 'report';
+    /**
+     * flag: the flagged message
+     */
+    message?: MessageWritable;
+    reason: string;
+    /**
+     * Left out for a flag of the backend or of a blocklist
+     */
+    reporter?: ParticipantWritable;
+    status: 'open' | 'dismissed' | 'actioned';
+    /**
+     * report: the reported user
+     */
+    user?: ParticipantWritable;
+};
+
+export type FlagListWritable = {
+    flags: Array<FlagWritable> | null;
+    /**
+     * The before value of the next page; left out on the last page
+     */
+    next?: string;
+};
+
+export type FlagMessageInBodyWritable = {
+    message_id: string;
+    reason?: string;
+};
+
+export type FlagReceiptWritable = {
+    id: string;
+    status: 'open' | 'dismissed' | 'actioned';
 };
 
 export type HistoryItemWritable = {
@@ -3656,6 +3994,11 @@ export type PushProviderViewWritable = {
     tested_at?: string;
 };
 
+export type PutBlocklistInBodyWritable = {
+    mode: 'word' | 'regex';
+    words: Array<string> | null;
+};
+
 export type ReactionWritable = {
     message_id: string;
     type: string;
@@ -3715,6 +4058,18 @@ export type ReplayResultWritable = {
 
 export type RepliesOutBodyWritable = {
     messages: Array<MessageWritable> | null;
+};
+
+export type ReportUserInBodyWritable = {
+    /**
+     * The channel where the user behaved badly
+     */
+    cid?: string;
+    reason?: string;
+    /**
+     * The user to report. In a policy channel: a handle, or a real user ID only of a member whom the caller sees at full.
+     */
+    user_id: string;
 };
 
 export type ResultWritable = {
@@ -3874,6 +4229,10 @@ export type UpdateChannelInBodyWritable = {
     frozen?: boolean;
     image?: string;
     name?: string;
+    /**
+     * Slow mode: seconds between two messages of one user who is not a moderator; 0 turns it off. Needs the freeze_channel grant.
+     */
+    slow_mode_s?: number;
 };
 
 export type UpdateTypeInBodyWritable = {
@@ -3979,6 +4338,14 @@ export type WebhookPayloadWritable = {
      */
     email?: EmailContent;
     event_id: number;
+    /**
+     * user.banned: the end of the ban; left out for a ban without an end
+     */
+    expires_at?: string;
+    /**
+     * flag.new and report.new: the flag or the report
+     */
+    flag?: FlagWritable;
     last_read_seq?: number;
     member?: MemberWritable;
     message?: MessageWritable;
@@ -5574,6 +5941,201 @@ export type ListAppSettingsHistoryResponses = {
 
 export type ListAppSettingsHistoryResponse = ListAppSettingsHistoryResponses[keyof ListAppSettingsHistoryResponses];
 
+export type UnbanUserData = {
+    body?: never;
+    path?: never;
+    query: {
+        user_id: string;
+        /**
+         * The channel of a channel ban; leave out for an app-wide ban
+         */
+        cid?: string;
+    };
+    url: '/v1/bans';
+};
+
+export type UnbanUserErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type UnbanUserError = UnbanUserErrors[keyof UnbanUserErrors];
+
+export type UnbanUserResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type UnbanUserResponse = UnbanUserResponses[keyof UnbanUserResponses];
+
+export type ListBansData = {
+    body?: never;
+    path?: never;
+    query?: {
+        user_id?: string;
+        cid?: string;
+        /**
+         * Only bans that apply now
+         */
+        active?: boolean;
+        limit?: number;
+    };
+    url: '/v1/bans';
+};
+
+export type ListBansErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ListBansError = ListBansErrors[keyof ListBansErrors];
+
+export type ListBansResponses = {
+    /**
+     * OK
+     */
+    200: BanListOutBody;
+};
+
+export type ListBansResponse = ListBansResponses[keyof ListBansResponses];
+
+export type BanUserData = {
+    body: BanInBodyWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/bans';
+};
+
+export type BanUserErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type BanUserError = BanUserErrors[keyof BanUserErrors];
+
+export type BanUserResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type BanUserResponse = BanUserResponses[keyof BanUserResponses];
+
+export type ListBlocklistsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/blocklists';
+};
+
+export type ListBlocklistsErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ListBlocklistsError = ListBlocklistsErrors[keyof ListBlocklistsErrors];
+
+export type ListBlocklistsResponses = {
+    /**
+     * OK
+     */
+    200: BlocklistListOutBody;
+};
+
+export type ListBlocklistsResponse = ListBlocklistsResponses[keyof ListBlocklistsResponses];
+
+export type DeleteBlocklistData = {
+    body?: never;
+    path: {
+        name: string;
+    };
+    query?: never;
+    url: '/v1/blocklists/{name}';
+};
+
+export type DeleteBlocklistErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type DeleteBlocklistError = DeleteBlocklistErrors[keyof DeleteBlocklistErrors];
+
+export type DeleteBlocklistResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteBlocklistResponse = DeleteBlocklistResponses[keyof DeleteBlocklistResponses];
+
+export type GetBlocklistData = {
+    body?: never;
+    path: {
+        name: string;
+    };
+    query?: never;
+    url: '/v1/blocklists/{name}';
+};
+
+export type GetBlocklistErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetBlocklistError = GetBlocklistErrors[keyof GetBlocklistErrors];
+
+export type GetBlocklistResponses = {
+    /**
+     * OK
+     */
+    200: Blocklist;
+};
+
+export type GetBlocklistResponse = GetBlocklistResponses[keyof GetBlocklistResponses];
+
+export type PutBlocklistData = {
+    body: PutBlocklistInBodyWritable;
+    path: {
+        name: string;
+    };
+    query?: never;
+    url: '/v1/blocklists/{name}';
+};
+
+export type PutBlocklistErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type PutBlocklistError = PutBlocklistErrors[keyof PutBlocklistErrors];
+
+export type PutBlocklistResponses = {
+    /**
+     * OK
+     */
+    200: Blocklist;
+};
+
+export type PutBlocklistResponse = PutBlocklistResponses[keyof PutBlocklistResponses];
+
 export type UnblockData = {
     body?: never;
     path?: never;
@@ -7117,6 +7679,125 @@ export type GetExportResponses = {
 
 export type GetExportResponse = GetExportResponses[keyof GetExportResponses];
 
+export type ListFlagsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Leave out for every status
+         */
+        status?: 'open' | 'dismissed' | 'actioned';
+        /**
+         * Leave out for both
+         */
+        kind?: 'flag' | 'report';
+        cid?: string;
+        /**
+         * Cursor: the created_at of the last item of the previous page
+         */
+        before?: string;
+        limit?: number;
+    };
+    url: '/v1/flags';
+};
+
+export type ListFlagsErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ListFlagsError = ListFlagsErrors[keyof ListFlagsErrors];
+
+export type ListFlagsResponses = {
+    /**
+     * OK
+     */
+    200: FlagList;
+};
+
+export type ListFlagsResponse = ListFlagsResponses[keyof ListFlagsResponses];
+
+export type FlagMessageData = {
+    body: FlagMessageInBodyWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/flags';
+};
+
+export type FlagMessageErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type FlagMessageError = FlagMessageErrors[keyof FlagMessageErrors];
+
+export type FlagMessageResponses = {
+    /**
+     * Created
+     */
+    201: FlagReceipt;
+};
+
+export type FlagMessageResponse = FlagMessageResponses[keyof FlagMessageResponses];
+
+export type GetFlagData = {
+    body?: never;
+    path: {
+        flag_id: string;
+    };
+    query?: never;
+    url: '/v1/flags/{flag_id}';
+};
+
+export type GetFlagErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetFlagError = GetFlagErrors[keyof GetFlagErrors];
+
+export type GetFlagResponses = {
+    /**
+     * OK
+     */
+    200: Flag;
+};
+
+export type GetFlagResponse = GetFlagResponses[keyof GetFlagResponses];
+
+export type DecideFlagData = {
+    body: DecideInBodyWritable;
+    path: {
+        flag_id: string;
+    };
+    query?: never;
+    url: '/v1/flags/{flag_id}/decision';
+};
+
+export type DecideFlagErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type DecideFlagError = DecideFlagErrors[keyof DecideFlagErrors];
+
+export type DecideFlagResponses = {
+    /**
+     * OK
+     */
+    200: Flag;
+};
+
+export type DecideFlagResponse = DecideFlagResponses[keyof DecideFlagResponses];
+
 export type GetInboxData = {
     body?: never;
     path?: never;
@@ -8020,6 +8701,31 @@ export type GetWebPushKeyResponses = {
 };
 
 export type GetWebPushKeyResponse = GetWebPushKeyResponses[keyof GetWebPushKeyResponses];
+
+export type ReportUserData = {
+    body: ReportUserInBodyWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/reports';
+};
+
+export type ReportUserErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ReportUserError = ReportUserErrors[keyof ReportUserErrors];
+
+export type ReportUserResponses = {
+    /**
+     * Created
+     */
+    201: FlagReceipt;
+};
+
+export type ReportUserResponse = ReportUserResponses[keyof ReportUserResponses];
 
 export type SearchMessagesData = {
     body?: never;

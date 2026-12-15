@@ -1,0 +1,30 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "cid": {
+      "description": "The channel of a channel ban; left out for an app-wide ban",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "expires_at": {
+      "description": "Left out for a ban without an end",
+      "format": "date-time",
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "user": {
+      "$ref": "#/components/schemas/Participant"
+    }
+  },
+  "required": [
+    "user",
+    "reason",
+    "created_at"
+  ],
+  "type": "object"
+}

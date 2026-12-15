@@ -206,7 +206,7 @@ func (s *Server) messageRoutes(api huma.API) {
 				sent, err := messages.Send(ctx, s.Keys, c.App.ID(), c.Messages(), messages.SendInput{CID: in.cid(), UserID: ids.UserID(b.UserID),
 					Text: b.Text, Custom: b.Custom, Mentions: mentions, ParentID: parent, ShowInChannel: b.ShowInChannel, QuotedID: quoted,
 					Silent: b.Silent, System: b.System, ClientMsgID: b.ClientMsgID, Attachments: b.Attachments, Audience: b.Audience,
-					ConfirmNameGuard: b.ConfirmNameGuard, Hook: s.beforeSend(c.App.ID())})
+					ConfirmNameGuard: b.ConfirmNameGuard, Hook: s.beforeSend(c.App.ID()), Flag: autoFlag(c.App.ID())})
 				if err != nil {
 					if err == channels.ErrNotMember {
 						return channels.ErrNotFound
@@ -306,7 +306,7 @@ func (s *Server) messageRoutes(api huma.API) {
 			var out render.Message
 			err = s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
 				m, err := messages.Edit(ctx, s.Keys, c.App.ID(), c.Messages(), id, messages.EditInput{Text: in.Body.Text, Custom: in.Body.Custom, Attachments: in.Body.Attachments,
-					ConfirmNameGuard: in.Body.ConfirmNameGuard})
+					ConfirmNameGuard: in.Body.ConfirmNameGuard, Flag: autoFlag(c.App.ID())})
 				if err != nil {
 					return err
 				}

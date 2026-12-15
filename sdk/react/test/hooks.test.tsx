@@ -46,6 +46,7 @@ function item(cid: string, lastSeq: number): ChannelItem {
       updated_at: "",
       custom: {},
       frozen: false,
+      slow_mode_s: 0,
       last_seq: lastSeq,
       member_count: 2,
       record: false,

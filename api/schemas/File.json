@@ -1,6 +1,16 @@
 {
   "additionalProperties": false,
   "properties": {
+    "blocklists": {
+      "description": "Word and regex lists that channel types assign in config.blocklists",
+      "items": {
+        "$ref": "#/components/schemas/FileBlocklist"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
     "channel_types": {
       "items": {
         "$ref": "#/components/schemas/ChannelType"

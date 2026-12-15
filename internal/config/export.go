@@ -11,6 +11,7 @@ import (
 	"github.com/alternayte/parley/internal/delivery"
 	"github.com/alternayte/parley/internal/disclosure"
 	"github.com/alternayte/parley/internal/hooks"
+	"github.com/alternayte/parley/internal/modrules"
 )
 
 // Export writes the current state of an app as a file. Values that equal their defaults are left out, so applying
@@ -54,6 +55,18 @@ func Export(ctx context.Context, keys *apps.Keyring, app *apps.App) (*File, erro
 		f.PolicyTemplates = append(f.PolicyTemplates, pt)
 	}
 	sort.Slice(f.PolicyTemplates, func(i, j int) bool { return f.PolicyTemplates[i].Name < f.PolicyTemplates[j].Name })
+
+	lists, err := modrules.ListBlocklists(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, b := range lists {
+		x := FileBlocklist{Name: b.Name, Words: b.Words}
+		if b.Mode != modrules.ModeWord {
+			x.Mode = b.Mode
+		}
+		f.Blocklists = append(f.Blocklists, x)
+	}
 
 	types, err := channeltypes.List(ctx, appID)
 	if err != nil {

@@ -19,6 +19,7 @@ import (
 	"github.com/alternayte/parley/internal/db"
 	"github.com/alternayte/parley/internal/events"
 	"github.com/alternayte/parley/internal/ids"
+	"github.com/alternayte/parley/internal/modrules"
 	"github.com/alternayte/parley/internal/records"
 	"github.com/alternayte/parley/internal/users"
 )
@@ -80,7 +81,12 @@ type SendInput struct {
 	ConfirmNameGuard bool
 	// Hook is the before-send hook of §4.1 step 3, from app; nil calls no hook. A rewrite runs every check again.
 	Hook func(ctx context.Context, call HookCall) (*HookAnswer, error)
+	// Flag files a flag for a message that a blocklist in flag mode matched (§14), from app; nil files none.
+	Flag FlagFunc
 }
+
+// FlagFunc files a flag on a message for a blocklist in flag mode, in the transaction of ctx.
+type FlagFunc func(ctx context.Context, m *Message, list string) error
 
 // HookCall is the message that the before-send hook judges, after the checks of §4.1 step 2.
 type HookCall struct {
@@ -182,13 +188,28 @@ func Send(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, c Caller, in
 	if ch.Frozen {
 		return nil, ErrFrozen
 	}
+	if err := modrules.CheckBan(ctx, sender, ch.ID().CID); err != nil {
+		return nil, err
+	}
 	if !c.Server {
 		if err := checkDistinctBlock(ctx, appID, ch, sender); err != nil {
+			return nil, err
+		}
+		if err := checkSlowMode(ctx, appID, ch, c, who); err != nil {
 			return nil, err
 		}
 	}
 	if err := checkContent(ct.Config, in.Text, in.Custom); err != nil {
 		return nil, err
+	}
+	// Blocklists apply to every message of a person; a system message comes from the customer's backend (§14).
+	var flagged []string
+	if !in.System {
+		v, err := modrules.Check(ctx, ct.Config.Blocklists, in.Text)
+		if err != nil {
+			return nil, err
+		}
+		in.Text, flagged = v.Text, v.Flagged
 	}
 	attachments, err := checkAttachments(ctx, appID, ch, sender, c.Server, in.Attachments)
 	if err != nil {
@@ -359,7 +380,23 @@ func Send(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, c Caller, in
 	if err != nil {
 		return nil, err
 	}
+	if err := fileFlags(ctx, in.Flag, msg, flagged); err != nil {
+		return nil, err
+	}
 	return &Sent{Message: msg, New: true}, nil
+}
+
+// fileFlags files one flag per blocklist in flag mode that matched a message.
+func fileFlags(ctx context.Context, flag FlagFunc, m *Message, lists []string) error {
+	if flag == nil {
+		return nil
+	}
+	for _, l := range lists {
+		if err := flag(ctx, m, l); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // checkDistinctBlock refuses a send in a distinct 1:1 channel when the other member blocked the sender (§7.5).
@@ -435,6 +472,8 @@ type EditInput struct {
 	Attachments *[]AttachmentInput
 	// ConfirmNameGuard saves a text that the name guard warns about (§9.9).
 	ConfirmNameGuard bool
+	// Flag files a flag when a blocklist in flag mode matches the new text (§14).
+	Flag FlagFunc
 }
 
 // Edit changes the text or custom data of a message (§7.2) and increases its revision.
@@ -471,6 +510,11 @@ func Edit(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, c Caller, id
 	if ch.Frozen {
 		return nil, ErrFrozen
 	}
+	if !c.Server {
+		if err := modrules.CheckBan(ctx, c.UserID, ch.ID().CID); err != nil {
+			return nil, err
+		}
+	}
 	if ch.Record {
 		if err := Decrypt(ctx, keys, appID, m); err != nil {
 			return nil, err
@@ -489,6 +533,15 @@ func Edit(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, c Caller, id
 	}
 	if err := checkContent(ct.Config, text, custom.Raw); err != nil {
 		return nil, err
+	}
+	// An edit runs the blocklists of a send (§7.2); an unchanged text of a system message stays as it is.
+	var flagged []string
+	if m.Type != TypeSystem && in.Text != nil {
+		v, err := modrules.Check(ctx, ct.Config.Blocklists, text)
+		if err != nil {
+			return nil, err
+		}
+		text, flagged = v.Text, v.Flagged
 	}
 	attachments := m.Attachments.Raw
 	if in.Attachments != nil {
@@ -553,7 +606,11 @@ func Edit(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, c Caller, id
 		Refs: map[string]string{"message_id": id.String()}, MembersVersion: ch.MembersVersion}); err != nil {
 		return nil, err
 	}
-	return Get(ctx, appID, id)
+	out, err := Get(ctx, appID, id)
+	if err != nil {
+		return nil, err
+	}
+	return out, fileFlags(ctx, in.Flag, out, flagged)
 }
 
 // Delete deletes a message: soft for clients; hard (row removed) only for a server token on a standard channel.

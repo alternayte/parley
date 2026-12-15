@@ -1,0 +1,36 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/PutBlocklistInBody.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "mode": {
+      "enum": [
+        "word",
+        "regex"
+      ],
+      "type": "string"
+    },
+    "words": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 10000,
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "mode",
+    "words"
+  ],
+  "type": "object"
+}

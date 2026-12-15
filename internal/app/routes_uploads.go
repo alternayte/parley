@@ -18,6 +18,7 @@ import (
 	"github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
+	"github.com/alternayte/parley/internal/modrules"
 	"github.com/alternayte/parley/internal/records"
 )
 
@@ -111,6 +112,11 @@ func (s *Server) uploadRoutes(api huma.API) {
 				ch, err := loadChannel(ctx, c, in.cid(), channeltypes.UploadFile)
 				if err != nil {
 					return err
+				}
+				if !c.AsServer() {
+					if err := modrules.CheckBan(ctx, uploader, ch.ID().CID); err != nil {
+						return err
+					}
 				}
 				policy = ch.PolicyVersionID != nil
 				if ch.Record {

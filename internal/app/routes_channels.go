@@ -76,6 +76,8 @@ type updateChannelIn struct {
 		Image  *string         `json:"image,omitempty" maxLength:"2048"`
 		Custom json.RawMessage `json:"custom,omitempty"`
 		Frozen *bool           `json:"frozen,omitempty"`
+		// SlowModeS needs the freeze_channel grant, like frozen.
+		SlowModeS *int `json:"slow_mode_s,omitempty" minimum:"0" maximum:"3600" doc:"Slow mode: seconds between two messages of one user who is not a moderator; 0 turns it off. Needs the freeze_channel grant."`
 	}
 }
 
@@ -301,7 +303,7 @@ func (s *Server) channelRoutes(api huma.API) {
 			return out, err
 		})
 	handle(s, api, needAppCaller, huma.Operation{OperationID: "updateChannel", Method: http.MethodPatch, Path: "/v1/channels/{type}/{id}", Tags: tags,
-		Summary: "Change the name, image, custom data or frozen state of a channel"},
+		Summary: "Change the name, image, custom data, frozen state or slow mode of a channel"},
 		func(ctx context.Context, c *Caller, in *updateChannelIn) (*channelItemOut, error) {
 			var out *channelItemOut
 			err := s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
@@ -310,13 +312,13 @@ func (s *Server) channelRoutes(api huma.API) {
 						return err
 					}
 				}
-				if in.Body.Frozen != nil {
+				if in.Body.Frozen != nil || in.Body.SlowModeS != nil {
 					if _, err := loadChannel(ctx, c, in.cid(), channeltypes.FreezeChannel); err != nil {
 						return err
 					}
 				}
 				if _, err := channels.Update(ctx, s.Keys, c.App.ID(), in.cid(), channels.Patch{Name: in.Body.Name, Image: in.Body.Image,
-					Custom: in.Body.Custom, Frozen: in.Body.Frozen}, c.UserID); err != nil {
+					Custom: in.Body.Custom, Frozen: in.Body.Frozen, SlowModeS: in.Body.SlowModeS}, c.UserID); err != nil {
 					return err
 				}
 				var err error

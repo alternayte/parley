@@ -10,6 +10,7 @@ import (
 
 	"github.com/alternayte/parley/internal/audit"
 	"github.com/alternayte/parley/internal/disclosure"
+	"github.com/alternayte/parley/internal/modrules"
 
 	"github.com/alternayte/parley/internal/channels"
 	"github.com/alternayte/parley/internal/channeltypes"
@@ -124,6 +125,9 @@ func (s *Server) channelTypeRoutes(api huma.API) {
 						return err
 					}
 				}
+				if err := modrules.CheckRefs(ctx, cfg.Blocklists); err != nil {
+					return err
+				}
 				var err error
 				t, err = channeltypes.Create(ctx, c.App.ID(), channeltypes.Input{Name: in.Body.Name, Config: cfg, Record: in.Body.Record, PolicyTemplateID: tpl})
 				if err != nil {
@@ -141,9 +145,14 @@ func (s *Server) channelTypeRoutes(api huma.API) {
 		func(ctx context.Context, c *Caller, in *updateTypeIn) (*typeOut, error) {
 			var t *channeltypes.ChannelType
 			err := s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
+				if err := modrules.CheckRefs(ctx, in.Body.Config.Blocklists); err != nil {
+					return err
+				}
 				var err error
-				t, err = channeltypes.Update(ctx, c.App.ID(), in.Name, in.Body.Config)
-				return err
+				if t, err = channeltypes.Update(ctx, c.App.ID(), in.Name, in.Body.Config); err != nil {
+					return err
+				}
+				return audit.App(ctx, c.App.ID(), c.Actor(), "channel_type.updated", in.Name, map[string]any{"revision": t.Revision})
 			})
 			if err != nil {
 				return nil, err
@@ -158,7 +167,10 @@ func (s *Server) channelTypeRoutes(api huma.API) {
 				if err != nil {
 					return err
 				}
-				return channeltypes.Delete(ctx, c.App.ID(), in.Name, used)
+				if err := channeltypes.Delete(ctx, c.App.ID(), in.Name, used); err != nil {
+					return err
+				}
+				return audit.App(ctx, c.App.ID(), c.Actor(), "channel_type.deleted", in.Name, nil)
 			})
 			return &emptyOut{}, err
 		})

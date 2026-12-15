@@ -31,6 +31,22 @@ Each code below has its own section, so the `type` URI links to it.
 - Title: The login waits for approval
 - Next action: Approve the code in the dashboard page that parley login printed, then poll again after the interval.
 
+## blocklist-blocked
+
+- Code: `blocklist_blocked`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#blocklist-blocked`
+- Status: 400
+- Title: A blocklist refuses the text
+- Next action: Remove the blocked words from the text and send it again.
+
+## blocklist-in-use
+
+- Code: `blocklist_in_use`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#blocklist-in-use`
+- Status: 409
+- Title: A channel type uses the blocklist
+- Next action: Remove the blocklist from the blocklists of each channel type first.
+
 ## cannot-sign
 
 - Code: `cannot_sign`
@@ -311,6 +327,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Title: The CLI polls too fast
 - Next action: Wait 5 seconds more between polls.
 
+## slow-mode
+
+- Code: `slow_mode`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#slow-mode`
+- Status: 429
+- Title: The channel is in slow mode
+- Next action: Wait for the time in Retry-After, then send the message again.
+
 ## stage-not-forward
 
 - Code: `stage_not_forward`
@@ -318,6 +342,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Status: 409
 - Title: A stage only moves forward
 - Next action: Move the channel to a stage after its current stage.
+
+## too-many-devices
+
+- Code: `too_many_devices`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#too-many-devices`
+- Status: 400
+- Title: The user has the most devices it may have
+- Next action: Remove a device that the user no longer uses, then register the new one.
 
 ## too-many-members
 
@@ -334,14 +366,6 @@ Each code below has its own section, so the `type` URI links to it.
 - Status: 409
 - Title: The app has two active secrets
 - Next action: Revoke the older secret, then add a new one.
-
-## too-many-devices
-
-- Code: `too_many_devices`
-- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#too-many-devices`
-- Status: 400
-- Title: The user has the most devices it may have
-- Next action: Remove a device that the user no longer uses, then register the new one.
 
 ## too-many-webhooks
 
@@ -374,6 +398,14 @@ Each code below has its own section, so the `type` URI links to it.
 - Status: 409
 - Title: The upload is not ready
 - Next action: Wait until the scrub of the upload is done, then attach it again.
+
+## user-banned
+
+- Code: `user_banned`
+- Type: `https://github.com/alternayte/parley/blob/main/docs/problems.md#user-banned`
+- Status: 403
+- Title: The user is banned
+- Next action: Wait until the ban ends, or ask a moderator to lift it (DELETE /v1/bans).
 
 ## user-deactivated
 

@@ -1,0 +1,30 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "mode": {
+      "description": "Default word",
+      "enum": [
+        "word",
+        "regex"
+      ],
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "words": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "name",
+    "words"
+  ],
+  "type": "object"
+}

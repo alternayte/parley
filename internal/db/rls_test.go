@@ -23,6 +23,8 @@ import (
 	"github.com/alternayte/parley/internal/hooks"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
+	"github.com/alternayte/parley/internal/moderation"
+	"github.com/alternayte/parley/internal/modrules"
 	"github.com/alternayte/parley/internal/notifications"
 	"github.com/alternayte/parley/internal/privacy"
 	"github.com/alternayte/parley/internal/records"
@@ -185,6 +187,15 @@ func TestSCN_CORE_011_RowLevelSecurityIsolatesApps(t *testing.T) {
 				return err
 			}
 			if err := notifications.SetPrefs(ctx, a.ID(), user, []notifications.Pref{{Category: "rls", InApp: true}}); err != nil {
+				return err
+			}
+			if _, _, err := modrules.PutBlocklist(ctx, a.ID(), "test", modrules.Blocklist{Name: "rls", Mode: modrules.ModeWord, Words: []string{"rls"}}); err != nil {
+				return err
+			}
+			if _, err := modrules.SaveBan(ctx, a.ID(), modrules.Ban{UserID: user, CreatedBy: "test"}); err != nil {
+				return err
+			}
+			if _, err := moderation.ReportUser(ctx, f.Keys, a.ID(), messages.Caller{Server: true}, string(user), "", "rls"); err != nil {
 				return err
 			}
 			if err := audit.App(ctx, a.ID(), "server", "test.row", "rls", nil); err != nil {

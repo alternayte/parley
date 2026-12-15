@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/alternayte/parley/internal/events"
 	"github.com/alternayte/parley/internal/ids"
 	"github.com/alternayte/parley/internal/messages"
+	"github.com/alternayte/parley/internal/moderation"
 	"github.com/alternayte/parley/internal/notifications"
 	"github.com/alternayte/parley/internal/records"
 	"github.com/alternayte/parley/internal/users"
@@ -318,6 +320,78 @@ func eventsFor(ctx context.Context, keys *apps.Keyring, r events.Row, viewers []
 			return pushRequested(ctx, keys, r, base, viewers, put)
 		case events.NotificationEmailRequested:
 			return emailRequested(ctx, keys, r, base, viewers, put)
+		case events.FlagNew, events.ReportNew:
+			id, err := uuid.Parse(r.Refs["flag_id"])
+			if err != nil {
+				return err
+			}
+			f, err := moderation.Get(ctx, id)
+			if errors.Is(err, moderation.ErrNotFound) {
+				return nil // deleted since (user delete)
+			}
+			if err != nil {
+				return err
+			}
+			for _, v := range viewers {
+				if !v.backend() {
+					continue
+				}
+				items, err := Flags(ctx, keys, r.AppID, v, []*moderation.Flag{f})
+				if err != nil {
+					return err
+				}
+				if len(items) == 0 {
+					continue
+				}
+				e := base
+				e.Flag = &items[0]
+				if err := put(v, e); err != nil {
+					return err
+				}
+			}
+		case events.UserBanned, events.UserUnbanned:
+			if t, err := time.Parse(time.RFC3339, r.Refs["expires_at"]); err == nil {
+				base.ExpiresAt = &t
+			}
+			if r.CID == "" {
+				profiles, err := channels.Profiles(ctx, r.AppID, []ids.UserID{ids.UserID(r.UserID)})
+				if err != nil {
+					return err
+				}
+				ref := AppRef(profileOf(profiles, ids.UserID(r.UserID)))
+				for _, v := range viewers {
+					e := base
+					e.User = &ref
+					if err := put(v, e); err != nil {
+						return err
+					}
+				}
+				return nil
+			}
+			// A channel ban names the member through the channel's view; a hidden member is left out (§9.5).
+			ch, err := channels.Get(ctx, r.AppID, ids.CID(r.CID))
+			if err != nil {
+				return err
+			}
+			who, err := RefUser(ctx, r.AppID, ch, r.Refs["member"])
+			if err != nil || who == "" {
+				return err
+			}
+			set, err := Load(ctx, keys, r.AppID, ch, []ids.UserID{who})
+			if err != nil {
+				return err
+			}
+			for _, v := range viewers {
+				ref := set.Ref(v, who)
+				if ref.Level() == disclosure.Hidden && v.UserID != who {
+					continue
+				}
+				e := base
+				e.User = &ref
+				if err := put(v, e); err != nil {
+					return err
+				}
+			}
 		case events.UserUpdated, events.UserDeleted, events.UserPresenceChanged:
 			profiles, err := channels.Profiles(ctx, r.AppID, []ids.UserID{ids.UserID(r.UserID)})
 			if err != nil {

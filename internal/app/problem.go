@@ -20,6 +20,8 @@ import (
 	"github.com/alternayte/parley/internal/disclosure"
 	files "github.com/alternayte/parley/internal/files"
 	"github.com/alternayte/parley/internal/messages"
+	"github.com/alternayte/parley/internal/moderation"
+	"github.com/alternayte/parley/internal/modrules"
 	"github.com/alternayte/parley/internal/notifications"
 	"github.com/alternayte/parley/internal/privacy"
 	"github.com/alternayte/parley/internal/records/export"
@@ -114,6 +116,10 @@ var Codes = map[string]struct {
 	"slow_down":                 {400, "The CLI polls too fast", "Wait 5 seconds more between polls."},
 	"expired_token":             {400, "The login request expired or was used", "Run parley login again for a new code."},
 	"access_denied":             {403, "The login request was denied", "Run parley login again and approve the new code in the dashboard."},
+	"blocklist_blocked":         {400, "A blocklist refuses the text", "Remove the blocked words from the text and send it again."},
+	"blocklist_in_use":          {409, "A channel type uses the blocklist", "Remove the blocklist from the blocklists of each channel type first."},
+	"user_banned":               {403, "The user is banned", "Wait until the ban ends, or ask a moderator to lift it (DELETE /v1/bans)."},
+	"slow_mode":                 {429, "The channel is in slow mode", "Wait for the time in Retry-After, then send the message again."},
 	"resync_required":           {409, "The sync cursor is too old or too far behind", "Reload the channel list and the history, then sync with the cursor of the next connection.ok."},
 }
 
@@ -189,6 +195,7 @@ func toProblem(err error) error {
 		return se
 	}
 	var ct *channeltypes.InvalidError
+	var slow *messages.SlowModeError
 	var inv *disclosure.InvalidError
 	switch {
 	case errors.As(err, &inv):
@@ -289,6 +296,28 @@ func toProblem(err error) error {
 		errors.Is(err, users.ErrInvalid), errors.Is(err, users.ErrTooMany), errors.Is(err, channels.ErrInvalid),
 		errors.Is(err, messages.ErrInvalid):
 		return NewProblem("validation_failed", err.Error(), "")
+	case errors.Is(err, moderation.ErrNotFound):
+		return NewProblem("not_found", err.Error(), "flag_id")
+	case errors.Is(err, moderation.ErrDecided):
+		return NewProblem("conflict", err.Error(), "")
+	case errors.Is(err, moderation.ErrInvalid):
+		return NewProblem("validation_failed", err.Error(), "")
+	case errors.Is(err, moderation.ErrUserNotInScope):
+		return NewProblem("not_member", err.Error(), "user_id")
+	case errors.Is(err, modrules.ErrBlocked):
+		return NewProblem("blocklist_blocked", err.Error(), "text")
+	case errors.Is(err, modrules.ErrBlocklistInUse):
+		return NewProblem("blocklist_in_use", err.Error(), "")
+	case errors.Is(err, modrules.ErrBlocklistNotFound), errors.Is(err, modrules.ErrBanNotFound):
+		return NewProblem("not_found", err.Error(), "")
+	case errors.Is(err, modrules.ErrBlocklistInvalid):
+		return NewProblem("validation_failed", err.Error(), "")
+	case errors.Is(err, modrules.ErrBanned):
+		return NewProblem("user_banned", err.Error(), "")
+	case errors.As(err, &slow):
+		p := NewProblem("slow_mode", err.Error(), "")
+		p.RetryAfter = slow.Seconds()
+		return p
 	case errors.Is(err, messages.ErrHookRejected):
 		return NewProblem("hook_rejected", err.Error(), "")
 	case errors.Is(err, config.ErrInvalid):

@@ -81,6 +81,11 @@ func (c *Caller) AsServer() bool {
 	return c.Kind == KindServer || (c.Kind == KindDashboard && c.AppRole == dashboard.RoleAppAdmin) || (c.Kind == KindToken && c.App != nil)
 }
 
+// asRole reports whether the caller has server rights or the dashboard role in its app.
+func (c *Caller) asRole(role string) bool {
+	return c.AsServer() || c.Kind == KindDashboard && c.AppRole == role
+}
+
 // tokenRole is the dashboard role that a token's scopes give in its app: admin acts as app admin, records and audit
 // as auditor, and the rest as viewer. The scope check of each operation comes first (opScope).
 func tokenRole(t *tokens.Token) string {
@@ -251,12 +256,14 @@ const (
 	needServer                       // server token, or dashboard app_admin
 	needUser                         // a user token
 	needInstanceAdmin
-	needAccount // any signed-in dashboard account
+	needAccount   // any signed-in dashboard account
+	needModerator // server token, access token, or dashboard app_admin or app_moderator (§14)
+	needAuditor   // server token, access token, or dashboard app_admin or app_auditor (REQ-CORE-008)
 )
 
 // String is the x-parley-caller value of the OpenAPI document: who may call the operation.
 func (r requirement) String() string {
-	return [...]string{"app", "server", "user", "instance_admin", "account"}[r]
+	return [...]string{"app", "server", "user", "instance_admin", "account", "moderator", "auditor"}[r]
 }
 
 func (s *Server) require(api huma.API, need requirement) func(huma.Context, func(huma.Context)) {
@@ -280,6 +287,14 @@ func (s *Server) require(api huma.API, need requirement) func(huma.Context, func
 			case needServer:
 				if c.App == nil || !c.AsServer() {
 					p = NewProblem("forbidden", "this route needs a server token", "")
+				}
+			case needModerator:
+				if c.App == nil || !c.asRole(dashboard.RoleAppModerator) {
+					p = NewProblem("forbidden", "this route needs a server token or a moderator", "")
+				}
+			case needAuditor:
+				if c.App == nil || !c.asRole(dashboard.RoleAppAuditor) {
+					p = NewProblem("forbidden", "this route needs a server token or an auditor", "")
 				}
 			case needUser:
 				if c.Kind != KindUser {

@@ -189,6 +189,13 @@ func (s *Socket) serve(parent context.Context, origin string) {
 		s.close(CloseForbidden, "origin not allowed")
 		return
 	}
+	if banned, err := s.hub.appBanned(ctx, p.App.ID(), p.UserID); err != nil {
+		s.close(CloseRestart, "the server failed; reconnect")
+		return
+	} else if banned {
+		s.close(CloseForbidden, "banned in this app")
+		return
+	}
 	s.app, s.user, s.apiKey, s.token, s.expires = p.App, p.UserID, f.APIKey, f.Token, p.Claims.Expires
 	limits := p.App.Settings.Limits
 	if err := s.hub.register(s, limits.SocketsPerUser); errors.Is(err, errDraining) {
@@ -342,6 +349,12 @@ func (s *Socket) watch(ctx context.Context) {
 			if now.Sub(lastCheck) >= RecheckInterval {
 				lastCheck = now
 				_, err := s.hub.Auth.Authenticate(ctx, s.apiKey, token)
+				if err == nil {
+					var banned bool
+					if banned, err = s.hub.appBanned(ctx, s.app.ID(), s.user); err == nil && banned {
+						err = auth.ErrForbidden
+					}
+				}
 				switch {
 				case err == nil:
 				case errors.Is(err, auth.ErrForbidden):

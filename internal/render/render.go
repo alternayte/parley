@@ -265,6 +265,7 @@ type Channel struct {
 	CreatedBy   *disclosure.ParticipantRef `json:"created_by,omitempty"`
 	MemberCount int                        `json:"member_count"`
 	Frozen      bool                       `json:"frozen"`
+	SlowModeS   int                        `json:"slow_mode_s" doc:"Slow mode: seconds between two messages of one user who is not a moderator; 0 is off"`
 	LastSeq     int64                      `json:"last_seq"`
 	Record      bool                       `json:"record" doc:"A record channel keeps every event in a hash chain (§10)"`
 	LegalHold   *bool                      `json:"legal_hold,omitempty" doc:"Only for a server token or the dashboard: a legal hold applies"`
@@ -346,7 +347,7 @@ func (s *Set) policy(v Viewer, ch *channels.Channel) *ChannelPolicy {
 // Channel renders a channel. The channel's own last_message_at is never returned to clients (§7.4).
 func (s *Set) Channel(v Viewer, ch *channels.Channel) Channel {
 	out := Channel{CID: ch.ID().CID, Type: ch.Type, ID: ch.ChannelID, Name: ch.Name, Image: ch.Image,
-		Custom: ch.Custom.Object().Raw, MemberCount: ch.MemberCount, Frozen: ch.Frozen, LastSeq: ch.LastSeq, Record: ch.Record,
+		Custom: ch.Custom.Object().Raw, MemberCount: ch.MemberCount, Frozen: ch.Frozen, SlowModeS: ch.SlowModeS, LastSeq: ch.LastSeq, Record: ch.Record,
 		CreatedAt: ch.CreatedAt(), UpdatedAt: ch.UpdatedAt(), Policy: s.policy(v, ch)}
 	if v.backend() {
 		held := ch.LegalHold

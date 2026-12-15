@@ -254,7 +254,7 @@ func (s *Server) runIngest(ctx context.Context, appID uuid.UUID, c ingest.Comman
 			return err
 		}
 		in := messages.SendInput{CID: cid, Text: d.Text, Custom: d.Custom, ClientMsgID: d.ClientMsgID, Silent: d.Silent,
-			Hook: s.beforeSend(appID)}
+			Hook: s.beforeSend(appID), Flag: autoFlag(appID)}
 		if d.UserID == nil {
 			in.System = true
 		} else {

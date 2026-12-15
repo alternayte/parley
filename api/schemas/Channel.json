@@ -44,6 +44,11 @@
       "description": "A record channel keeps every event in a hash chain (§10)",
       "type": "boolean"
     },
+    "slow_mode_s": {
+      "description": "Slow mode: seconds between two messages of one user who is not a moderator; 0 is off",
+      "format": "int64",
+      "type": "integer"
+    },
     "type": {
       "type": "string"
     },
@@ -60,6 +65,7 @@
     "custom",
     "member_count",
     "frozen",
+    "slow_mode_s",
     "last_seq",
     "record",
     "created_at",

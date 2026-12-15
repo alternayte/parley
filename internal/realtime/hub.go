@@ -19,6 +19,7 @@ import (
 	"github.com/alternayte/parley/internal/disclosure"
 	"github.com/alternayte/parley/internal/events"
 	"github.com/alternayte/parley/internal/ids"
+	"github.com/alternayte/parley/internal/modrules"
 	"github.com/alternayte/parley/internal/render"
 )
 
@@ -35,6 +36,7 @@ type channelKey struct {
 type memberEntry struct {
 	version int64
 	users   []ids.UserID
+	until   time.Time // the earliest end of a channel ban in the list; the entry is stale after it
 }
 
 // Hub holds the sockets of this node and sends each event to the sockets of its recipients (§8.2).
@@ -235,11 +237,12 @@ func (h *Hub) channelMembers(ctx context.Context, app uuid.UUID, cid string, ver
 	h.mu.RLock()
 	e, ok := h.members[k]
 	h.mu.RUnlock()
-	if ok && version != 0 && e.version == version {
+	if ok && version != 0 && e.version == version && (e.until.IsZero() || time.Now().Before(e.until)) {
 		return e.users, nil
 	}
 	var list []ids.UserID
 	var current int64
+	var until time.Time
 	err := h.DB.InApp(ctx, app, func(ctx context.Context) error {
 		ch, err := channels.Get(ctx, app, ids.CID(cid))
 		if errors.Is(err, channels.ErrNotFound) {
@@ -255,6 +258,9 @@ func (h *Hub) channelMembers(ctx context.Context, app uuid.UUID, cid string, ver
 		}
 		for _, m := range ms {
 			if m.BannedUntil != nil && m.BannedUntil.After(time.Now()) {
+				if until.IsZero() || m.BannedUntil.Before(until) {
+					until = *m.BannedUntil
+				}
 				continue
 			}
 			list = append(list, ids.UserID(m.ID().UserID))
@@ -265,7 +271,7 @@ func (h *Hub) channelMembers(ctx context.Context, app uuid.UUID, cid string, ver
 		return nil, err
 	}
 	h.mu.Lock()
-	h.members[k] = memberEntry{version: current, users: list}
+	h.members[k] = memberEntry{version: current, users: list, until: until}
 	h.mu.Unlock()
 	return list, nil
 }
@@ -276,7 +282,8 @@ func (h *Hub) recipients(ctx context.Context, r events.Row) ([]ids.UserID, error
 		if err != nil {
 			return nil, err
 		}
-		if r.Kind == events.MemberRemoved {
+		if r.Kind == events.MemberRemoved || r.Kind == events.UserBanned {
+			// The removed or banned member gets the event that ends its view of the channel.
 			var m ids.UserID
 			err := h.DB.InApp(ctx, r.AppID, func(ctx context.Context) error {
 				ch, err := channels.Get(ctx, r.AppID, ids.CID(r.CID))
@@ -297,7 +304,7 @@ func (h *Hub) recipients(ctx context.Context, r events.Row) ([]ids.UserID, error
 	}
 	subject := ids.UserID(r.UserID)
 	switch r.Kind {
-	case events.UserUpdated, events.UserDeleted, events.UserPresenceChanged:
+	case events.UserUpdated, events.UserDeleted, events.UserPresenceChanged, events.UserBanned, events.UserUnbanned:
 		// §8.4: the subject, and viewers who share a channel without a policy with the subject.
 		candidates := h.localUsers(r.AppID)
 		if len(candidates) == 0 {
@@ -391,7 +398,24 @@ func (h *Hub) dispatch(ctx context.Context, r events.Row) error {
 			h.deliver(r.AppID, v, f)
 		}
 	}
+	if r.Kind == events.UserBanned && r.CID == "" {
+		// An app-wide ban ends the user's sockets after the event (Appendix C.2, 4003).
+		h.closeUser(r.AppID, ids.UserID(r.UserID), CloseForbidden, "banned in this app")
+	}
 	return nil
+}
+
+// closeUser closes every local socket of a user.
+func (h *Hub) closeUser(app uuid.UUID, user ids.UserID, code int, reason string) {
+	h.mu.RLock()
+	var list []*Socket
+	for s := range h.sockets[userKey{app, user}] {
+		list = append(list, s)
+	}
+	h.mu.RUnlock()
+	for _, s := range list {
+		s.close(code, reason)
+	}
 }
 
 // RenderEvent renders one event for each viewer and returns the encoded frames.
@@ -415,4 +439,15 @@ func RenderEvent(ctx context.Context, d *db.DB, keys *apps.Keyring, r events.Row
 		out[v] = b
 	}
 	return out, nil
+}
+
+// appBanned reports whether an app-wide ban applies to a user now (§14).
+func (h *Hub) appBanned(ctx context.Context, app uuid.UUID, user ids.UserID) (bool, error) {
+	var banned bool
+	err := h.DB.InApp(ctx, app, func(ctx context.Context) error {
+		b, err := modrules.ActiveBan(ctx, user, "")
+		banned = b != nil
+		return err
+	}, drel.WithReadOnly())
+	return banned, err
 }
