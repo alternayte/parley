@@ -151,9 +151,15 @@ func List(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, v render.Vie
 		where = append(where, visibleAt+" < "+arg(*f.LastVisibleBefore))
 	}
 	if f.Member != "" {
-		// A policy channel matches only when the caller sees that member at full there; the page loop checks it.
-		where = append(where, "EXISTS (SELECT 1 FROM channel_members x WHERE x.app_id = c.app_id AND x.cid = c.cid AND x.left_at IS NULL AND x.user_id = "+
-			arg(string(f.Member))+")")
+		member := "EXISTS (SELECT 1 FROM channel_members x WHERE x.app_id = c.app_id AND x.cid = c.cid AND x.left_at IS NULL AND x.user_id = " +
+			arg(string(f.Member)) + ")"
+		if !v.Server {
+			// A policy channel matches only when the caller sees that member at full there; the page loop checks it.
+			// The query keeps every policy channel, so a member below full and a non-member cost the same work and
+			// time (SI-20): a member filter in SQL would load and check only the channels of a hidden member.
+			member = "(c.policy_version_id IS NOT NULL OR " + member + ")"
+		}
+		where = append(where, member)
 	}
 	for k, val := range f.Custom {
 		obj, _ := json.Marshal(map[string]json.RawMessage{k: val})

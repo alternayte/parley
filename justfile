@@ -132,6 +132,11 @@ docs: image
     PARLEY_REPORTS={{reports}} scripts/docs-quickstart.sh
     PARLEY_REPORTS={{reports}} scripts/skills-check.sh
 
+# Layer L (SCN-LOAD-002..005, 007, 008): creates the reference hosts on Hetzner Cloud, runs the load scenarios of
+# tests/load and deletes every host at the end. Needs PARLEY_HCLOUD_TOKEN. Not part of ci: it costs money and time.
+load *scenarios:
+    PARLEY_REPORTS={{reports}} scripts/load.sh {{scenarios}}
+
 # The CI gate. just e2e includes the quickstart check (SCN-OPS-001).
 ci: gen-check fmt-check lint test e2e bundle-size docs
 
