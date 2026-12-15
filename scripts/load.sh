@@ -7,7 +7,8 @@
 #   PARLEY_HCLOUD_TOKEN=... scripts/load.sh [scenario ...]     default: every scenario
 #
 # Scenarios: idle sockets records oracle dataset sends failover, and on request capacity (sends at the rates in
-# PARLEY_LOAD_RATES, default 1000 1250 1500 1750).
+# PARLEY_LOAD_RATES, default 1000 1250 1500 1750). PARLEY_LOAD_SEND_RATE (default 2000, NFR-004) sets the rate of
+# sends and failover.
 # One JSON line per check goes to
 # $PARLEY_REPORTS/load.jsonl. PARLEY_HCLOUD_LOCATION (default fsn1) and PARLEY_LOAD_KEEP=1 (keep the hosts, to
 # look at a failure; delete them with scripts/load.sh --down) change the run.
@@ -279,7 +280,7 @@ for scn in "${scenarios[@]}"; do
       create node2 ccx23
       ready node2
       start_node node2
-      gen sends node node2 -- -rate 2000 -duration 2m | tee -a "$report"
+      gen sends node node2 -- -rate "${PARLEY_LOAD_SEND_RATE:-2000}" -duration 2m | tee -a "$report"
       ;;
     capacity)
       # SCN-LOAD-003 at lower rates, on the same two nodes: the highest rate that passes is the measured capacity.
@@ -294,7 +295,7 @@ for scn in "${scenarios[@]}"; do
       ready node3
       start_node node3
       # The generator asks for the kill on stderr; the last node of the list dies.
-      gen failover node node2 node3 -- -rate 2000 -duration 90s -kill-after 30s \
+      gen failover node node2 node3 -- -rate "${PARLEY_LOAD_SEND_RATE:-2000}" -duration 90s -kill-after 30s \
         2> >(while read -r l; do echo "$l" >&2; [[ "$l" == "kill now" ]] && sshx "${pub[node3]}" 'docker kill parley >/dev/null'; done) |
         tee -a "$report"
       remove node3
