@@ -615,7 +615,8 @@ func TestSCN_OPS_006_PrivacyOperations(t *testing.T) {
 		}
 		return n
 	}
-	waitUntil(t, 10*time.Second, func() bool { return pushRows("pending") >= 2 }, "ben's push rows wait in the outbox")
+	// Setup, not a latency check: under the full -race suite the dispatcher can need more than 10 s.
+	waitUntil(t, 30*time.Second, func() bool { return pushRows("pending") >= 2 }, "ben's push rows wait in the outbox")
 
 	// The export before the delete holds all of ben's data.
 	_, files := exportFiles(t, srv, "/v1/users/"+string(ben)+"/export", nil)
