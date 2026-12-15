@@ -106,9 +106,12 @@ e2e: image image-fakes
     bun run --cwd sdk/react build
     PARLEY_REPORTS={{reports}} scripts/e2e.sh
 
-# Layer S: the Compose quickstart against the built image.
+# Layer S alone: the Compose quickstart on its own fresh stack. just e2e runs the same check on the e2e stack.
 smoke: image
     PARLEY_REPORTS={{reports}} scripts/smoke.sh
+
+# The gzip sizes of the widget and the dashboard bundles (SCN-LOAD-006).
+bundle-size:
     PARLEY_REPORTS={{reports}} scripts/bundle-size.sh
 
 # Optional owner check against real services: a push to a real phone (APNs, FCM) and an email through a real SMTP
@@ -116,9 +119,12 @@ smoke: image
 live:
     go test -tags live -count=1 -run '^TestLive$' -v ./internal/app/
 
-# The CI gate.
-# Layer S from S8: the kustomize base on a kind cluster (SCN-OPS-002).
+# Layer S: the kustomize base on a kind cluster (SCN-OPS-002); run it before a tag and after a change to deploy/k8s.
 release-smoke: image
     PARLEY_REPORTS={{reports}} scripts/k8s-smoke.sh
 
-ci: gen-check fmt-check lint test e2e smoke release-smoke
+# The CI gate. just e2e includes the quickstart check (SCN-OPS-001).
+ci: gen-check fmt-check lint test e2e bundle-size
+
+# The gate before a release tag.
+release-check: ci release-smoke

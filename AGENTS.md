@@ -13,10 +13,11 @@ Parley is a self-hosted in-app messaging server: one Go binary (`cmd/parley`) is
 
 ## Test
 
-- The gate is `just ci`; this repo has no check recipe. It runs `just gen-check`, `just fmt-check`, `just lint`, `just test`, `just e2e` and `just smoke`.
+- The gate is `just ci`; this repo has no check recipe. It runs `just gen-check`, `just fmt-check`, `just lint`, `just test`, `just e2e` and `just bundle-size`.
+- `just release-check` runs `just ci` and `just release-smoke` (the kustomize base on kind). Run it before a tag and after a change to `deploy/k8s`.
 - `just test` runs the Go tests with `-race`. Integration tests start PostgreSQL and QueueBox through testcontainers.
-- `just e2e` builds the image, starts a fresh stack on ports 18080 and 18090, and runs the Playwright specs in `tests/e2e`.
-- `just smoke` starts a fresh stack on port 28080 and runs `deploy/quickstart.sh`.
+- `just e2e` builds the image, starts a fresh stack on ports 18080 and 18090, runs `deploy/quickstart.sh` on it, then the Playwright specs in `tests/e2e`.
+- `just smoke` runs `deploy/quickstart.sh` alone, on a fresh stack on port 28080.
 - Each Go test package has a TestMain that calls testkit.Main; it fails the package when a registered secret appears in any log line.
 
 ## Stack rules
