@@ -126,5 +126,10 @@ release-smoke: image
 # The CI gate. just e2e includes the quickstart check (SCN-OPS-001).
 ci: gen-check fmt-check lint test e2e bundle-size
 
+# Layer S: a release dry run (SCN-OPS-008, SCN-LOAD-001): both images for amd64 and arm64 with SBOMs, cosign
+# signatures, and the npm and NuGet packages, in a local registry. Nothing leaves the machine.
+release-dry-run tag="v1.0.0-rc.1":
+    PARLEY_REPORTS={{reports}} scripts/release.sh {{tag}}
+
 # The gate before a release tag.
-release-check: ci release-smoke
+release-check: ci release-smoke release-dry-run
