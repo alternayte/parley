@@ -115,10 +115,19 @@ func TestSCN_NTF_006_EmailDigests(t *testing.T) {
 		t.Fatalf("a digest before the delay: %d %v", got, err)
 	}
 	backdate(t, f, 31)
-	// The node's email_digests job may claim it first; Mailpit shows that exactly one digest went out.
-	got, err := n.S.SendDigests(ctx, f.Acme.ID())
-	if err != nil || got > 1 {
-		t.Fatalf("digests after 31 minutes: %d %v", got, err)
+	// The node's email_digests job may claim it first; Mailpit shows that exactly one digest went out. The claim
+	// skips a row that a dispatcher transaction still locks (the second message), so claim again until one is out.
+	got := 0
+	waitUntil(t, 10*time.Second, func() bool {
+		k, err := n.S.SendDigests(ctx, f.Acme.ID())
+		if err != nil {
+			t.Fatalf("digests after 31 minutes: %v", err)
+		}
+		got += k
+		return got > 0 || len(mp.Messages(t, "ben@acme.test")) > 0
+	}, "ben's digest is claimed")
+	if got > 1 {
+		t.Fatalf("digests after 31 minutes: %d", got)
 	}
 	t.Cleanup(func() {
 		if !t.Failed() {
