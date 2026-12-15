@@ -134,11 +134,7 @@ export function Palette({ account }: { account: AccountOutBody }) {
             </li>
           ))}
         </ul>
-        {shown.length === 0 && (
-          <p role="status">
-            {t("palette.empty")}
-          </p>
-        )}
+        {shown.length === 0 && <p role="status">{t("palette.empty")}</p>}
       </dialog>
     </>
   );
