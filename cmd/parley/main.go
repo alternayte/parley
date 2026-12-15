@@ -24,6 +24,7 @@ import (
 
 	"github.com/alternayte/parley/internal/app"
 	"github.com/alternayte/parley/internal/apps"
+	"github.com/alternayte/parley/internal/audit"
 	"github.com/alternayte/parley/internal/auth"
 	"github.com/alternayte/parley/internal/backup"
 	"github.com/alternayte/parley/internal/channeltypes"
@@ -49,7 +50,7 @@ var commands = []command{
 	{"migrate", "migrate: apply migrations with the owner connection (PARLEY_OWNER_DATABASE_URL)", migrate},
 	{"openapi", "openapi [--out dir]: write the OpenAPI document and JSON Schemas, with no database", openapi},
 	{"doctor", "doctor [--json]: run every check of the instance and print pass or fail with a reason", doctor},
-	{"admin", "admin create-user <email> | reset-password <email> | grant <email> <role> [--app <id>] | setup-link <email>: dashboard accounts", admin},
+	{"admin", "admin create-user <email> | reset-password <email> | grant <email> <role> [--app <id>] | revoke <email> [--app <id>] | setup-link <email>: dashboard accounts", admin},
 	{"app", "app create <name> | list | rotate-secret <id>: apps", appCmd},
 	{"record", "record verify <cid> --app <id> | verify --export <dir> [--public-key <base64>] | public-key: check record chains", recordCmd},
 	{"backup", "backup --out <dir>: dump the database, the object store and the key files into a new folder (PARLEY_ADMIN_DATABASE_URL)", backupCmd},
@@ -347,7 +348,7 @@ func readPassword() (string, error) {
 
 func admin(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("use admin create-user <email>, admin reset-password <email>, admin grant <email> <role> [--app <id>] or admin setup-link <email>")
+		return errors.New("use admin create-user <email>, admin reset-password <email>, admin grant <email> <role> [--app <id>], admin revoke <email> [--app <id>] or admin setup-link <email>")
 	}
 	cfg, d, _, err := open(ctx)
 	if err != nil {
@@ -412,6 +413,32 @@ func admin(ctx context.Context, args []string) error {
 			app = &a
 		}
 		return dashboard.Grant(ctx, d, id, app, args[2], "cli")
+	case "revoke":
+		fs := flag.NewFlagSet("admin revoke", flag.ContinueOnError)
+		appID := fs.String("app", "", "app ID for an app role; leave out for the instance role")
+		if len(args) < 2 {
+			return errors.New("usage: parley admin revoke <email> [--app <id>]")
+		}
+		if err := fs.Parse(args[2:]); err != nil {
+			return err
+		}
+		u, err := acc.Auth.GetUserByEmail(ctx, args[1])
+		if err != nil {
+			return fmt.Errorf("no account with email %s", args[1])
+		}
+		id, err := uuid.Parse(u.ID)
+		if err != nil {
+			return err
+		}
+		var app *uuid.UUID
+		if *appID != "" {
+			a, err := uuid.Parse(*appID)
+			if err != nil {
+				return errors.New("--app must be an app ID")
+			}
+			app = &a
+		}
+		return dashboard.Revoke(ctx, d, id, app, "cli")
 	case "reset-password":
 		if len(args) < 2 {
 			return errors.New("usage: parley admin reset-password <email>")
@@ -779,4 +806,65 @@ func restoreCmd(ctx context.Context, args []string) error {
 		fmt.Println("next: start QueueBox, run parley migrate, then start the nodes")
 	}
 	return err
+}
+
+// auditPurge runs parley audit purge (SI-16): with the owner connection it deletes the audit rows of an app that are
+// older than a date, and for a deleted app also its record log rows and anchors (§16). It writes an instance audit
+// row. This is the only way that audit rows are removed.
+func auditPurge(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("audit purge", flag.ContinueOnError)
+	appFlag := fs.String("app", "", "the app ID")
+	beforeFlag := fs.String("before", "", "delete rows older than this date (YYYY-MM-DD or RFC 3339)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	appID, err := uuid.Parse(*appFlag)
+	if err != nil || *beforeFlag == "" {
+		return errors.New("usage: parley audit purge --app <id> --before <date>")
+	}
+	before, err := time.Parse(time.RFC3339, *beforeFlag)
+	if err != nil {
+		if before, err = time.Parse(time.DateOnly, *beforeFlag); err != nil {
+			return errors.New("--before must be YYYY-MM-DD or an RFC 3339 time")
+		}
+	}
+	cfg, err := app.LoadConfig()
+	if err != nil {
+		return err
+	}
+	if cfg.OwnerDatabaseURL == "" {
+		return errors.New("PARLEY_OWNER_DATABASE_URL is not set: set it to the parley_owner connection URL")
+	}
+	d, err := db.Open(ctx, cfg.OwnerDatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	var status string
+	if err := d.InInstance(ctx, func(ctx context.Context) error {
+		status, err = apps.StatusOf(ctx, appID)
+		return err
+	}); err != nil {
+		return err
+	}
+	var auditRows, recordRows int64
+	if err := d.InApp(ctx, appID, func(ctx context.Context) error {
+		if auditRows, err = audit.Purge(ctx, before); err != nil {
+			return err
+		}
+		if status == apps.StatusDeleted || status == apps.StatusShredded {
+			recordRows, err = records.PurgeDeletedApp(ctx, before)
+		}
+		return err
+	}); err != nil {
+		return err
+	}
+	if err := d.InInstance(ctx, func(ctx context.Context) error {
+		return audit.Write(ctx, audit.Entry{Actor: "system:cli", Action: "audit.purged", Target: "app:" + appID.String(),
+			Details: map[string]any{"before": before.UTC().Format(time.RFC3339), "audit_rows": auditRows, "record_rows": recordRows}})
+	}); err != nil {
+		return err
+	}
+	fmt.Printf("deleted %d audit rows and %d record log rows of app %s older than %s\n", auditRows, recordRows, appID, before.UTC().Format(time.RFC3339))
+	return nil
 }

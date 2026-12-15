@@ -323,3 +323,18 @@ func Canonical(v any) ([]byte, error) {
 	}
 	return buf.Bytes(), nil
 }
+
+// PurgeDeletedApp deletes the record_log rows and anchors of a deleted app that are older than before, in the app
+// transaction of ctx. Their content keys are destroyed already (§16 app delete); only the owner role may run it,
+// through `parley audit purge` (SI-10, SI-16).
+func PurgeDeletedApp(ctx context.Context, before time.Time) (int64, error) {
+	tx := drel.MustFromContext(ctx)
+	if _, err := tx.Exec(ctx, `DELETE FROM record_anchors WHERE signed_at < $1`, before); err != nil {
+		return 0, fmt.Errorf("purge record anchors: %w", err)
+	}
+	n, err := tx.Exec(ctx, `DELETE FROM record_log WHERE created_at < $1`, before)
+	if err != nil {
+		return 0, fmt.Errorf("purge record log: %w", err)
+	}
+	return n, nil
+}

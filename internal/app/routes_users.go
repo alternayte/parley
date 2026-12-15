@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -55,6 +56,22 @@ type UserView struct {
 
 func (UserView) parleyPayload() {}
 
+// userViewDoc is the shape of UserView in the OpenAPI document: the rendered reference and the server-only fields.
+type userViewDoc struct {
+	disclosure.Participant
+	Email         string     `json:"email,omitempty"`
+	Locale        string     `json:"locale,omitempty"`
+	Invisible     bool       `json:"invisible"`
+	DeactivatedAt *time.Time `json:"deactivated_at,omitempty"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+}
+
+// Schema describes UserView in the OpenAPI document.
+func (UserView) Schema(reg huma.Registry) *huma.Schema {
+	return reg.Schema(reflect.TypeFor[userViewDoc](), true, "UserView")
+}
+
 // MarshalJSON merges the rendered reference with the server-only fields.
 func (v UserView) MarshalJSON() ([]byte, error) {
 	ref, err := json.Marshal(v.ParticipantRef)
@@ -91,6 +108,19 @@ type upsertUsersIn struct {
 type usersOut struct {
 	Body struct {
 		Users []UserView `json:"users"`
+	}
+}
+
+type listUsersIn struct {
+	Query string `query:"q" maxLength:"255" doc:"Matches the start of the user ID or a part of the name, without case"`
+	After string `query:"after" maxLength:"255" doc:"Cursor: the next value of the previous page"`
+	Limit int    `query:"limit" minimum:"1" maximum:"200" default:"50"`
+}
+
+type userListOut struct {
+	Body struct {
+		Users []UserView `json:"users"`
+		Next  string     `json:"next,omitempty" doc:"The after value of the next page; left out on the last page"`
 	}
 }
 
@@ -133,6 +163,23 @@ type meOut struct {
 
 func (s *Server) userRoutes(api huma.API) {
 	tags := []string{"Users"}
+	handle(s, api, needModerator, huma.Operation{OperationID: "listUsers", Method: http.MethodGet, Path: "/v1/users", Tags: tags,
+		Summary: "List the users of the app by ID", Description: "Users are shown at full. Deleted users are left out."},
+		func(ctx context.Context, c *Caller, in *listUsersIn) (*userListOut, error) {
+			out := &userListOut{}
+			out.Body.Users = []UserView{}
+			err := s.DB.InApp(ctx, c.App.ID(), func(ctx context.Context) error {
+				list, err := users.List(ctx, c.App.ID(), in.Query, in.After, in.Limit)
+				for _, u := range list {
+					out.Body.Users = append(out.Body.Users, userView(u))
+				}
+				if len(list) == in.Limit {
+					out.Body.Next = list[len(list)-1].ID().ID
+				}
+				return err
+			})
+			return out, err
+		})
 	handle(s, api, needServer, huma.Operation{OperationID: "upsertUsers", Method: http.MethodPost, Path: "/v1/users", Tags: tags,
 		Summary: "Create or replace up to 100 users"},
 		func(ctx context.Context, c *Caller, in *upsertUsersIn) (*usersOut, error) {

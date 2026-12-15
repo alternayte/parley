@@ -384,6 +384,8 @@ var scopeOverrides = map[string]string{
 	"deleteUser": tokens.ScopeRecords, "listErasureRequests": tokens.ScopeRecords,
 	// audit
 	"listAppSettingsHistory": tokens.ScopeAudit,
+	"listAuditLog":           tokens.ScopeAudit,
+	"listInstanceAuditLog":   tokens.ScopeAudit,
 }
 
 // Unauthenticated requests per IP (Appendix B.1).

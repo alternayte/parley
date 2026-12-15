@@ -68,6 +68,7 @@ func (s *Server) routes(api huma.API) {
 	s.messageRoutes(api)
 	s.muteRoutes(api)
 	s.moderationRoutes(api)
+	s.auditRoutes(api)
 	s.syncRoutes(api)
 	s.uploadRoutes(api)
 	s.uploadReportRoute(api)

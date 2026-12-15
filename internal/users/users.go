@@ -295,3 +295,42 @@ func Touch(ctx context.Context, appID uuid.UUID, id ids.UserID) error {
 	}
 	return nil
 }
+
+// List returns users that are not deleted, by ID, after a cursor. query matches the start of the ID or a part of the
+// name, without case.
+func List(ctx context.Context, appID uuid.UUID, query, after string, limit int) ([]*User, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	rows, err := drel.MustFromContext(ctx).Query(ctx, `SELECT id FROM users
+		WHERE app_id = $1 AND deleted_at IS NULL AND id > $3
+		  AND ($2 = '' OR starts_with(lower(id), lower($2)) OR strpos(lower(name), lower($2)) > 0)
+		ORDER BY id LIMIT $4`, appID, query, after, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list users: %w", err)
+	}
+	var list []ids.UserID
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("list users: %w", err)
+		}
+		list = append(list, ids.UserID(id))
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list users: %w", err)
+	}
+	found, err := GetMany(ctx, appID, list)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*User, 0, len(list))
+	for _, id := range list {
+		if u, ok := found[id]; ok {
+			out = append(out, u)
+		}
+	}
+	return out, nil
+}

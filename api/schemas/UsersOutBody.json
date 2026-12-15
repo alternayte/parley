@@ -12,7 +12,7 @@
     },
     "users": {
       "items": {
-        "$ref": "#/components/schemas/Participant"
+        "$ref": "#/components/schemas/UserViewDoc"
       },
       "type": [
         "array",

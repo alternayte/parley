@@ -526,6 +526,13 @@ const (
 	UserPatchRoleUser      UserPatchRole = "user"
 )
 
+// Defines values for UserViewDocLevel.
+const (
+	UserViewDocLevelAlias  UserViewDocLevel = "alias"
+	UserViewDocLevelFull   UserViewDocLevel = "full"
+	UserViewDocLevelHidden UserViewDocLevel = "hidden"
+)
+
 // Defines values for WebhookDisclosure.
 const (
 	WebhookDisclosureFull    WebhookDisclosure = "full"
@@ -754,6 +761,27 @@ type AttachmentType string
 type AttachmentInput struct {
 	UploadId *string `json:"upload_id,omitempty"`
 	Url      *string `json:"url,omitempty"`
+}
+
+// AuditPage defines model for AuditPage.
+type AuditPage struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string `json:"$schema,omitempty"`
+
+	// Next The before value of the next page; left out on the last page
+	Next *int64      `json:"next,omitempty"`
+	Rows *[]AuditRow `json:"rows"`
+}
+
+// AuditRow defines model for AuditRow.
+type AuditRow struct {
+	Action    string      `json:"action"`
+	ActorId   string      `json:"actor_id"`
+	ActorKind string      `json:"actor_kind"`
+	At        time.Time   `json:"at"`
+	Details   interface{} `json:"details"`
+	Id        int64       `json:"id"`
+	Target    string      `json:"target"`
 }
 
 // AuthResponse defines model for AuthResponse.
@@ -2307,8 +2335,6 @@ type NotifyLevelInBodyLevel string
 
 // Participant defines model for Participant.
 type Participant struct {
-	// Schema A URL to the JSON Schema for this object.
-	Schema *string     `json:"$schema,omitempty"`
 	Custom interface{} `json:"custom,omitempty"`
 
 	// Id The user ID at full, a handle below it, or hidden
@@ -3097,6 +3123,16 @@ type UserInput struct {
 // UserInputRole defines model for UserInput.Role.
 type UserInputRole string
 
+// UserListOutBody defines model for UserListOutBody.
+type UserListOutBody struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string `json:"$schema,omitempty"`
+
+	// Next The after value of the next page; left out on the last page
+	Next  *string        `json:"next,omitempty"`
+	Users *[]UserViewDoc `json:"users"`
+}
+
 // UserPatch defines model for UserPatch.
 type UserPatch struct {
 	// Schema A URL to the JSON Schema for this object.
@@ -3115,11 +3151,36 @@ type UserPatch struct {
 // UserPatchRole defines model for UserPatch.Role.
 type UserPatchRole string
 
+// UserViewDoc defines model for UserViewDoc.
+type UserViewDoc struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema        *string     `json:"$schema,omitempty"`
+	CreatedAt     time.Time   `json:"created_at"`
+	Custom        interface{} `json:"custom,omitempty"`
+	DeactivatedAt *time.Time  `json:"deactivated_at,omitempty"`
+	Email         *string     `json:"email,omitempty"`
+
+	// Id The user ID at full, a handle below it, or hidden
+	Id        string           `json:"id"`
+	Image     *string          `json:"image,omitempty"`
+	Invisible bool             `json:"invisible"`
+	Level     UserViewDocLevel `json:"level"`
+	Locale    *string          `json:"locale,omitempty"`
+	Name      string           `json:"name"`
+	Online    *bool            `json:"online,omitempty"`
+	Party     *string          `json:"party,omitempty"`
+	Role      *string          `json:"role,omitempty"`
+	UpdatedAt time.Time        `json:"updated_at"`
+}
+
+// UserViewDocLevel defines model for UserViewDoc.Level.
+type UserViewDocLevel string
+
 // UsersOutBody defines model for UsersOutBody.
 type UsersOutBody struct {
 	// Schema A URL to the JSON Schema for this object.
 	Schema *string        `json:"$schema,omitempty"`
-	Users  *[]Participant `json:"users"`
+	Users  *[]UserViewDoc `json:"users"`
 }
 
 // ValidateInBody defines model for ValidateInBody.
@@ -3404,11 +3465,51 @@ type UserDeleteVerifyJSONBody struct {
 	Token string `json:"token"`
 }
 
+// ListInstanceAuditLogParams defines parameters for ListInstanceAuditLog.
+type ListInstanceAuditLogParams struct {
+	// Action An action such as user.banned, or a prefix that ends with a dot, such as moderation.
+	Action *string `form:"action,omitempty" json:"action,omitempty"`
+	Target *string `form:"target,omitempty" json:"target,omitempty"`
+
+	// Actor An actor kind (dashboard, server, user, token, system), or kind:id
+	Actor *string `form:"actor,omitempty" json:"actor,omitempty"`
+
+	// From Only rows at or after this time
+	From *time.Time `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Only rows before this time
+	To *time.Time `form:"to,omitempty" json:"to,omitempty"`
+
+	// Before Cursor: the id of the last row of the previous page
+	Before *int64 `form:"before,omitempty" json:"before,omitempty"`
+	Limit  *int64 `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // UpdateInstanceSettingsJSONBody defines parameters for UpdateInstanceSettings.
 type UpdateInstanceSettingsJSONBody map[string]interface{}
 
 // UpdateAppSettingsJSONBody defines parameters for UpdateAppSettings.
 type UpdateAppSettingsJSONBody map[string]interface{}
+
+// ListAuditLogParams defines parameters for ListAuditLog.
+type ListAuditLogParams struct {
+	// Action An action such as user.banned, or a prefix that ends with a dot, such as moderation.
+	Action *string `form:"action,omitempty" json:"action,omitempty"`
+	Target *string `form:"target,omitempty" json:"target,omitempty"`
+
+	// Actor An actor kind (dashboard, server, user, token, system), or kind:id
+	Actor *string `form:"actor,omitempty" json:"actor,omitempty"`
+
+	// From Only rows at or after this time
+	From *time.Time `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Only rows before this time
+	To *time.Time `form:"to,omitempty" json:"to,omitempty"`
+
+	// Before Cursor: the id of the last row of the previous page
+	Before *int64 `form:"before,omitempty" json:"before,omitempty"`
+	Limit  *int64 `form:"limit,omitempty" json:"limit,omitempty"`
+}
 
 // UnbanUserParams defines parameters for UnbanUser.
 type UnbanUserParams struct {
@@ -3593,6 +3694,16 @@ type SearchMessagesParams struct {
 	To     *time.Time `form:"to,omitempty" json:"to,omitempty"`
 	Limit  *int64     `form:"limit,omitempty" json:"limit,omitempty"`
 	Cursor *string    `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListUsersParams defines parameters for ListUsers.
+type ListUsersParams struct {
+	// Q Matches the start of the user ID or a part of the name, without case
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// After Cursor: the next value of the previous page
+	After *string `form:"after,omitempty" json:"after,omitempty"`
+	Limit *int64  `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // DeleteUserParams defines parameters for DeleteUser.
@@ -4057,6 +4168,9 @@ type ClientInterface interface {
 	// GetAccount request
 	GetAccount(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListInstanceAuditLog request
+	ListInstanceAuditLog(ctx context.Context, params *ListInstanceAuditLogParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetDeadDeliveries request
 	GetDeadDeliveries(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -4137,6 +4251,9 @@ type ClientInterface interface {
 
 	// ListAppSettingsHistory request
 	ListAppSettingsHistory(ctx context.Context, appId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListAuditLog request
+	ListAuditLog(ctx context.Context, params *ListAuditLogParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UnbanUser request
 	UnbanUser(ctx context.Context, params *UnbanUserParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4559,6 +4676,9 @@ type ClientInterface interface {
 
 	// GetUploadReport request
 	GetUploadReport(ctx context.Context, uploadId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListUsers request
+	ListUsers(ctx context.Context, params *ListUsersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpsertUsersWithBody request with any body
 	UpsertUsersWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5199,6 +5319,18 @@ func (c *Client) GetAccount(ctx context.Context, reqEditors ...RequestEditorFn) 
 	return c.Client.Do(req)
 }
 
+func (c *Client) ListInstanceAuditLog(ctx context.Context, params *ListInstanceAuditLogParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListInstanceAuditLogRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) GetDeadDeliveries(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetDeadDeliveriesRequest(c.Server)
 	if err != nil {
@@ -5549,6 +5681,18 @@ func (c *Client) UpdateAppSettings(ctx context.Context, appId openapi_types.UUID
 
 func (c *Client) ListAppSettingsHistory(ctx context.Context, appId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListAppSettingsHistoryRequest(c.Server, appId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListAuditLog(ctx context.Context, params *ListAuditLogParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAuditLogRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -7431,6 +7575,18 @@ func (c *Client) GetUploadReport(ctx context.Context, uploadId openapi_types.UUI
 	return c.Client.Do(req)
 }
 
+func (c *Client) ListUsers(ctx context.Context, params *ListUsersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListUsersRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) UpsertUsersWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpsertUsersRequestWithBody(c.Server, contentType, body)
 	if err != nil {
@@ -8772,6 +8928,151 @@ func NewGetAccountRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewListInstanceAuditLogRequest generates requests for ListInstanceAuditLog
+func NewListInstanceAuditLogRequest(server string, params *ListInstanceAuditLogParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/admin/audit")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.Action != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "action", runtime.ParamLocationQuery, *params.Action); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Target != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "target", runtime.ParamLocationQuery, *params.Target); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Actor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "actor", runtime.ParamLocationQuery, *params.Actor); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.From != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "from", runtime.ParamLocationQuery, *params.From); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.To != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "to", runtime.ParamLocationQuery, *params.To); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "before", runtime.ParamLocationQuery, *params.Before); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "limit", runtime.ParamLocationQuery, *params.Limit); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetDeadDeliveriesRequest generates requests for GetDeadDeliveries
 func NewGetDeadDeliveriesRequest(server string) (*http.Request, error) {
 	var err error
@@ -9523,6 +9824,151 @@ func NewListAppSettingsHistoryRequest(server string, appId openapi_types.UUID) (
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListAuditLogRequest generates requests for ListAuditLog
+func NewListAuditLogRequest(server string, params *ListAuditLogParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/audit")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.Action != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "action", runtime.ParamLocationQuery, *params.Action); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Target != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "target", runtime.ParamLocationQuery, *params.Target); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Actor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "actor", runtime.ParamLocationQuery, *params.Actor); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.From != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "from", runtime.ParamLocationQuery, *params.From); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.To != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "to", runtime.ParamLocationQuery, *params.To); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "before", runtime.ParamLocationQuery, *params.Before); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "limit", runtime.ParamLocationQuery, *params.Limit); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
 	}
 
 	req, err := http.NewRequest("GET", queryURL.String(), nil)
@@ -14718,6 +15164,87 @@ func NewGetUploadReportRequest(server string, uploadId openapi_types.UUID) (*htt
 	return req, nil
 }
 
+// NewListUsersRequest generates requests for ListUsers
+func NewListUsersRequest(server string, params *ListUsersParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/users")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "q", runtime.ParamLocationQuery, *params.Q); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.After != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "after", runtime.ParamLocationQuery, *params.After); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "limit", runtime.ParamLocationQuery, *params.Limit); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewUpsertUsersRequest calls the generic UpsertUsers builder with application/json body
 func NewUpsertUsersRequest(server string, body UpsertUsersJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -15716,6 +16243,9 @@ type ClientWithResponsesInterface interface {
 	// GetAccountWithResponse request
 	GetAccountWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAccountResponse, error)
 
+	// ListInstanceAuditLogWithResponse request
+	ListInstanceAuditLogWithResponse(ctx context.Context, params *ListInstanceAuditLogParams, reqEditors ...RequestEditorFn) (*ListInstanceAuditLogResponse, error)
+
 	// GetDeadDeliveriesWithResponse request
 	GetDeadDeliveriesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDeadDeliveriesResponse, error)
 
@@ -15796,6 +16326,9 @@ type ClientWithResponsesInterface interface {
 
 	// ListAppSettingsHistoryWithResponse request
 	ListAppSettingsHistoryWithResponse(ctx context.Context, appId openapi_types.UUID, reqEditors ...RequestEditorFn) (*ListAppSettingsHistoryResponse, error)
+
+	// ListAuditLogWithResponse request
+	ListAuditLogWithResponse(ctx context.Context, params *ListAuditLogParams, reqEditors ...RequestEditorFn) (*ListAuditLogResponse, error)
 
 	// UnbanUserWithResponse request
 	UnbanUserWithResponse(ctx context.Context, params *UnbanUserParams, reqEditors ...RequestEditorFn) (*UnbanUserResponse, error)
@@ -16218,6 +16751,9 @@ type ClientWithResponsesInterface interface {
 
 	// GetUploadReportWithResponse request
 	GetUploadReportWithResponse(ctx context.Context, uploadId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetUploadReportResponse, error)
+
+	// ListUsersWithResponse request
+	ListUsersWithResponse(ctx context.Context, params *ListUsersParams, reqEditors ...RequestEditorFn) (*ListUsersResponse, error)
 
 	// UpsertUsersWithBodyWithResponse request with any body
 	UpsertUsersWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpsertUsersResponse, error)
@@ -16982,6 +17518,29 @@ func (r GetAccountResponse) StatusCode() int {
 	return 0
 }
 
+type ListInstanceAuditLogResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *AuditPage
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r ListInstanceAuditLogResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListInstanceAuditLogResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type GetDeadDeliveriesResponse struct {
 	Body                          []byte
 	HTTPResponse                  *http.Response
@@ -17456,6 +18015,29 @@ func (r ListAppSettingsHistoryResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r ListAppSettingsHistoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type ListAuditLogResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *AuditPage
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r ListAuditLogResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListAuditLogResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -19965,6 +20547,29 @@ func (r GetUploadReportResponse) StatusCode() int {
 	return 0
 }
 
+type ListUsersResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *UserListOutBody
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r ListUsersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListUsersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type UpsertUsersResponse struct {
 	Body                          []byte
 	HTTPResponse                  *http.Response
@@ -20014,7 +20619,7 @@ func (r DeleteUserResponse) StatusCode() int {
 type GetUserResponse struct {
 	Body                          []byte
 	HTTPResponse                  *http.Response
-	JSON200                       *Participant
+	JSON200                       *UserViewDoc
 	ApplicationproblemJSONDefault *Problem
 }
 
@@ -20037,7 +20642,7 @@ func (r GetUserResponse) StatusCode() int {
 type UpdateUserResponse struct {
 	Body                          []byte
 	HTTPResponse                  *http.Response
-	JSON200                       *Participant
+	JSON200                       *UserViewDoc
 	ApplicationproblemJSONDefault *Problem
 }
 
@@ -20106,7 +20711,7 @@ func (r SetUserContactsResponse) StatusCode() int {
 type DeactivateUserResponse struct {
 	Body                          []byte
 	HTTPResponse                  *http.Response
-	JSON200                       *Participant
+	JSON200                       *UserViewDoc
 	ApplicationproblemJSONDefault *Problem
 }
 
@@ -20198,7 +20803,7 @@ func (r SetUserLegalHoldResponse) StatusCode() int {
 type ReactivateUserResponse struct {
 	Body                          []byte
 	HTTPResponse                  *http.Response
-	JSON200                       *Participant
+	JSON200                       *UserViewDoc
 	ApplicationproblemJSONDefault *Problem
 }
 
@@ -20221,7 +20826,7 @@ func (r ReactivateUserResponse) StatusCode() int {
 type RevokeUserTokensResponse struct {
 	Body                          []byte
 	HTTPResponse                  *http.Response
-	JSON200                       *Participant
+	JSON200                       *UserViewDoc
 	ApplicationproblemJSONDefault *Problem
 }
 
@@ -20827,6 +21432,15 @@ func (c *ClientWithResponses) GetAccountWithResponse(ctx context.Context, reqEdi
 	return ParseGetAccountResponse(rsp)
 }
 
+// ListInstanceAuditLogWithResponse request returning *ListInstanceAuditLogResponse
+func (c *ClientWithResponses) ListInstanceAuditLogWithResponse(ctx context.Context, params *ListInstanceAuditLogParams, reqEditors ...RequestEditorFn) (*ListInstanceAuditLogResponse, error) {
+	rsp, err := c.ListInstanceAuditLog(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListInstanceAuditLogResponse(rsp)
+}
+
 // GetDeadDeliveriesWithResponse request returning *GetDeadDeliveriesResponse
 func (c *ClientWithResponses) GetDeadDeliveriesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDeadDeliveriesResponse, error) {
 	rsp, err := c.GetDeadDeliveries(ctx, reqEditors...)
@@ -21086,6 +21700,15 @@ func (c *ClientWithResponses) ListAppSettingsHistoryWithResponse(ctx context.Con
 		return nil, err
 	}
 	return ParseListAppSettingsHistoryResponse(rsp)
+}
+
+// ListAuditLogWithResponse request returning *ListAuditLogResponse
+func (c *ClientWithResponses) ListAuditLogWithResponse(ctx context.Context, params *ListAuditLogParams, reqEditors ...RequestEditorFn) (*ListAuditLogResponse, error) {
+	rsp, err := c.ListAuditLog(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListAuditLogResponse(rsp)
 }
 
 // UnbanUserWithResponse request returning *UnbanUserResponse
@@ -22444,6 +23067,15 @@ func (c *ClientWithResponses) GetUploadReportWithResponse(ctx context.Context, u
 		return nil, err
 	}
 	return ParseGetUploadReportResponse(rsp)
+}
+
+// ListUsersWithResponse request returning *ListUsersResponse
+func (c *ClientWithResponses) ListUsersWithResponse(ctx context.Context, params *ListUsersParams, reqEditors ...RequestEditorFn) (*ListUsersResponse, error) {
+	rsp, err := c.ListUsers(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListUsersResponse(rsp)
 }
 
 // UpsertUsersWithBodyWithResponse request with arbitrary body returning *UpsertUsersResponse
@@ -23914,6 +24546,39 @@ func ParseGetAccountResponse(rsp *http.Response) (*GetAccountResponse, error) {
 	return response, nil
 }
 
+// ParseListInstanceAuditLogResponse parses an HTTP response from a ListInstanceAuditLogWithResponse call
+func ParseListInstanceAuditLogResponse(rsp *http.Response) (*ListInstanceAuditLogResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListInstanceAuditLogResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AuditPage
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetDeadDeliveriesResponse parses an HTTP response from a GetDeadDeliveriesWithResponse call
 func ParseGetDeadDeliveriesResponse(rsp *http.Response) (*GetDeadDeliveriesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -24569,6 +25234,39 @@ func ParseListAppSettingsHistoryResponse(rsp *http.Response) (*ListAppSettingsHi
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest HistoryOutBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListAuditLogResponse parses an HTTP response from a ListAuditLogWithResponse call
+func ParseListAuditLogResponse(rsp *http.Response) (*ListAuditLogResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListAuditLogResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AuditPage
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -28012,6 +28710,39 @@ func ParseGetUploadReportResponse(rsp *http.Response) (*GetUploadReportResponse,
 	return response, nil
 }
 
+// ParseListUsersResponse parses an HTTP response from a ListUsersWithResponse call
+func ParseListUsersResponse(rsp *http.Response) (*ListUsersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListUsersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UserListOutBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseUpsertUsersResponse parses an HTTP response from a UpsertUsersWithResponse call
 func ParseUpsertUsersResponse(rsp *http.Response) (*UpsertUsersResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -28093,7 +28824,7 @@ func ParseGetUserResponse(rsp *http.Response) (*GetUserResponse, error) {
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest Participant
+		var dest UserViewDoc
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -28126,7 +28857,7 @@ func ParseUpdateUserResponse(rsp *http.Response) (*UpdateUserResponse, error) {
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest Participant
+		var dest UserViewDoc
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -28225,7 +28956,7 @@ func ParseDeactivateUserResponse(rsp *http.Response) (*DeactivateUserResponse, e
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest Participant
+		var dest UserViewDoc
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -28357,7 +29088,7 @@ func ParseReactivateUserResponse(rsp *http.Response) (*ReactivateUserResponse, e
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest Participant
+		var dest UserViewDoc
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -28390,7 +29121,7 @@ func ParseRevokeUserTokensResponse(rsp *http.Response) (*RevokeUserTokensRespons
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest Participant
+		var dest UserViewDoc
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

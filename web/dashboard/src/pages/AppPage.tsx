@@ -22,10 +22,13 @@ import {
 import { t } from "../copy";
 import { CopyValue, ErrorText, Link, useAction } from "../ui";
 import { ChannelsPage } from "./Channels";
+import { AuditPage } from "./Audit";
 import { HooksPage } from "./Hooks";
+import { ModerationPage } from "./Moderation";
 import { NotifyPage } from "./Notify";
 import { PoliciesPage } from "./Policies";
 import { PolicyEditorPage } from "./PolicyEditor";
+import { UsersPage } from "./Users";
 import { WebhooksPage } from "./Webhooks";
 
 export function AppPage({ id, account, section, sub }: { id: string; account: AccountOutBody; section?: string; sub?: string }) {
@@ -114,6 +117,8 @@ export function AppPage({ id, account, section, sub }: { id: string; account: Ac
 
   if (!app) return load.error ? <ErrorText error={load.error} /> : <p>{t("common.loading")}</p>;
   const admin = app.role === "app_admin";
+  const moderator = admin || app.role === "app_moderator";
+  const auditor = admin || app.role === "app_auditor";
   const s = app.settings;
   const overview = (
     <section>
@@ -342,6 +347,13 @@ export function AppPage({ id, account, section, sub }: { id: string; account: Ac
     { to: base, label: t("nav.overview"), on: !section },
     { to: `${base}/policies`, label: t("nav.policies"), on: section === "policies" },
     { to: `${base}/channels`, label: t("nav.channels"), on: section === "channels" },
+    ...(moderator
+      ? [
+          { to: `${base}/moderation`, label: t("nav.moderation"), on: section === "moderation" },
+          { to: `${base}/users`, label: t("nav.users"), on: section === "users" },
+        ]
+      : []),
+    ...(auditor ? [{ to: `${base}/audit`, label: t("nav.audit"), on: section === "audit" }] : []),
     ...(admin
       ? [
           { to: `${base}/webhooks`, label: t("nav.webhooks"), on: section === "webhooks" },
@@ -359,6 +371,12 @@ export function AppPage({ id, account, section, sub }: { id: string; account: Ac
       )
     ) : section === "channels" ? (
       <ChannelsPage app={app} />
+    ) : section === "moderation" && moderator ? (
+      <ModerationPage app={app} />
+    ) : section === "users" && moderator ? (
+      <UsersPage app={app} admin={admin} />
+    ) : section === "audit" && auditor ? (
+      <AuditPage app={app} />
     ) : section === "webhooks" && admin ? (
       <WebhooksPage app={app} />
     ) : section === "hooks" && admin ? (

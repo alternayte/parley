@@ -124,6 +124,28 @@ export type AttachmentInput = {
     url?: string;
 };
 
+export type AuditPage = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * The before value of the next page; left out on the last page
+     */
+    next?: number;
+    rows: Array<AuditRow> | null;
+};
+
+export type AuditRow = {
+    action: string;
+    actor_id: string;
+    actor_kind: string;
+    at: string;
+    details: unknown;
+    id: number;
+    target: string;
+};
+
 export type AuthResponse = {
     emailVerificationRequired?: boolean;
     mfaRequired?: boolean;
@@ -1785,10 +1807,6 @@ export type NotifyLevelInBody = {
 };
 
 export type Participant = {
-    /**
-     * A URL to the JSON Schema for this object.
-     */
-    readonly $schema?: string;
     custom?: unknown;
     /**
      * The user ID at full, a handle below it, or hidden
@@ -2599,6 +2617,18 @@ export type UserInput = {
     role?: 'user' | 'moderator' | 'admin';
 };
 
+export type UserListOutBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * The after value of the next page; left out on the last page
+     */
+    next?: string;
+    users: Array<UserViewDoc> | null;
+};
+
 export type UserPatch = {
     /**
      * A URL to the JSON Schema for this object.
@@ -2616,12 +2646,36 @@ export type UserPatch = {
     role?: 'user' | 'moderator' | 'admin';
 };
 
+export type UserViewDoc = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    created_at: string;
+    custom?: unknown;
+    deactivated_at?: string;
+    email?: string;
+    /**
+     * The user ID at full, a handle below it, or hidden
+     */
+    id: string;
+    image?: string;
+    invisible: boolean;
+    level: 'full' | 'alias' | 'hidden';
+    locale?: string;
+    name: string;
+    online?: boolean;
+    party?: string;
+    role?: string;
+    updated_at: string;
+};
+
 export type UsersOutBody = {
     /**
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
-    users: Array<Participant> | null;
+    users: Array<UserViewDoc> | null;
 };
 
 export type ValidateInBody = {
@@ -2861,18 +2915,12 @@ export type AppsOutBodyWritable = {
     apps: Array<AppViewWritable> | null;
 };
 
-export type BanWritable = {
+export type AuditPageWritable = {
     /**
-     * The channel of a channel ban; left out for an app-wide ban
+     * The before value of the next page; left out on the last page
      */
-    cid?: string;
-    created_at: string;
-    /**
-     * Left out for a ban without an end
-     */
-    expires_at?: string;
-    reason: string;
-    user: ParticipantWritable;
+    next?: number;
+    rows: Array<AuditRow> | null;
 };
 
 export type BanInBodyWritable = {
@@ -2892,7 +2940,7 @@ export type BanInBodyWritable = {
 };
 
 export type BanListOutBodyWritable = {
-    bans: Array<BanWritable> | null;
+    bans: Array<Ban> | null;
 };
 
 export type BlockInBodyWritable = {
@@ -2928,7 +2976,7 @@ export type BridgePayloadWritable = {
      * notification.push_requested: the event that caused it
      */
     cause_event_id?: number;
-    channel?: ChannelWritable;
+    channel?: Channel;
     cid?: string;
     created_at?: string;
     /**
@@ -2945,12 +2993,12 @@ export type BridgePayloadWritable = {
      */
     flag?: FlagWritable;
     last_read_seq?: number;
-    member?: MemberWritable;
+    member?: Member;
     message?: MessageWritable;
     /**
      * notification.new: the new notification
      */
-    notification?: NotificationWritable;
+    notification?: Notification;
     /**
      * notification.read and notification.deleted: the notification
      */
@@ -2967,7 +3015,7 @@ export type BridgePayloadWritable = {
      * notification.push_requested: the rendered title, body and data; left out for a badge update
      */
     push?: PushContent;
-    reaction?: ReactionWritable;
+    reaction?: Reaction;
     /**
      * message.read in a policy channel with receipts count: the members who read up to last_read_seq
      */
@@ -2982,7 +3030,7 @@ export type BridgePayloadWritable = {
     recipient?: string;
     seq?: number;
     type: 'message.new' | 'message.updated' | 'message.deleted' | 'message.read' | 'reaction.new' | 'reaction.deleted' | 'channel.created' | 'channel.updated' | 'channel.deleted' | 'channel.truncated' | 'channel.hidden' | 'channel.visible' | 'channel.stage_changed' | 'member.added' | 'member.removed' | 'member.updated' | 'user.presence.changed' | 'user.updated' | 'user.banned' | 'user.unbanned' | 'user.deleted' | 'notification.new' | 'notification.read' | 'notification.deleted' | 'flag.new' | 'report.new' | 'notification.push_requested' | 'notification.email_requested' | 'channel.legal_hold_changed' | 'webhook.test';
-    user?: ParticipantWritable;
+    user?: Participant;
 };
 
 export type ChainReportWritable = {
@@ -3001,42 +3049,11 @@ export type ChainReportWritable = {
     valid: boolean;
 };
 
-export type ChannelWritable = {
-    cid: string;
-    created_at: string;
-    created_by?: ParticipantWritable;
-    custom: unknown;
-    frozen: boolean;
-    id: string;
-    image?: string;
-    last_seq: number;
-    /**
-     * Only for a server token or the dashboard: a legal hold applies
-     */
-    legal_hold?: boolean;
-    member_count: number;
-    name: string;
-    /**
-     * Policy channels: the stage and the viewer's place in the policy
-     */
-    policy?: ChannelPolicy;
-    /**
-     * A record channel keeps every event in a hash chain (§10)
-     */
-    record: boolean;
-    /**
-     * Slow mode: seconds between two messages of one user who is not a moderator; 0 is off
-     */
-    slow_mode_s: number;
-    type: string;
-    updated_at: string;
-};
-
 export type ChannelItemWritable = {
-    channel: ChannelWritable;
+    channel: Channel;
     last_message?: MessageWritable;
     last_visible_at?: string;
-    members: Array<MemberWritable> | null;
+    members: Array<Member> | null;
     membership?: Membership;
     unread_count: number;
     unread_mentions: number;
@@ -3090,17 +3107,8 @@ export type ConfigInBodyWritable = {
     config: File;
 };
 
-export type ConnectionOkWritable = {
-    connection_id: string;
-    cursor: string;
-    heartbeat_s: number;
-    server_time: string;
-    type: 'connection.ok';
-    user: ParticipantWritable;
-};
-
 export type ContactListWritable = {
-    contacts: Array<ParticipantWritable> | null;
+    contacts: Array<Participant> | null;
 };
 
 export type CreateAppInBodyWritable = {
@@ -3420,7 +3428,7 @@ export type EventWritable = {
      * notification.push_requested: the event that caused it
      */
     cause_event_id?: number;
-    channel?: ChannelWritable;
+    channel?: Channel;
     cid?: string;
     created_at?: string;
     /**
@@ -3436,12 +3444,12 @@ export type EventWritable = {
      */
     flag?: FlagWritable;
     last_read_seq?: number;
-    member?: MemberWritable;
+    member?: Member;
     message?: MessageWritable;
     /**
      * notification.new: the new notification
      */
-    notification?: NotificationWritable;
+    notification?: Notification;
     /**
      * notification.read and notification.deleted: the notification
      */
@@ -3458,7 +3466,7 @@ export type EventWritable = {
      * notification.push_requested: the rendered title, body and data; left out for a badge update
      */
     push?: PushContent;
-    reaction?: ReactionWritable;
+    reaction?: Reaction;
     /**
      * message.read in a policy channel with receipts count: the members who read up to last_read_seq
      */
@@ -3473,7 +3481,7 @@ export type EventWritable = {
     recipient?: string;
     seq?: number;
     type: 'message.new' | 'message.updated' | 'message.deleted' | 'message.read' | 'reaction.new' | 'reaction.deleted' | 'channel.created' | 'channel.updated' | 'channel.deleted' | 'channel.truncated' | 'channel.hidden' | 'channel.visible' | 'channel.stage_changed' | 'member.added' | 'member.removed' | 'member.updated' | 'user.presence.changed' | 'user.updated' | 'user.banned' | 'user.unbanned' | 'user.deleted' | 'notification.new' | 'notification.read' | 'notification.deleted' | 'flag.new' | 'report.new' | 'notification.push_requested' | 'notification.email_requested' | 'channel.legal_hold_changed' | 'webhook.test' | 'typing.start' | 'typing.stop';
-    user?: ParticipantWritable;
+    user?: Participant;
 };
 
 export type ExportBodyWritable = {
@@ -3522,12 +3530,12 @@ export type FlagWritable = {
     /**
      * Left out for a flag of the backend or of a blocklist
      */
-    reporter?: ParticipantWritable;
+    reporter?: Participant;
     status: 'open' | 'dismissed' | 'actioned';
     /**
      * report: the reported user
      */
-    user?: ParticipantWritable;
+    user?: Participant;
 };
 
 export type FlagListWritable = {
@@ -3603,26 +3611,6 @@ export type HookBodyWritable = {
      * An http or https URL. Required for a new hook.
      */
     url?: string;
-};
-
-export type HookMessageWritable = {
-    attachments: Array<AttachmentInput> | null;
-    audience?: Array<string> | null;
-    cid: string;
-    client_msg_id?: string;
-    custom: unknown;
-    mentioned_users: Array<ParticipantWritable> | null;
-    parent_id?: string;
-    quoted_message_id?: string;
-    silent?: boolean;
-    text: string;
-    type: 'regular' | 'reply' | 'system';
-};
-
-export type HookRequestWritable = {
-    channel: ChannelWritable;
-    message: HookMessageWritable;
-    user: ParticipantWritable;
 };
 
 export type HookTestResultWritable = {
@@ -3720,17 +3708,11 @@ export type MeOutBodyWritable = {
      * Notifications that are not seen and not read
      */
     unseen_notifications: number;
-    user: ParticipantWritable;
-};
-
-export type MemberWritable = {
-    channel_role: string;
-    joined_at: string;
-    user: ParticipantWritable;
+    user: Participant;
 };
 
 export type MembersOutBodyWritable = {
-    members: Array<MemberWritable> | null;
+    members: Array<Member> | null;
 };
 
 export type MessageWritable = {
@@ -3749,7 +3731,7 @@ export type MessageWritable = {
      */
     erased?: boolean;
     id: string;
-    mentioned_users: Array<ParticipantWritable> | null;
+    mentioned_users: Array<Participant> | null;
     /**
      * The reaction types of the viewer
      */
@@ -3772,10 +3754,10 @@ export type MessageWritable = {
      * Null when the record content of the message is erased
      */
     text: string | null;
-    thread_participants: Array<ParticipantWritable> | null;
+    thread_participants: Array<Participant> | null;
     type: string;
     updated_at: string;
-    user?: ParticipantWritable;
+    user?: Participant;
 };
 
 export type MuteInBodyWritable = {
@@ -3791,25 +3773,6 @@ export type MuteInBodyWritable = {
      * The user to mute. Give cid or user_id.
      */
     user_id?: string;
-};
-
-export type NotificationWritable = {
-    /**
-     * Through the view of cid when the notification has one, else at full
-     */
-    actor?: ParticipantWritable;
-    body: string;
-    category: string;
-    cid?: string;
-    created_at: string;
-    data: unknown;
-    expires_at: string;
-    group_key?: string;
-    id: string;
-    read_at?: string;
-    seen_at?: string;
-    title: string;
-    url?: string;
 };
 
 export type NotificationCreateWritable = {
@@ -3876,7 +3839,7 @@ export type NotificationPageWritable = {
      * The cursor of the next page
      */
     next?: string;
-    notifications: Array<NotificationWritable> | null;
+    notifications: Array<Notification> | null;
 };
 
 export type NotificationPrefsWritable = {
@@ -3885,20 +3848,6 @@ export type NotificationPrefsWritable = {
 
 export type NotifyLevelInBodyWritable = {
     level: 'all' | 'mentions' | 'none';
-};
-
-export type ParticipantWritable = {
-    custom?: unknown;
-    /**
-     * The user ID at full, a handle below it, or hidden
-     */
-    id: string;
-    image?: string;
-    level: 'full' | 'alias' | 'hidden';
-    name: string;
-    online?: boolean;
-    party?: string;
-    role?: string;
 };
 
 export type PolicyTemplateViewWritable = {
@@ -3999,15 +3948,6 @@ export type PutBlocklistInBodyWritable = {
     words: Array<string> | null;
 };
 
-export type ReactionWritable = {
-    message_id: string;
-    type: string;
-    /**
-     * Left out when the policy shows reaction counts only, or for a hidden author
-     */
-    user?: ParticipantWritable;
-};
-
 export type ReactionInBodyWritable = {
     /**
      * Replace the user's earlier reactions on the message
@@ -4026,7 +3966,7 @@ export type ReactionInBodyWritable = {
 
 export type ReactionOutBodyWritable = {
     message: MessageWritable;
-    reaction?: ReactionWritable;
+    reaction?: Reaction;
 };
 
 export type ReadInBodyWritable = {
@@ -4276,6 +4216,14 @@ export type UpsertUsersInBodyWritable = {
     users: Array<UserInput> | null;
 };
 
+export type UserListOutBodyWritable = {
+    /**
+     * The after value of the next page; left out on the last page
+     */
+    next?: string;
+    users: Array<UserViewDocWritable> | null;
+};
+
 export type UserPatchWritable = {
     /**
      * A JSON object of at most 5 KB
@@ -4289,8 +4237,28 @@ export type UserPatchWritable = {
     role?: 'user' | 'moderator' | 'admin';
 };
 
+export type UserViewDocWritable = {
+    created_at: string;
+    custom?: unknown;
+    deactivated_at?: string;
+    email?: string;
+    /**
+     * The user ID at full, a handle below it, or hidden
+     */
+    id: string;
+    image?: string;
+    invisible: boolean;
+    level: 'full' | 'alias' | 'hidden';
+    locale?: string;
+    name: string;
+    online?: boolean;
+    party?: string;
+    role?: string;
+    updated_at: string;
+};
+
 export type UsersOutBodyWritable = {
-    users: Array<ParticipantWritable> | null;
+    users: Array<UserViewDocWritable> | null;
 };
 
 export type ValidateInBodyWritable = {
@@ -4330,7 +4298,7 @@ export type WebhookPayloadWritable = {
      * notification.push_requested: the event that caused it
      */
     cause_event_id?: number;
-    channel?: ChannelWritable;
+    channel?: Channel;
     cid?: string;
     created_at?: string;
     /**
@@ -4347,12 +4315,12 @@ export type WebhookPayloadWritable = {
      */
     flag?: FlagWritable;
     last_read_seq?: number;
-    member?: MemberWritable;
+    member?: Member;
     message?: MessageWritable;
     /**
      * notification.new: the new notification
      */
-    notification?: NotificationWritable;
+    notification?: Notification;
     /**
      * notification.read and notification.deleted: the notification
      */
@@ -4369,7 +4337,7 @@ export type WebhookPayloadWritable = {
      * notification.push_requested: the rendered title, body and data; left out for a badge update
      */
     push?: PushContent;
-    reaction?: ReactionWritable;
+    reaction?: Reaction;
     /**
      * message.read in a policy channel with receipts count: the members who read up to last_read_seq
      */
@@ -4384,7 +4352,7 @@ export type WebhookPayloadWritable = {
     recipient?: string;
     seq?: number;
     type: 'message.new' | 'message.updated' | 'message.deleted' | 'message.read' | 'reaction.new' | 'reaction.deleted' | 'channel.created' | 'channel.updated' | 'channel.deleted' | 'channel.truncated' | 'channel.hidden' | 'channel.visible' | 'channel.stage_changed' | 'member.added' | 'member.removed' | 'member.updated' | 'user.presence.changed' | 'user.updated' | 'user.banned' | 'user.unbanned' | 'user.deleted' | 'notification.new' | 'notification.read' | 'notification.deleted' | 'flag.new' | 'report.new' | 'notification.push_requested' | 'notification.email_requested' | 'channel.legal_hold_changed' | 'webhook.test';
-    user?: ParticipantWritable;
+    user?: Participant;
     webhook_id: string;
 };
 
@@ -5355,6 +5323,54 @@ export type GetAccountResponses = {
 
 export type GetAccountResponse = GetAccountResponses[keyof GetAccountResponses];
 
+export type ListInstanceAuditLogData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * An action such as user.banned, or a prefix that ends with a dot, such as moderation.
+         */
+        action?: string;
+        target?: string;
+        /**
+         * An actor kind (dashboard, server, user, token, system), or kind:id
+         */
+        actor?: string;
+        /**
+         * Only rows at or after this time
+         */
+        from?: string;
+        /**
+         * Only rows before this time
+         */
+        to?: string;
+        /**
+         * Cursor: the id of the last row of the previous page
+         */
+        before?: number;
+        limit?: number;
+    };
+    url: '/v1/admin/audit';
+};
+
+export type ListInstanceAuditLogErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ListInstanceAuditLogError = ListInstanceAuditLogErrors[keyof ListInstanceAuditLogErrors];
+
+export type ListInstanceAuditLogResponses = {
+    /**
+     * OK
+     */
+    200: AuditPage;
+};
+
+export type ListInstanceAuditLogResponse = ListInstanceAuditLogResponses[keyof ListInstanceAuditLogResponses];
+
 export type GetDeadDeliveriesData = {
     body?: never;
     path?: never;
@@ -5940,6 +5956,54 @@ export type ListAppSettingsHistoryResponses = {
 };
 
 export type ListAppSettingsHistoryResponse = ListAppSettingsHistoryResponses[keyof ListAppSettingsHistoryResponses];
+
+export type ListAuditLogData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * An action such as user.banned, or a prefix that ends with a dot, such as moderation.
+         */
+        action?: string;
+        target?: string;
+        /**
+         * An actor kind (dashboard, server, user, token, system), or kind:id
+         */
+        actor?: string;
+        /**
+         * Only rows at or after this time
+         */
+        from?: string;
+        /**
+         * Only rows before this time
+         */
+        to?: string;
+        /**
+         * Cursor: the id of the last row of the previous page
+         */
+        before?: number;
+        limit?: number;
+    };
+    url: '/v1/audit';
+};
+
+export type ListAuditLogErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ListAuditLogError = ListAuditLogErrors[keyof ListAuditLogErrors];
+
+export type ListAuditLogResponses = {
+    /**
+     * OK
+     */
+    200: AuditPage;
+};
+
+export type ListAuditLogResponse = ListAuditLogResponses[keyof ListAuditLogResponses];
 
 export type UnbanUserData = {
     body?: never;
@@ -8967,6 +9031,41 @@ export type GetUploadReportResponses = {
 
 export type GetUploadReportResponse = GetUploadReportResponses[keyof GetUploadReportResponses];
 
+export type ListUsersData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Matches the start of the user ID or a part of the name, without case
+         */
+        q?: string;
+        /**
+         * Cursor: the next value of the previous page
+         */
+        after?: string;
+        limit?: number;
+    };
+    url: '/v1/users';
+};
+
+export type ListUsersErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ListUsersError = ListUsersErrors[keyof ListUsersErrors];
+
+export type ListUsersResponses = {
+    /**
+     * OK
+     */
+    200: UserListOutBody;
+};
+
+export type ListUsersResponse = ListUsersResponses[keyof ListUsersResponses];
+
 export type UpsertUsersData = {
     body: UpsertUsersInBodyWritable;
     path?: never;
@@ -9046,7 +9145,7 @@ export type GetUserResponses = {
     /**
      * OK
      */
-    200: Participant;
+    200: UserViewDoc;
 };
 
 export type GetUserResponse = GetUserResponses[keyof GetUserResponses];
@@ -9073,7 +9172,7 @@ export type UpdateUserResponses = {
     /**
      * OK
      */
-    200: Participant;
+    200: UserViewDoc;
 };
 
 export type UpdateUserResponse = UpdateUserResponses[keyof UpdateUserResponses];
@@ -9154,7 +9253,7 @@ export type DeactivateUserResponses = {
     /**
      * OK
      */
-    200: Participant;
+    200: UserViewDoc;
 };
 
 export type DeactivateUserResponse = DeactivateUserResponses[keyof DeactivateUserResponses];
@@ -9262,7 +9361,7 @@ export type ReactivateUserResponses = {
     /**
      * OK
      */
-    200: Participant;
+    200: UserViewDoc;
 };
 
 export type ReactivateUserResponse = ReactivateUserResponses[keyof ReactivateUserResponses];
@@ -9289,7 +9388,7 @@ export type RevokeUserTokensResponses = {
     /**
      * OK
      */
-    200: Participant;
+    200: UserViewDoc;
 };
 
 export type RevokeUserTokensResponse = RevokeUserTokensResponses[keyof RevokeUserTokensResponses];
@@ -9518,7 +9617,7 @@ export type TestWebhookResponses = {
 
 export type TestWebhookResponse = TestWebhookResponses[keyof TestWebhookResponses];
 
-export type BeforeSendHookWebhookPayload = HookRequestWritable;
+export type BeforeSendHookWebhookPayload = HookRequest;
 
 export type BeforeSendHookWebhookRequest = {
     body: BeforeSendHookWebhookPayload;

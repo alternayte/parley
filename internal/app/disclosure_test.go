@@ -105,9 +105,9 @@ func dbRow(ctx context.Context, q string, args []any, dest ...any) error {
 	return drel.MustFromContext(ctx).QueryRow(ctx, q, args...).Scan(dest...)
 }
 
-func auditRows(t *testing.T, f *testkit.Fixture, action string) []audit.Row {
+func auditRows(t *testing.T, f *testkit.Fixture, action string) []audit.AuditRow {
 	t.Helper()
-	var rows []audit.Row
+	var rows []audit.AuditRow
 	f.Must(t, func(ctx context.Context) error {
 		var err error
 		rows, err = audit.List(ctx, audit.Filter{Action: action})

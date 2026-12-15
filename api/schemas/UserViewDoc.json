@@ -1,0 +1,72 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/UserViewDoc.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "custom": {},
+    "deactivated_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "email": {
+      "type": "string"
+    },
+    "id": {
+      "description": "The user ID at full, a handle below it, or hidden",
+      "type": "string"
+    },
+    "image": {
+      "type": "string"
+    },
+    "invisible": {
+      "type": "boolean"
+    },
+    "level": {
+      "enum": [
+        "full",
+        "alias",
+        "hidden"
+      ],
+      "type": "string"
+    },
+    "locale": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "online": {
+      "type": "boolean"
+    },
+    "party": {
+      "type": "string"
+    },
+    "role": {
+      "type": "string"
+    },
+    "updated_at": {
+      "format": "date-time",
+      "type": "string"
+    }
+  },
+  "required": [
+    "invisible",
+    "created_at",
+    "updated_at",
+    "id",
+    "name",
+    "level"
+  ],
+  "type": "object"
+}

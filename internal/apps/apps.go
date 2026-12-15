@@ -16,7 +16,9 @@ import (
 
 	"github.com/alternayte/drel"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
+	"github.com/alternayte/parley/internal/audit"
 	"github.com/alternayte/parley/internal/db"
 	"github.com/alternayte/parley/internal/outbound"
 )
@@ -493,7 +495,28 @@ func recordChange(ctx context.Context, appID *uuid.UUID, key string, old, new db
 	drel.NewTxRepository(drel.MustFromContext(ctx), SettingChangeMeta).Add(&SettingChange{
 		Scope: scope, AppID: appID, Key: key, Old: old, New: new, Revision: revision, ChangedBy: actor,
 	})
-	return nil
+	// Every app, key and setting change is also an audit row (REQ-CORE-008). Settings hold no secrets; a secret
+	// change records only its last four characters.
+	action, target := "setting.changed", "instance"
+	if appID != nil {
+		target = "app:" + appID.String()
+	}
+	switch key {
+	case "app":
+		action = "app.created"
+	case "name":
+		action = "app.renamed"
+	case "status":
+		action = "app.status_changed"
+	case "secret.add":
+		action = "key.secret_added"
+	case "secret.revoke":
+		action = "key.secret_revoked"
+	case "tokens_revoked_at":
+		action = "app.tokens_revoked"
+	}
+	return audit.Write(ctx, audit.Entry{AppID: appID, Actor: actor, Action: action, Target: target,
+		Details: map[string]any{"key": key, "old": old.Raw, "new": new.Raw, "revision": revision}})
 }
 
 // MarkShredded records that the shred of a deleted app is done.
@@ -503,4 +526,17 @@ func MarkShredded(ctx context.Context, id uuid.UUID) error {
 		return fmt.Errorf("mark app shredded: %w", err)
 	}
 	return nil
+}
+
+// StatusOf returns the status of an app, deleted and shredded apps included.
+func StatusOf(ctx context.Context, id uuid.UUID) (string, error) {
+	var status string
+	err := drel.MustFromContext(ctx).QueryRow(ctx, `SELECT status FROM apps WHERE id = $1`, id).Scan(&status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("load app status: %w", err)
+	}
+	return status, nil
 }

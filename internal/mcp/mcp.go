@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -68,11 +69,12 @@ func (t *Tools) Server() *sdk.Server {
 	sdk.AddTool(s, &sdk.Tool{Name: "preview_policy", Description: "Render a channel and its history as one member sees it; the view is audited."}, t.previewPolicy)
 	sdk.AddTool(s, &sdk.Tool{Name: "deliveries", Description: "List the deliveries of a webhook, or the dead deliveries of the instance; resend one with confirm."}, t.deliveries)
 	sdk.AddTool(s, &sdk.Tool{Name: "doctor", Description: "Report the version, migrations and the health of every dependency of the instance."}, t.doctor)
+	sdk.AddTool(s, &sdk.Tool{Name: "audit_query", Description: "List audit rows of an app (or of the instance), newest first, filtered by action, target, actor and time."}, t.auditQuery)
 	return s
 }
 
 // ToolNames lists the tools in order, for the stdio and HTTP checks.
-var ToolNames = []string{"apply_config", "call_api", "deliveries", "doctor", "plan_config", "preview_policy", "search_api", "validate_policy"}
+var ToolNames = []string{"apply_config", "audit_query", "call_api", "deliveries", "doctor", "plan_config", "preview_policy", "search_api", "validate_policy"}
 
 func text(v any) *sdk.CallToolResult {
 	b, _ := json.MarshalIndent(v, "", "  ")
@@ -398,6 +400,49 @@ func (t *Tools) deliveries(ctx context.Context, _ *sdk.CallToolRequest, in deliv
 	path := base + "/deliveries"
 	if in.FailedOnly {
 		path += "?status=failed"
+	}
+	status, raw, err := t.Do(ctx, http.MethodGet, path, key, nil)
+	if err != nil {
+		return failure(err.Error()), nil, nil
+	}
+	return answer(status, raw), nil, nil
+}
+
+type auditIn struct {
+	App      string `json:"app,omitempty" jsonschema:"the app; with instance set, leave it out"`
+	Instance bool   `json:"instance,omitempty" jsonschema:"list the instance rows instead (needs an instance admin token)"`
+	Action   string `json:"action,omitempty" jsonschema:"an action such as user.banned, or a prefix that ends with a dot"`
+	Target   string `json:"target,omitempty"`
+	Actor    string `json:"actor,omitempty" jsonschema:"an actor kind, or kind:id"`
+	From     string `json:"from,omitempty" jsonschema:"RFC 3339 time: rows at or after it"`
+	To       string `json:"to,omitempty" jsonschema:"RFC 3339 time: rows before it"`
+	Before   int64  `json:"before,omitempty" jsonschema:"cursor: the next value of the previous page"`
+	Limit    int    `json:"limit,omitempty"`
+}
+
+func (t *Tools) auditQuery(ctx context.Context, _ *sdk.CallToolRequest, in auditIn) (*sdk.CallToolResult, any, error) {
+	q := url.Values{}
+	for k, v := range map[string]string{"action": in.Action, "target": in.Target, "actor": in.Actor, "from": in.From, "to": in.To} {
+		if v != "" {
+			q.Set(k, v)
+		}
+	}
+	if in.Before > 0 {
+		q.Set("before", strconv.FormatInt(in.Before, 10))
+	}
+	if in.Limit > 0 {
+		q.Set("limit", strconv.Itoa(in.Limit))
+	}
+	path, key := "/v1/admin/audit", ""
+	if !in.Instance {
+		var err error
+		if key, err = t.appKey(ctx, in.App); err != nil {
+			return failure(err.Error()), nil, nil
+		}
+		path = "/v1/audit"
+	}
+	if len(q) > 0 {
+		path += "?" + q.Encode()
 	}
 	status, raw, err := t.Do(ctx, http.MethodGet, path, key, nil)
 	if err != nil {

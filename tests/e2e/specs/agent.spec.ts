@@ -87,6 +87,16 @@ test("SCN-AGT-003 the remote CLI logs in with a token and has JSON output, dry r
     rest
   );
   expect(strip(JSON.parse(api.out) as Record<string, unknown>)).toEqual(strip((await direct.json()) as Record<string, unknown>));
+
+  // parley audit list filters the audit log with an audit-scope token; without the scope it exits 5.
+  const auditor = await createToken(cookie, { name: "e2e-cli-audit", kind: "ci", scopes: ["read", "audit"], app_id: acme.id });
+  expect(remote(config, ["login", "http://localhost:8080", "--token", "-", "--context", "auditor"], auditor).code).toBe(0);
+  const rows = remote(config, ["audit", "list", "--context", "auditor", "--json", "--query", "action=token.create&limit=5"]);
+  expect(rows.code, rows.err).toBe(0);
+  const page = JSON.parse(rows.out) as { rows: { action: string }[] };
+  expect(page.rows.length).toBeGreaterThan(0);
+  expect(page.rows.every((r) => r.action === "token.create")).toBe(true);
+  expect(remote(config, ["audit", "list", "--context", "reader"]).code).toBe(5);
 });
 
 test("SCN-AGT-004 parley.yaml: plan lists the creates, apply is idempotent, export round-trips, a lowering is refused", async () => {
@@ -194,7 +204,17 @@ async function tool(token: string, name: string, args: Record<string, unknown>):
   return { ...body.result, text: body.result.content.map((c) => c.text).join("\n") };
 }
 
-const mcpTools = ["apply_config", "call_api", "deliveries", "doctor", "plan_config", "preview_policy", "search_api", "validate_policy"];
+const mcpTools = [
+  "apply_config",
+  "audit_query",
+  "call_api",
+  "deliveries",
+  "doctor",
+  "plan_config",
+  "preview_policy",
+  "search_api",
+  "validate_policy",
+];
 
 test("SCN-AGT-005 MCP: search and call the API, preview a policy view with an audit row, plan only without confirm, no erase with write", async () => {
   const cookie = await sessionCookie();
@@ -254,6 +274,14 @@ test("SCN-AGT-005 MCP: search and call the API, preview a policy view with an au
     `SELECT count(*) FROM parley.audit_log WHERE app_id = '${appID}' AND action = 'channel.view_as' AND target = 'review:m1' AND actor_kind = 'token'`,
   );
   expect(Number(audited)).toBeGreaterThan(0);
+  // audit_query needs the audit scope.
+  const noScope = await tool(write, "audit_query", { action: "channel.view_as" });
+  expect(noScope.isError).toBe(true);
+  expect(noScope.text).toContain('"status": 403');
+  const auditToken = await createToken(cookie, { name: "e2e-mcp-audit", kind: "agent", scopes: ["audit"], app_id: appID });
+  const viewRows = await tool(auditToken, "audit_query", { action: "channel.view_as", actor: "token" });
+  expect(viewRows.isError ?? false, viewRows.text).toBe(false);
+  expect(viewRows.text).toContain('"target": "review:m1"');
 
   const plan = await tool(write, "apply_config", { config: { channel_types: [{ name: "support" }] } });
   expect(plan.isError ?? false, plan.text).toBe(false);

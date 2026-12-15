@@ -596,3 +596,16 @@ fieldset legend {
   margin: 0 0 8px;
   font-size: 14px;
 }
+
+/* Audit log: the time and the action stay on one line; details wrap. */
+table.audit td:first-child,
+table.audit td:nth-child(3) code {
+  white-space: nowrap;
+}
+table.audit code.details {
+  color: var(--muted);
+}
+/* The review queue: the actions sit side by side when there is room. */
+table.queue td:last-child {
+  min-width: 260px;
+}

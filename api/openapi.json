@@ -350,6 +350,74 @@
         },
         "type": "object"
       },
+      "AuditPage": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/AuditPage.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "next": {
+            "description": "The before value of the next page; left out on the last page",
+            "format": "int64",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/AuditRow"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "type": "object"
+      },
+      "AuditRow": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actor_id": {
+            "type": "string"
+          },
+          "actor_kind": {
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "details": {},
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "actor_kind",
+          "actor_id",
+          "action",
+          "target",
+          "details"
+        ],
+        "type": "object"
+      },
       "AuthResponse": {
         "properties": {
           "emailVerificationRequired": {
@@ -4760,15 +4828,6 @@
       "Participant": {
         "additionalProperties": false,
         "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/v1/schemas/Participant.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
           "custom": {},
           "id": {
             "description": "The user ID at full, a handle below it, or hidden",
@@ -7021,6 +7080,37 @@
         ],
         "type": "object"
       },
+      "UserListOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/UserListOutBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "next": {
+            "description": "The after value of the next page; left out on the last page",
+            "type": "string"
+          },
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/UserViewDoc"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "users"
+        ],
+        "type": "object"
+      },
       "UserPatch": {
         "additionalProperties": false,
         "properties": {
@@ -7065,6 +7155,78 @@
         },
         "type": "object"
       },
+      "UserViewDoc": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/v1/schemas/UserViewDoc.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "custom": {},
+          "deactivated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "description": "The user ID at full, a handle below it, or hidden",
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "invisible": {
+            "type": "boolean"
+          },
+          "level": {
+            "enum": [
+              "full",
+              "alias",
+              "hidden"
+            ],
+            "type": "string"
+          },
+          "locale": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "online": {
+            "type": "boolean"
+          },
+          "party": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invisible",
+          "created_at",
+          "updated_at",
+          "id",
+          "name",
+          "level"
+        ],
+        "type": "object"
+      },
       "UsersOutBody": {
         "additionalProperties": false,
         "properties": {
@@ -7079,7 +7241,7 @@
           },
           "users": {
             "items": {
-              "$ref": "#/components/schemas/Participant"
+              "$ref": "#/components/schemas/UserViewDoc"
             },
             "type": [
               "array",
@@ -9301,6 +9463,123 @@
         "x-parley-caller": "account"
       }
     },
+    "/v1/admin/audit": {
+      "get": {
+        "description": "Rows without an app: instance settings, instance roles, replays and audit purges.",
+        "operationId": "listInstanceAuditLog",
+        "parameters": [
+          {
+            "description": "An action such as user.banned, or a prefix that ends with a dot, such as moderation.",
+            "explode": false,
+            "in": "query",
+            "name": "action",
+            "schema": {
+              "description": "An action such as user.banned, or a prefix that ends with a dot, such as moderation.",
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "target",
+            "schema": {
+              "maxLength": 300,
+              "type": "string"
+            }
+          },
+          {
+            "description": "An actor kind (dashboard, server, user, token, system), or kind:id",
+            "explode": false,
+            "in": "query",
+            "name": "actor",
+            "schema": {
+              "description": "An actor kind (dashboard, server, user, token, system), or kind:id",
+              "maxLength": 300,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only rows at or after this time",
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "description": "Only rows at or after this time",
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only rows before this time",
+            "explode": false,
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "description": "Only rows before this time",
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Cursor: the id of the last row of the previous page",
+            "explode": false,
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "description": "Cursor: the id of the last row of the previous page",
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "List the instance rows of the audit log",
+        "tags": [
+          "Audit"
+        ],
+        "x-parley-caller": "instance_admin"
+      }
+    },
     "/v1/admin/deliveries/dead": {
       "get": {
         "operationId": "getDeadDeliveries",
@@ -10278,6 +10557,128 @@
           "Dashboard"
         ],
         "x-parley-caller": "account"
+      }
+    },
+    "/v1/audit": {
+      "get": {
+        "description": "Every change of keys, settings, channel types, policies, stages, signings, upgrades, legal holds, erasures, webhooks, providers, moderation and dashboard roles, every view-as and every privileged read writes a row (REQ-CORE-008). Callers: a server token, an access token with the audit scope, or a dashboard app_admin or app_auditor. Rows of record channels name people only by record subject IDs.",
+        "operationId": "listAuditLog",
+        "parameters": [
+          {
+            "description": "An action such as user.banned, or a prefix that ends with a dot, such as moderation.",
+            "explode": false,
+            "in": "query",
+            "name": "action",
+            "schema": {
+              "description": "An action such as user.banned, or a prefix that ends with a dot, such as moderation.",
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "target",
+            "schema": {
+              "maxLength": 300,
+              "type": "string"
+            }
+          },
+          {
+            "description": "An actor kind (dashboard, server, user, token, system), or kind:id",
+            "explode": false,
+            "in": "query",
+            "name": "actor",
+            "schema": {
+              "description": "An actor kind (dashboard, server, user, token, system), or kind:id",
+              "maxLength": 300,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only rows at or after this time",
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "description": "Only rows at or after this time",
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only rows before this time",
+            "explode": false,
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "description": "Only rows before this time",
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Cursor: the id of the last row of the previous page",
+            "explode": false,
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "description": "Cursor: the id of the last row of the previous page",
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "List the audit log of the app",
+        "tags": [
+          "Audit"
+        ],
+        "x-parley-caller": "auditor"
       }
     },
     "/v1/bans": {
@@ -16676,6 +17077,83 @@
       }
     },
     "/v1/users": {
+      "get": {
+        "description": "Users are shown at full. Deleted users are left out.",
+        "operationId": "listUsers",
+        "parameters": [
+          {
+            "description": "Matches the start of the user ID or a part of the name, without case",
+            "explode": false,
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "description": "Matches the start of the user ID or a part of the name, without case",
+              "maxLength": 255,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Cursor: the next value of the previous page",
+            "explode": false,
+            "in": "query",
+            "name": "after",
+            "schema": {
+              "description": "Cursor: the next value of the previous page",
+              "maxLength": 255,
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserListOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": [],
+            "bearer": []
+          },
+          {
+            "apiKey": [],
+            "session": []
+          }
+        ],
+        "summary": "List the users of the app by ID",
+        "tags": [
+          "Users"
+        ],
+        "x-parley-caller": "moderator"
+      },
       "post": {
         "operationId": "upsertUsers",
         "requestBody": {
@@ -16814,7 +17292,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Participant"
+                  "$ref": "#/components/schemas/UserViewDoc"
                 }
               }
             },
@@ -16876,7 +17354,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Participant"
+                  "$ref": "#/components/schemas/UserViewDoc"
                 }
               }
             },
@@ -17046,7 +17524,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Participant"
+                  "$ref": "#/components/schemas/UserViewDoc"
                 }
               }
             },
@@ -17281,7 +17759,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Participant"
+                  "$ref": "#/components/schemas/UserViewDoc"
                 }
               }
             },
@@ -17335,7 +17813,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Participant"
+                  "$ref": "#/components/schemas/UserViewDoc"
                 }
               }
             },

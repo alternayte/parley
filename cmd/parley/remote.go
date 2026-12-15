@@ -107,11 +107,11 @@ type opts struct {
 	context string
 }
 
-var boolFlags = map[string]bool{"json": true, "dry-run": true, "yes": true, "dead": true}
+var boolFlags = map[string]bool{"json": true, "dry-run": true, "yes": true, "dead": true, "instance": true}
 
 func parseOpts(args []string, valueFlags ...string) (*opts, error) {
 	o := &opts{flags: map[string]string{}, bools: map[string]bool{}}
-	takes := map[string]bool{"context": true, "app": true, "data": true}
+	takes := map[string]bool{"context": true, "app": true, "data": true, "query": true}
 	for _, f := range valueFlags {
 		takes[f] = true
 	}
@@ -636,6 +636,8 @@ var resources = map[string]resource{
 	"tokens": {verbs: map[string]route{"list": {"GET", "/v1/tokens"}, "create": {"POST", "/v1/tokens"}, "delete": {"DELETE", "/v1/tokens/{id}"}}},
 	"deliveries": {needApp: true, verbs: map[string]route{"list": {"GET", "/v1/webhooks/{id}/deliveries"},
 		"create": {"POST", "/v1/webhooks/{id}/deliveries/{id2}/resend"}}},
+	// audit list reads the app's audit log; --instance reads the instance rows. audit purge is a server command.
+	"audit": {needApp: true, verbs: map[string]route{"list": {"GET", "/v1/audit"}}},
 }
 
 // resourceUsage lists the resource commands for the help text.
@@ -654,13 +656,20 @@ func resourceUsage(only ...string) []string {
 			verbs = append(verbs, v)
 		}
 		sort.Strings(verbs)
-		out = append(out, fmt.Sprintf("%s <%s> [id] [--data <json>|@file|-] [--app app] [--json] [--dry-run] [--yes]", n, strings.Join(verbs, "|")))
+		line := fmt.Sprintf("%s <%s> [id] [--data <json>|@file|-] [--query <k=v&...>] [--app app] [--json] [--dry-run] [--yes]", n, strings.Join(verbs, "|"))
+		if n == "audit" {
+			line = "audit list [--query action=...&target=...&actor=...&before=...] [--instance] [--app app] [--json] | audit purge --app <id> --before <date> (owner connection)"
+		}
+		out = append(out, line)
 	}
 	return out
 }
 
 func resourceCmd(name string) func(context.Context, []string) error {
 	return func(ctx context.Context, args []string) error {
+		if name == "audit" && len(args) > 0 && args[0] == "purge" {
+			return auditPurge(ctx, args[1:])
+		}
 		res := resources[name]
 		o, err := parseOpts(args)
 		if err != nil {
@@ -673,6 +682,9 @@ func resourceCmd(name string) func(context.Context, []string) error {
 		rt, ok := res.verbs[verb]
 		if name == "deliveries" && verb == "list" && o.bools["dead"] {
 			rt, ok = route{"GET", "/v1/admin/deliveries/dead"}, true
+		}
+		if name == "audit" && verb == "list" && o.bools["instance"] {
+			rt, ok, res.needApp = route{"GET", "/v1/admin/audit"}, true, false
 		}
 		if !ok {
 			return usageErr("parley %s has no %s", name, verb)
@@ -698,6 +710,12 @@ func resourceCmd(name string) func(context.Context, []string) error {
 		}
 		if len(ids) > 0 {
 			return usageErr("unexpected argument %q", ids[0])
+		}
+		if q, ok := o.flags["query"]; ok {
+			if _, err := url.ParseQuery(q); err != nil {
+				return usageErr("--query must be a URL query such as action=user.banned&limit=20")
+			}
+			path += "?" + q
 		}
 		b, err := o.body()
 		if err != nil {

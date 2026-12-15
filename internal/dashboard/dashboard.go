@@ -33,6 +33,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/alternayte/parley/internal/audit"
 	"github.com/alternayte/parley/internal/db"
 )
 
@@ -176,7 +177,11 @@ func Grant(ctx context.Context, d *db.DB, accountID uuid.UUID, appID *uuid.UUID,
 			INSERT INTO dashboard_roles (app_id, account_id, role, created_by) VALUES ($1, $2, $3, $4)
 			ON CONFLICT (coalesce(app_id, '00000000-0000-0000-0000-000000000000'::uuid), account_id)
 			DO UPDATE SET role = EXCLUDED.role`, appID, accountID, role, actor)
-		return err
+		if err != nil {
+			return err
+		}
+		return audit.Write(ctx, audit.Entry{AppID: appID, Actor: actor, Action: "dashboard_role.granted",
+			Target: "account:" + accountID.String(), Details: map[string]any{"role": role}})
 	}
 	if appID == nil {
 		return d.InInstance(ctx, run)
@@ -185,11 +190,14 @@ func Grant(ctx context.Context, d *db.DB, accountID uuid.UUID, appID *uuid.UUID,
 }
 
 // Revoke removes the role of an account in an app (appID nil = instance role).
-func Revoke(ctx context.Context, d *db.DB, accountID uuid.UUID, appID *uuid.UUID) error {
+func Revoke(ctx context.Context, d *db.DB, accountID uuid.UUID, appID *uuid.UUID, actor string) error {
 	run := func(ctx context.Context) error {
-		_, err := drel.MustFromContext(ctx).Exec(ctx,
+		n, err := drel.MustFromContext(ctx).Exec(ctx,
 			`DELETE FROM dashboard_roles WHERE account_id = $1 AND app_id IS NOT DISTINCT FROM $2`, accountID, appID)
-		return err
+		if err != nil || n == 0 {
+			return err
+		}
+		return audit.Write(ctx, audit.Entry{AppID: appID, Actor: actor, Action: "dashboard_role.revoked", Target: "account:" + accountID.String()})
 	}
 	if appID == nil {
 		return d.InInstance(ctx, run)

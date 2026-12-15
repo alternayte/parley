@@ -48,8 +48,8 @@ func App(ctx context.Context, appID uuid.UUID, actor, action, target string, det
 	return Write(ctx, Entry{AppID: &appID, Actor: actor, Action: action, Target: target, Details: details})
 }
 
-// Row is a stored audit row.
-type Row struct {
+// AuditRow is a stored audit row.
+type AuditRow struct {
 	ID        int64           `json:"id"`
 	At        time.Time       `json:"at"`
 	ActorKind string          `json:"actor_kind"`
@@ -61,31 +61,48 @@ type Row struct {
 
 // Filter selects audit rows.
 type Filter struct {
-	Action string
+	Action string // an action, or a prefix that ends with "." (for example "moderation.")
 	Target string
+	Actor  string // an actor kind ("dashboard") or kind and ID ("dashboard:admin@acme.test")
+	From   *time.Time
+	To     *time.Time
 	Before int64 // an ID cursor; 0 = newest
 	Limit  int
 }
 
-// List returns the audit rows of the app of the transaction, newest first.
-func List(ctx context.Context, f Filter) ([]Row, error) {
+// List returns the audit rows of the app of the transaction (or the instance rows in an instance transaction),
+// newest first.
+func List(ctx context.Context, f Filter) ([]AuditRow, error) {
 	if f.Limit <= 0 || f.Limit > 200 {
 		f.Limit = 50
 	}
+	kind, id, _ := strings.Cut(f.Actor, ":")
 	rows, err := drel.MustFromContext(ctx).Query(ctx, `SELECT id, at, actor_kind, actor_id, action, target, details FROM audit_log
-		WHERE ($1 = '' OR action = $1) AND ($2 = '' OR target = $2) AND ($3 = 0 OR id < $3)
-		ORDER BY id DESC LIMIT $4`, f.Action, f.Target, f.Before, f.Limit)
+		WHERE ($1 = '' OR action = $1 OR (right($1, 1) = '.' AND starts_with(action, $1))) AND ($2 = '' OR target = $2)
+		  AND ($3 = '' OR actor_kind = $3) AND ($4 = '' OR actor_id = $4)
+		  AND ($5::timestamptz IS NULL OR at >= $5) AND ($6::timestamptz IS NULL OR at < $6) AND ($7 = 0 OR id < $7)
+		ORDER BY id DESC LIMIT $8`, f.Action, f.Target, kind, id, f.From, f.To, f.Before, f.Limit)
 	if err != nil {
 		return nil, fmt.Errorf("list audit rows: %w", err)
 	}
 	defer rows.Close()
-	out := []Row{}
+	out := []AuditRow{}
 	for rows.Next() {
-		var r Row
+		var r AuditRow
 		if err := rows.Scan(&r.ID, &r.At, &r.ActorKind, &r.ActorID, &r.Action, &r.Target, &r.Details); err != nil {
 			return nil, fmt.Errorf("list audit rows: %w", err)
 		}
 		out = append(out, r)
 	}
 	return out, rows.Err()
+}
+
+// Purge deletes the audit rows of the app of the transaction that are older than before, and returns their count.
+// Only the owner role may delete audit rows (SI-16): `parley audit purge` runs it on the owner connection.
+func Purge(ctx context.Context, before time.Time) (int64, error) {
+	n, err := drel.MustFromContext(ctx).Exec(ctx, `DELETE FROM audit_log WHERE at < $1`, before)
+	if err != nil {
+		return 0, fmt.Errorf("purge audit rows: %w", err)
+	}
+	return n, nil
 }
