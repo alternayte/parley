@@ -2592,6 +2592,46 @@ export type UpsertUsersInBody = {
     users: Array<UserInput> | null;
 };
 
+export type UsageDay = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    app_id: string;
+    /**
+     * The UTC day, YYYY-MM-DD
+     */
+    day: string;
+    /**
+     * Monthly active users from the first day of the month to this day
+     */
+    mau: number;
+    /**
+     * Users whose first activity of the month was on this day
+     */
+    mau_new: number;
+    /**
+     * Messages sent on this day, system messages and replies included
+     */
+    messages: number;
+    /**
+     * The most open sockets at one time, sampled each minute
+     */
+    peak_connections: number;
+    /**
+     * Size of the app's uploads at the end of the day (now, for today)
+     */
+    storage_bytes: number;
+};
+
+export type UsageList = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    days: Array<UsageDay> | null;
+};
+
 export type User = {
     createdAt: string;
     email: string;
@@ -4216,6 +4256,38 @@ export type UpsertUsersInBodyWritable = {
     users: Array<UserInput> | null;
 };
 
+export type UsageDayWritable = {
+    app_id: string;
+    /**
+     * The UTC day, YYYY-MM-DD
+     */
+    day: string;
+    /**
+     * Monthly active users from the first day of the month to this day
+     */
+    mau: number;
+    /**
+     * Users whose first activity of the month was on this day
+     */
+    mau_new: number;
+    /**
+     * Messages sent on this day, system messages and replies included
+     */
+    messages: number;
+    /**
+     * The most open sockets at one time, sampled each minute
+     */
+    peak_connections: number;
+    /**
+     * Size of the app's uploads at the end of the day (now, for today)
+     */
+    storage_bytes: number;
+};
+
+export type UsageListWritable = {
+    days: Array<UsageDayWritable> | null;
+};
+
 export type UserListOutBodyWritable = {
     /**
      * The after value of the next page; left out on the last page
@@ -5600,6 +5672,36 @@ export type GetInstanceStatusResponses = {
 };
 
 export type GetInstanceStatusResponse = GetInstanceStatusResponses[keyof GetInstanceStatusResponses];
+
+export type GetInstanceUsageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Only this app
+         */
+        app_id?: string;
+    };
+    url: '/v1/admin/usage';
+};
+
+export type GetInstanceUsageErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetInstanceUsageError = GetInstanceUsageErrors[keyof GetInstanceUsageErrors];
+
+export type GetInstanceUsageResponses = {
+    /**
+     * One usage day per line
+     */
+    200: UsageDay;
+};
+
+export type GetInstanceUsageResponse = GetInstanceUsageResponses[keyof GetInstanceUsageResponses];
 
 export type ListAppsData = {
     body?: never;
@@ -9030,6 +9132,40 @@ export type GetUploadReportResponses = {
 };
 
 export type GetUploadReportResponse = GetUploadReportResponses[keyof GetUploadReportResponses];
+
+export type GetUsageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * The first UTC day, YYYY-MM-DD. Default: the first day of the current month.
+         */
+        from?: string;
+        /**
+         * The last UTC day, YYYY-MM-DD. Default: today.
+         */
+        to?: string;
+    };
+    url: '/v1/usage';
+};
+
+export type GetUsageErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetUsageError = GetUsageErrors[keyof GetUsageErrors];
+
+export type GetUsageResponses = {
+    /**
+     * OK
+     */
+    200: UsageList;
+};
+
+export type GetUsageResponse = GetUsageResponses[keyof GetUsageResponses];
 
 export type ListUsersData = {
     body?: never;

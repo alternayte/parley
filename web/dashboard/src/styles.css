@@ -609,3 +609,23 @@ table.audit code.details {
 table.queue td:last-child {
   min-width: 260px;
 }
+/* Usage: two headline figures, then the days with numbers aligned on the right. */
+dl.stats {
+  display: flex;
+  gap: 32px;
+  margin: 8px 0 16px;
+}
+dl.stats dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+dl.stats dd {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+table.usage td:not(:first-child),
+table.usage th:not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

@@ -446,5 +446,18 @@
   "audit.details": "Details",
   "audit.filter": "Filter",
   "audit.empty": "No audit rows match.",
-  "audit.more": "Older rows"
+  "audit.more": "Older rows",
+  "nav.usage": "Usage",
+  "usage.title": "Usage",
+  "usage.intro": "Use per UTC day. A user is active in a month when one of their tokens signs in. The worker updates today every 10 minutes.",
+  "usage.from": "From",
+  "usage.to": "To",
+  "usage.show": "Show",
+  "usage.empty": "No usage in this range.",
+  "usage.day": "Day (UTC)",
+  "usage.mau": "Monthly active users",
+  "usage.mauNew": "New this month",
+  "usage.peak": "Peak connections",
+  "usage.messages": "Messages",
+  "usage.storage": "Storage"
 }

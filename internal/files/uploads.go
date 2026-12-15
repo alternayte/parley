@@ -255,3 +255,12 @@ func ReplacedName(n int, original, mime string) string {
 	}
 	return fmt.Sprintf("attachment-%d%s", n, ext)
 }
+
+// StoredBytes is the size of every upload of an app.
+func StoredBytes(ctx context.Context, appID uuid.UUID) (int64, error) {
+	var n int64
+	if err := drel.MustFromContext(ctx).QueryRow(ctx, `SELECT coalesce(sum(size), 0) FROM uploads WHERE app_id = $1`, appID).Scan(&n); err != nil {
+		return 0, fmt.Errorf("count stored bytes: %w", err)
+	}
+	return n, nil
+}

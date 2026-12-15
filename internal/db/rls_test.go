@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/alternayte/drel"
 	"github.com/google/uuid"
@@ -30,6 +31,7 @@ import (
 	"github.com/alternayte/parley/internal/records"
 	"github.com/alternayte/parley/internal/records/export"
 	"github.com/alternayte/parley/internal/testkit"
+	"github.com/alternayte/parley/internal/usage"
 	"github.com/alternayte/parley/internal/users"
 )
 
@@ -193,6 +195,12 @@ func TestSCN_CORE_011_RowLevelSecurityIsolatesApps(t *testing.T) {
 				return err
 			}
 			if _, err := modrules.SaveBan(ctx, a.ID(), modrules.Ban{UserID: user, CreatedBy: "test"}); err != nil {
+				return err
+			}
+			if _, err := users.MarkActive(ctx, a.ID(), user, time.Now()); err != nil {
+				return err
+			}
+			if err := usage.Rollup(ctx, a.ID(), time.Now(), time.Now()); err != nil {
 				return err
 			}
 			if _, err := moderation.ReportUser(ctx, f.Keys, a.ID(), messages.Caller{Server: true}, string(user), "", "rls"); err != nil {

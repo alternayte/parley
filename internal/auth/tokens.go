@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -123,6 +124,40 @@ type Authenticator struct {
 	Apps *apps.Service
 	JWKS *JWKS
 	Now  func() time.Time
+
+	active activeCache
+}
+
+// activeCache remembers the users whose activity this node recorded in the current month, so that a user token
+// writes user_activity about once per user per month per node. It forgets everything when the month changes or when
+// it holds activeCacheMax users; a forgotten user costs one more insert that does nothing.
+type activeCache struct {
+	mu    sync.Mutex
+	month string
+	seen  map[string]struct{}
+}
+
+const activeCacheMax = 200_000
+
+// add reports whether key is new in the month.
+func (c *activeCache) add(month, key string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.month != month || len(c.seen) >= activeCacheMax {
+		c.month, c.seen = month, map[string]struct{}{}
+	}
+	if _, ok := c.seen[key]; ok {
+		return false
+	}
+	c.seen[key] = struct{}{}
+	return true
+}
+
+// forget removes key after a failed write, so the next request tries again.
+func (c *activeCache) forget(key string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.seen, key)
 }
 
 func (a *Authenticator) now() time.Time {
@@ -186,6 +221,14 @@ func (a *Authenticator) Authenticate(ctx context.Context, apiKey, token string) 
 		}
 		p.UserID = c.UserID
 		p.User = u
+		now := a.now().UTC()
+		key := appID.String() + "/" + string(c.UserID)
+		if a.active.add(now.Format("2006-01"), key) {
+			if _, err := users.MarkActive(ctx, appID, c.UserID, now); err != nil {
+				a.active.forget(key)
+				return err
+			}
+		}
 		return nil
 	})
 	if err != nil {

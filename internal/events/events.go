@@ -157,3 +157,16 @@ func MatchAny(filter []string, k Kind) bool {
 	}
 	return false
 }
+
+// CountDay counts the events of one kind of an app with created_at on day (UTC). It reads the day's partition only.
+func CountDay(ctx context.Context, appID uuid.UUID, kind Kind, day time.Time) (int64, error) {
+	start := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, time.UTC)
+	var n int64
+	err := drel.MustFromContext(ctx).QueryRow(ctx, `SELECT count(*) FROM event_log
+		WHERE app_id = $1 AND kind = $2 AND created_at >= $3 AND created_at < $3 + interval '1 day'`,
+		appID, string(kind), start).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("count events: %w", err)
+	}
+	return n, nil
+}

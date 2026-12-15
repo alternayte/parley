@@ -3095,6 +3095,38 @@ type UpsertUsersInBody struct {
 	Users  *[]UserInput `json:"users"`
 }
 
+// UsageDay defines model for UsageDay.
+type UsageDay struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string            `json:"$schema,omitempty"`
+	AppId  openapi_types.UUID `json:"app_id"`
+
+	// Day The UTC day, YYYY-MM-DD
+	Day openapi_types.Date `json:"day"`
+
+	// Mau Monthly active users from the first day of the month to this day
+	Mau int64 `json:"mau"`
+
+	// MauNew Users whose first activity of the month was on this day
+	MauNew int64 `json:"mau_new"`
+
+	// Messages Messages sent on this day, system messages and replies included
+	Messages int64 `json:"messages"`
+
+	// PeakConnections The most open sockets at one time, sampled each minute
+	PeakConnections int64 `json:"peak_connections"`
+
+	// StorageBytes Size of the app's uploads at the end of the day (now, for today)
+	StorageBytes int64 `json:"storage_bytes"`
+}
+
+// UsageList defines model for UsageList.
+type UsageList struct {
+	// Schema A URL to the JSON Schema for this object.
+	Schema *string     `json:"$schema,omitempty"`
+	Days   *[]UsageDay `json:"days"`
+}
+
 // User defines model for User.
 type User struct {
 	CreatedAt     time.Time `json:"createdAt"`
@@ -3488,6 +3520,12 @@ type ListInstanceAuditLogParams struct {
 // UpdateInstanceSettingsJSONBody defines parameters for UpdateInstanceSettings.
 type UpdateInstanceSettingsJSONBody map[string]interface{}
 
+// GetInstanceUsageParams defines parameters for GetInstanceUsage.
+type GetInstanceUsageParams struct {
+	// AppId Only this app
+	AppId *openapi_types.UUID `form:"app_id,omitempty" json:"app_id,omitempty"`
+}
+
 // UpdateAppSettingsJSONBody defines parameters for UpdateAppSettings.
 type UpdateAppSettingsJSONBody map[string]interface{}
 
@@ -3694,6 +3732,15 @@ type SearchMessagesParams struct {
 	To     *time.Time `form:"to,omitempty" json:"to,omitempty"`
 	Limit  *int64     `form:"limit,omitempty" json:"limit,omitempty"`
 	Cursor *string    `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// GetUsageParams defines parameters for GetUsage.
+type GetUsageParams struct {
+	// From The first UTC day, YYYY-MM-DD. Default: the first day of the current month.
+	From *openapi_types.Date `form:"from,omitempty" json:"from,omitempty"`
+
+	// To The last UTC day, YYYY-MM-DD. Default: today.
+	To *openapi_types.Date `form:"to,omitempty" json:"to,omitempty"`
 }
 
 // ListUsersParams defines parameters for ListUsers.
@@ -4206,6 +4253,9 @@ type ClientInterface interface {
 	// GetInstanceStatus request
 	GetInstanceStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetInstanceUsage request
+	GetInstanceUsage(ctx context.Context, params *GetInstanceUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListApps request
 	ListApps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -4676,6 +4726,9 @@ type ClientInterface interface {
 
 	// GetUploadReport request
 	GetUploadReport(ctx context.Context, uploadId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetUsage request
+	GetUsage(ctx context.Context, params *GetUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListUsers request
 	ListUsers(ctx context.Context, params *ListUsersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5477,6 +5530,18 @@ func (c *Client) UpdateInstanceSettings(ctx context.Context, body UpdateInstance
 
 func (c *Client) GetInstanceStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetInstanceStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetInstanceUsage(ctx context.Context, params *GetInstanceUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetInstanceUsageRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -7575,6 +7640,18 @@ func (c *Client) GetUploadReport(ctx context.Context, uploadId openapi_types.UUI
 	return c.Client.Do(req)
 }
 
+func (c *Client) GetUsage(ctx context.Context, params *GetUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUsageRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) ListUsers(ctx context.Context, params *ListUsersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListUsersRequest(c.Server, params)
 	if err != nil {
@@ -9358,6 +9435,55 @@ func NewGetInstanceStatusRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetInstanceUsageRequest generates requests for GetInstanceUsage
+func NewGetInstanceUsageRequest(server string, params *GetInstanceUsageParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/admin/usage")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.AppId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "app_id", runtime.ParamLocationQuery, *params.AppId); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
 	}
 
 	req, err := http.NewRequest("GET", queryURL.String(), nil)
@@ -15164,6 +15290,71 @@ func NewGetUploadReportRequest(server string, uploadId openapi_types.UUID) (*htt
 	return req, nil
 }
 
+// NewGetUsageRequest generates requests for GetUsage
+func NewGetUsageRequest(server string, params *GetUsageParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/usage")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.From != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "from", runtime.ParamLocationQuery, *params.From); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.To != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", false, "to", runtime.ParamLocationQuery, *params.To); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListUsersRequest generates requests for ListUsers
 func NewListUsersRequest(server string, params *ListUsersParams) (*http.Request, error) {
 	var err error
@@ -16281,6 +16472,9 @@ type ClientWithResponsesInterface interface {
 	// GetInstanceStatusWithResponse request
 	GetInstanceStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInstanceStatusResponse, error)
 
+	// GetInstanceUsageWithResponse request
+	GetInstanceUsageWithResponse(ctx context.Context, params *GetInstanceUsageParams, reqEditors ...RequestEditorFn) (*GetInstanceUsageResponse, error)
+
 	// ListAppsWithResponse request
 	ListAppsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListAppsResponse, error)
 
@@ -16751,6 +16945,9 @@ type ClientWithResponsesInterface interface {
 
 	// GetUploadReportWithResponse request
 	GetUploadReportWithResponse(ctx context.Context, uploadId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetUploadReportResponse, error)
+
+	// GetUsageWithResponse request
+	GetUsageWithResponse(ctx context.Context, params *GetUsageParams, reqEditors ...RequestEditorFn) (*GetUsageResponse, error)
 
 	// ListUsersWithResponse request
 	ListUsersWithResponse(ctx context.Context, params *ListUsersParams, reqEditors ...RequestEditorFn) (*ListUsersResponse, error)
@@ -17741,6 +17938,28 @@ func (r GetInstanceStatusResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r GetInstanceStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetInstanceUsageResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r GetInstanceUsageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetInstanceUsageResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -20547,6 +20766,29 @@ func (r GetUploadReportResponse) StatusCode() int {
 	return 0
 }
 
+type GetUsageResponse struct {
+	Body                          []byte
+	HTTPResponse                  *http.Response
+	JSON200                       *UsageList
+	ApplicationproblemJSONDefault *Problem
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUsageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUsageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type ListUsersResponse struct {
 	Body                          []byte
 	HTTPResponse                  *http.Response
@@ -21552,6 +21794,15 @@ func (c *ClientWithResponses) GetInstanceStatusWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseGetInstanceStatusResponse(rsp)
+}
+
+// GetInstanceUsageWithResponse request returning *GetInstanceUsageResponse
+func (c *ClientWithResponses) GetInstanceUsageWithResponse(ctx context.Context, params *GetInstanceUsageParams, reqEditors ...RequestEditorFn) (*GetInstanceUsageResponse, error) {
+	rsp, err := c.GetInstanceUsage(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetInstanceUsageResponse(rsp)
 }
 
 // ListAppsWithResponse request returning *ListAppsResponse
@@ -23067,6 +23318,15 @@ func (c *ClientWithResponses) GetUploadReportWithResponse(ctx context.Context, u
 		return nil, err
 	}
 	return ParseGetUploadReportResponse(rsp)
+}
+
+// GetUsageWithResponse request returning *GetUsageResponse
+func (c *ClientWithResponses) GetUsageWithResponse(ctx context.Context, params *GetUsageParams, reqEditors ...RequestEditorFn) (*GetUsageResponse, error) {
+	rsp, err := c.GetUsage(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUsageResponse(rsp)
 }
 
 // ListUsersWithResponse request returning *ListUsersResponse
@@ -24857,6 +25117,32 @@ func ParseGetInstanceStatusResponse(rsp *http.Response) (*GetInstanceStatusRespo
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetInstanceUsageResponse parses an HTTP response from a GetInstanceUsageWithResponse call
+func ParseGetInstanceUsageResponse(rsp *http.Response) (*GetInstanceUsageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetInstanceUsageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Problem
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -28693,6 +28979,39 @@ func ParseGetUploadReportResponse(rsp *http.Response) (*GetUploadReportResponse,
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest UploadReport
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetUsageResponse parses an HTTP response from a GetUsageWithResponse call
+func ParseGetUsageResponse(rsp *http.Response) (*GetUsageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUsageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UsageList
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

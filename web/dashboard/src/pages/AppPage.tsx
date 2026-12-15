@@ -23,6 +23,7 @@ import { t } from "../copy";
 import { CopyValue, ErrorText, Link, useAction } from "../ui";
 import { ChannelsPage } from "./Channels";
 import { AuditPage } from "./Audit";
+import { UsagePage } from "./Usage";
 import { HooksPage } from "./Hooks";
 import { ModerationPage } from "./Moderation";
 import { NotifyPage } from "./Notify";
@@ -353,7 +354,12 @@ export function AppPage({ id, account, section, sub }: { id: string; account: Ac
           { to: `${base}/users`, label: t("nav.users"), on: section === "users" },
         ]
       : []),
-    ...(auditor ? [{ to: `${base}/audit`, label: t("nav.audit"), on: section === "audit" }] : []),
+    ...(auditor
+      ? [
+          { to: `${base}/audit`, label: t("nav.audit"), on: section === "audit" },
+          { to: `${base}/usage`, label: t("nav.usage"), on: section === "usage" },
+        ]
+      : []),
     ...(admin
       ? [
           { to: `${base}/webhooks`, label: t("nav.webhooks"), on: section === "webhooks" },
@@ -377,6 +383,8 @@ export function AppPage({ id, account, section, sub }: { id: string; account: Ac
       <UsersPage app={app} admin={admin} />
     ) : section === "audit" && auditor ? (
       <AuditPage app={app} />
+    ) : section === "usage" && auditor ? (
+      <UsagePage app={app} />
     ) : section === "webhooks" && admin ? (
       <WebhooksPage app={app} />
     ) : section === "hooks" && admin ? (

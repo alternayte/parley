@@ -1,0 +1,58 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "A URL to the JSON Schema for this object.",
+      "examples": [
+        "https://example.com/v1/schemas/UsageDay.json"
+      ],
+      "format": "uri",
+      "readOnly": true,
+      "type": "string"
+    },
+    "app_id": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "day": {
+      "description": "The UTC day, YYYY-MM-DD",
+      "format": "date",
+      "type": "string"
+    },
+    "mau": {
+      "description": "Monthly active users from the first day of the month to this day",
+      "format": "int64",
+      "type": "integer"
+    },
+    "mau_new": {
+      "description": "Users whose first activity of the month was on this day",
+      "format": "int64",
+      "type": "integer"
+    },
+    "messages": {
+      "description": "Messages sent on this day, system messages and replies included",
+      "format": "int64",
+      "type": "integer"
+    },
+    "peak_connections": {
+      "description": "The most open sockets at one time, sampled each minute",
+      "format": "int64",
+      "type": "integer"
+    },
+    "storage_bytes": {
+      "description": "Size of the app's uploads at the end of the day (now, for today)",
+      "format": "int64",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "app_id",
+    "day",
+    "mau_new",
+    "mau",
+    "peak_connections",
+    "messages",
+    "storage_bytes"
+  ],
+  "type": "object"
+}

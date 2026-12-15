@@ -638,6 +638,8 @@ var resources = map[string]resource{
 		"create": {"POST", "/v1/webhooks/{id}/deliveries/{id2}/resend"}}},
 	// audit list reads the app's audit log; --instance reads the instance rows. audit purge is a server command.
 	"audit": {needApp: true, verbs: map[string]route{"list": {"GET", "/v1/audit"}}},
+	// usage list reads the app's usage per day; --instance prints every app as NDJSON.
+	"usage": {needApp: true, verbs: map[string]route{"list": {"GET", "/v1/usage"}}},
 }
 
 // resourceUsage lists the resource commands for the help text.
@@ -657,6 +659,9 @@ func resourceUsage(only ...string) []string {
 		}
 		sort.Strings(verbs)
 		line := fmt.Sprintf("%s <%s> [id] [--data <json>|@file|-] [--query <k=v&...>] [--app app] [--json] [--dry-run] [--yes]", n, strings.Join(verbs, "|"))
+		if n == "usage" {
+			line = "usage list [--query from=YYYY-MM-DD&to=YYYY-MM-DD] [--instance (NDJSON of every app)] [--app app] [--json]"
+		}
 		if n == "audit" {
 			line = "audit list [--query action=...&target=...&actor=...&before=...] [--instance] [--app app] [--json] | audit purge --app <id> --before <date> (owner connection)"
 		}
@@ -685,6 +690,9 @@ func resourceCmd(name string) func(context.Context, []string) error {
 		}
 		if name == "audit" && verb == "list" && o.bools["instance"] {
 			rt, ok, res.needApp = route{"GET", "/v1/admin/audit"}, true, false
+		}
+		if name == "usage" && verb == "list" && o.bools["instance"] {
+			rt, ok, res.needApp = route{"GET", "/v1/admin/usage"}, true, false
 		}
 		if !ok {
 			return usageErr("parley %s has no %s", name, verb)

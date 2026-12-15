@@ -97,6 +97,16 @@ test("SCN-AGT-003 the remote CLI logs in with a token and has JSON output, dry r
   expect(page.rows.length).toBeGreaterThan(0);
   expect(page.rows.every((r) => r.action === "token.create")).toBe(true);
   expect(remote(config, ["audit", "list", "--context", "reader"]).code).toBe(5);
+
+  // parley usage list reads the app's usage per day; --instance prints NDJSON of every app.
+  const used = remote(config, ["usage", "list", "--context", "ops", "--json"]);
+  expect(used.code, used.err).toBe(0);
+  expect(Array.isArray((JSON.parse(used.out) as { days: unknown[] }).days)).toBe(true);
+  const all = remote(config, ["usage", "list", "--context", "ops", "--instance"]);
+  expect(all.code, all.err).toBe(0);
+  for (const line of all.out.split("\n").filter((l) => l.trim() !== "")) {
+    expect((JSON.parse(line) as { app_id: string }).app_id).toMatch(/^[0-9a-f-]{36}$/);
+  }
 });
 
 test("SCN-AGT-004 parley.yaml: plan lists the creates, apply is idempotent, export round-trips, a lowering is refused", async () => {
@@ -213,6 +223,7 @@ const mcpTools = [
   "plan_config",
   "preview_policy",
   "search_api",
+  "usage",
   "validate_policy",
 ];
 
@@ -282,6 +293,10 @@ test("SCN-AGT-005 MCP: search and call the API, preview a policy view with an au
   const viewRows = await tool(auditToken, "audit_query", { action: "channel.view_as", actor: "token" });
   expect(viewRows.isError ?? false, viewRows.text).toBe(false);
   expect(viewRows.text).toContain('"target": "review:m1"');
+
+  const used = await tool(write, "usage", {});
+  expect(used.isError ?? false, used.text).toBe(false);
+  expect(used.text).toContain('"days"');
 
   const plan = await tool(write, "apply_config", { config: { channel_types: [{ name: "support" }] } });
   expect(plan.isError ?? false, plan.text).toBe(false);

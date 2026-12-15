@@ -14,6 +14,7 @@ import (
 	"github.com/alternayte/parley/internal/notifications"
 	"github.com/alternayte/parley/internal/privacy"
 	"github.com/alternayte/parley/internal/records/export"
+	"github.com/alternayte/parley/internal/usage"
 )
 
 // jobLock keys of the periodic jobs (each runs on one node at a time).
@@ -29,6 +30,8 @@ const (
 	jobDeliveries int64 = 7283420009
 	jobNotifyTTL  int64 = 7283420010
 	jobDigests    int64 = 7283420011
+	jobUsage      int64 = 7283420012
+	jobUsagePeak  int64 = 7283420013
 )
 
 // runJobs runs the periodic jobs of the worker role: an advisory lock keeps two nodes from running a job at the same
@@ -110,6 +113,19 @@ func runJobs(ctx context.Context, s *Server) error {
 					return err
 				}
 			}
+		})
+		s.appJob(ctx, jobUsagePeak, time.Minute, "usage_peak", func(ctx context.Context, app uuid.UUID) error {
+			return s.DB.InApp(ctx, app, func(ctx context.Context) error { return usage.SamplePeak(ctx, app, time.Now()) })
+		})
+		// Yesterday too, so a day closes with the counts of its last minutes.
+		s.appJob(ctx, jobUsage, 10*time.Minute, "usage", func(ctx context.Context, app uuid.UUID) error {
+			now := time.Now()
+			return s.DB.InApp(ctx, app, func(ctx context.Context) error {
+				if err := usage.Rollup(ctx, app, now.AddDate(0, 0, -1), now); err != nil {
+					return err
+				}
+				return usage.Rollup(ctx, app, now, now)
+			})
 		})
 		s.appJob(ctx, jobDigests, time.Minute, "email_digests", func(ctx context.Context, app uuid.UUID) error {
 			_, err := s.SendDigests(ctx, app)

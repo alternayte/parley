@@ -48,7 +48,7 @@ func HeldUsers(ctx context.Context, appID uuid.UUID, list []ids.UserID) (map[ids
 }
 
 // Remove deletes a user's profile, devices, blocks, mutes, contacts and presence rows in both directions (§16 hard
-// delete).
+// delete). Activity rows keep counting the months in which the user was active, under a random tombstone ID each.
 func Remove(ctx context.Context, appID uuid.UUID, id ids.UserID) error {
 	tx := drel.MustFromContext(ctx)
 	for _, q := range []string{
@@ -57,6 +57,7 @@ func Remove(ctx context.Context, appID uuid.UUID, id ids.UserID) error {
 		`DELETE FROM user_contacts WHERE app_id = $1 AND (user_id = $2 OR contact_id = $2)`,
 		`DELETE FROM presence WHERE app_id = $1 AND user_id = $2`,
 		`DELETE FROM devices WHERE app_id = $1 AND user_id = $2`,
+		`UPDATE user_activity SET user_id = 'x_' || replace(gen_random_uuid()::text, '-', '') WHERE app_id = $1 AND user_id = $2`,
 		`DELETE FROM users WHERE app_id = $1 AND id = $2`,
 	} {
 		if _, err := tx.Exec(ctx, q, appID, string(id)); err != nil {
@@ -67,7 +68,7 @@ func Remove(ctx context.Context, appID uuid.UUID, id ids.UserID) error {
 }
 
 // Anonymize replaces a user by a tombstone user "Deleted user" with the ID tombstone, in the profile, blocks,
-// mutes, contacts and presence (§16 anonymize). The user's devices are deleted: a deleted user gets no push.
+// mutes, contacts, presence and activity (§16 anonymize). The user's devices are deleted: a deleted user gets no push.
 func Anonymize(ctx context.Context, appID uuid.UUID, id, tombstone ids.UserID) error {
 	tx := drel.MustFromContext(ctx)
 	if _, err := tx.Exec(ctx, `INSERT INTO users (app_id, id, name, image, role, custom, email, locale, invisible, legal_hold, deleted_at)
@@ -86,6 +87,7 @@ func Anonymize(ctx context.Context, appID uuid.UUID, id, tombstone ids.UserID) e
 		`UPDATE user_contacts SET user_id = $3 WHERE app_id = $1 AND user_id = $2`,
 		`UPDATE user_contacts SET contact_id = $3 WHERE app_id = $1 AND contact_id = $2`,
 		`UPDATE presence SET user_id = $3 WHERE app_id = $1 AND user_id = $2`,
+		`UPDATE user_activity SET user_id = $3 WHERE app_id = $1 AND user_id = $2`,
 	} {
 		if _, err := tx.Exec(ctx, q, appID, string(id), string(tombstone)); err != nil {
 			return fmt.Errorf("anonymize user: %w", err)

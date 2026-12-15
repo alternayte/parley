@@ -4,6 +4,7 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -69,12 +70,13 @@ func (t *Tools) Server() *sdk.Server {
 	sdk.AddTool(s, &sdk.Tool{Name: "preview_policy", Description: "Render a channel and its history as one member sees it; the view is audited."}, t.previewPolicy)
 	sdk.AddTool(s, &sdk.Tool{Name: "deliveries", Description: "List the deliveries of a webhook, or the dead deliveries of the instance; resend one with confirm."}, t.deliveries)
 	sdk.AddTool(s, &sdk.Tool{Name: "doctor", Description: "Report the version, migrations and the health of every dependency of the instance."}, t.doctor)
+	sdk.AddTool(s, &sdk.Tool{Name: "usage", Description: "Read usage per UTC day: monthly active users, peak connections, messages and stored bytes, for an app or for every app."}, t.usage)
 	sdk.AddTool(s, &sdk.Tool{Name: "audit_query", Description: "List audit rows of an app (or of the instance), newest first, filtered by action, target, actor and time."}, t.auditQuery)
 	return s
 }
 
 // ToolNames lists the tools in order, for the stdio and HTTP checks.
-var ToolNames = []string{"apply_config", "audit_query", "call_api", "deliveries", "doctor", "plan_config", "preview_policy", "search_api", "validate_policy"}
+var ToolNames = []string{"apply_config", "audit_query", "call_api", "deliveries", "doctor", "plan_config", "preview_policy", "search_api", "usage", "validate_policy"}
 
 func text(v any) *sdk.CallToolResult {
 	b, _ := json.MarshalIndent(v, "", "  ")
@@ -455,6 +457,47 @@ func (t *Tools) doctor(ctx context.Context, _ *sdk.CallToolRequest, _ struct{}) 
 	status, raw, err := t.Do(ctx, http.MethodGet, "/v1/admin/status", "", nil)
 	if err != nil {
 		return failure(err.Error()), nil, nil
+	}
+	return answer(status, raw), nil, nil
+}
+
+type usageIn struct {
+	App      string `json:"app,omitempty" jsonschema:"the app; with instance set, leave it out"`
+	Instance bool   `json:"instance,omitempty" jsonschema:"read every app (needs an instance admin token)"`
+	From     string `json:"from,omitempty" jsonschema:"the first UTC day, YYYY-MM-DD; default the first day of this month"`
+	To       string `json:"to,omitempty" jsonschema:"the last UTC day, YYYY-MM-DD; default today"`
+}
+
+func (t *Tools) usage(ctx context.Context, _ *sdk.CallToolRequest, in usageIn) (*sdk.CallToolResult, any, error) {
+	q := url.Values{}
+	for k, v := range map[string]string{"from": in.From, "to": in.To} {
+		if v != "" {
+			q.Set(k, v)
+		}
+	}
+	path, key := "/v1/admin/usage", ""
+	if !in.Instance {
+		var err error
+		if key, err = t.appKey(ctx, in.App); err != nil {
+			return failure(err.Error()), nil, nil
+		}
+		path = "/v1/usage"
+	}
+	if len(q) > 0 {
+		path += "?" + q.Encode()
+	}
+	status, raw, err := t.Do(ctx, http.MethodGet, path, key, nil)
+	if err != nil {
+		return failure(err.Error()), nil, nil
+	}
+	if in.Instance && status == http.StatusOK {
+		days := []json.RawMessage{}
+		for _, line := range bytes.Split(bytes.TrimSpace(raw), []byte("\n")) {
+			if len(line) > 0 {
+				days = append(days, line)
+			}
+		}
+		return text(map[string]any{"status": status, "body": map[string]any{"days": days}}), nil, nil
 	}
 	return answer(status, raw), nil, nil
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/alternayte/drel"
 	"github.com/google/uuid"
@@ -200,4 +201,41 @@ func Connected(ctx context.Context, appID uuid.UUID, list []ids.UserID) (map[ids
 		out[ids.UserID(u)] = true
 	}
 	return out, rows.Err()
+}
+
+// MarkActive records that a user was active in the month of at (§5 user_activity). It reports whether this is the
+// user's first activity in that month. The caller keeps a cache, so this runs about once per user per month per node.
+func MarkActive(ctx context.Context, appID uuid.UUID, user ids.UserID, at time.Time) (bool, error) {
+	at = at.UTC()
+	month := time.Date(at.Year(), at.Month(), 1, 0, 0, 0, 0, time.UTC)
+	n, err := drel.MustFromContext(ctx).Exec(ctx, `INSERT INTO user_activity (app_id, user_id, month, first_at)
+		VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`, appID, string(user), month, at)
+	if err != nil {
+		return false, fmt.Errorf("mark activity: %w", err)
+	}
+	return n > 0, nil
+}
+
+// NewActive counts the users whose first activity of the month falls on day (UTC).
+func NewActive(ctx context.Context, appID uuid.UUID, day time.Time) (int, error) {
+	start := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, time.UTC)
+	var n int
+	err := drel.MustFromContext(ctx).QueryRow(ctx, `SELECT count(*) FROM user_activity
+		WHERE app_id = $1 AND month = date_trunc('month', $2::timestamptz AT TIME ZONE 'UTC')::date
+		  AND first_at >= $2 AND first_at < $2 + interval '1 day'`, appID, start).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("count active users: %w", err)
+	}
+	return n, nil
+}
+
+// Connections counts the open sockets of an app on live nodes.
+func Connections(ctx context.Context, appID uuid.UUID) (int, error) {
+	var n int
+	err := drel.MustFromContext(ctx).QueryRow(ctx, `SELECT coalesce(sum(p.sockets), 0) FROM presence p JOIN nodes n ON n.id = p.node_id
+		WHERE p.app_id = $1 AND n.heartbeat_at > now() - interval '15 seconds'`, appID).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("count connections: %w", err)
+	}
+	return n, nil
 }
