@@ -38,6 +38,7 @@ import (
 	"github.com/alternayte/parley/internal/outbound"
 	"github.com/alternayte/parley/internal/records"
 	"github.com/alternayte/parley/internal/records/export"
+	"github.com/alternayte/parley/internal/tokens"
 )
 
 type command struct {
@@ -58,7 +59,7 @@ var commands = []command{
 	{"upgrade", "upgrade check [--feed url|path|-] [--current version] [--json]: list the newer releases, their migrations and breaking changes", upgradeCmd},
 	{"dispatch", "dispatch reset: set every dispatcher cursor to now after a restore or a moved cluster (owner connection)", dispatchCmd},
 	{"secrets", "secrets rotate-master --new-key <base64> | --new-key-file <path>: re-wrap all data keys", secrets},
-	{"token", "token user <app_id> <user_id> [--ttl 1h] | token server <app_id>: print a token for tests", token},
+	{"token", "token user <app_id> <user_id> [--ttl 1h] | token server <app_id>: print a token for tests | token access --name <name> --scopes read,write,... [--app <id>] [--kind agent] [--days 90]: print a new access token for the remote CLI", token},
 	{"login", "login <url> [--token <pk_...> | --token-file <path> | --token -] [--context name] [--app app]: sign in the remote CLI (without a token: approve a code in the dashboard)", login},
 	{"logout", "logout [--context name]: forget a login", logout},
 	{"context", "context [list] | use <name> [--app app]: the instances that the CLI knows", contextCmd},
@@ -790,8 +791,11 @@ func secrets(ctx context.Context, args []string) error {
 }
 
 func token(ctx context.Context, args []string) error {
+	if len(args) >= 1 && args[0] == "access" {
+		return accessToken(ctx, args[1:])
+	}
 	if len(args) < 2 || (args[0] != "user" && args[0] != "server") {
-		return errors.New("use token user <app_id> <user_id> [--ttl 1h] or token server <app_id>")
+		return errors.New("use token user <app_id> <user_id> [--ttl 1h], token server <app_id> or token access --name <name> --scopes <list>")
 	}
 	_, d, svc, err := open(ctx)
 	if err != nil {
@@ -836,6 +840,51 @@ func token(ctx context.Context, args []string) error {
 		return err
 	}
 	fmt.Println(tok)
+	return nil
+}
+
+// accessToken creates an access token (pk_) on the node, for the first login of the remote CLI without the dashboard.
+// Whoever can run commands with the node environment already has the database, so this grants nothing new. The audit
+// log records it with the actor cli.
+func accessToken(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("token access", flag.ContinueOnError)
+	name := fs.String("name", "", "the token name")
+	scopes := fs.String("scopes", "", "comma-separated: read, write, admin, records, audit")
+	appArg := fs.String("app", "", "the app ID of an app token; leave out for an instance token")
+	kind := fs.String("kind", "agent", "person, agent or ci")
+	days := fs.Int("days", 90, "days until the token expires (1 to 365)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *name == "" || *scopes == "" {
+		return errors.New("usage: parley token access --name <name> --scopes read,write,... [--app <id>] [--kind agent] [--days 90]")
+	}
+	_, d, _, err := open(ctx)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	in := tokens.Input{Name: *name, Kind: *kind, Scopes: strings.Split(*scopes, ","), TTL: time.Duration(*days) * 24 * time.Hour}
+	var secret string
+	run := func(ctx context.Context) error {
+		_, s, err := tokens.Create(ctx, in, "cli", time.Now())
+		secret = s
+		return err
+	}
+	if *appArg != "" {
+		id, err := uuid.Parse(*appArg)
+		if err != nil {
+			return errors.New("--app is not an app ID")
+		}
+		in.AppID = &id
+		err = d.InApp(ctx, id, run)
+	} else {
+		err = d.InInstance(ctx, run)
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Println(secret)
 	return nil
 }
 
