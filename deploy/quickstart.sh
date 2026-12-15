@@ -4,11 +4,13 @@
 #
 #   sh quickstart.sh            (node 1 on http://localhost:8080)
 #   PARLEY_URL=http://localhost:18080 COMPOSE_PROJECT_NAME=other sh quickstart.sh
+#   PARLEY_URL=http://localhost:8080 PARLEY_CLI="kubectl exec -i deploy/parley -c parley -- parley" sh quickstart.sh
 set -eu
 cd "$(dirname "$0")"
 base="${PARLEY_URL:-http://localhost:8080}"
 
-parley() { docker compose exec -T parley sh /etc/parley/env.sh "$@"; }
+# PARLEY_CLI runs the parley command next to a node. The default is the node of this Compose stack.
+parley() { ${PARLEY_CLI:-docker compose exec -T parley sh /etc/parley/env.sh} "$@"; }
 field() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p"; }
 call() { # method path token [body]
   curl -fsS -X "$1" "$base$2" -H "Parley-Api-Key: $key" -H "Authorization: Bearer $3" -H "Content-Type: application/json" ${4:+-d "$4"}

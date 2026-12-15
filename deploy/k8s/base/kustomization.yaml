@@ -1,0 +1,39 @@
+# Parley on Kubernetes: the parley nodes, QueueBox and the migrate job. PostgreSQL and the object store are external.
+#
+# Before you apply this base:
+#   1. A database admin runs deploy/sql/roles.sql once on the PostgreSQL database.
+#   2. Create the Secrets `parley`, `parley-owner` and `queuebox` (keys below and in the Kubernetes quickstart).
+#   3. Set PARLEY_PUBLIC_URL and PARLEY_STORAGE in an overlay (patch the ConfigMap `parley`).
+#
+# Secret `parley` (the nodes): PARLEY_DATABASE_URL (parley_app), PARLEY_MASTER_KEY, PARLEY_ANCHOR_KEY,
+#   PARLEY_DELIVER_TOKEN, PARLEY_QUEUEBOX_ADMIN_TOKEN, and AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY for S3.
+# Secret `parley-owner` (only the migrate job): PARLEY_OWNER_DATABASE_URL (parley_owner), PARLEY_MASTER_KEY.
+# Secret `queuebox`: QUEUEBOX_DATABASE_URL (jdbc:postgresql://<host>:5432/<db>?currentSchema=queuebox),
+#   QUEUEBOX_DATABASE_USERNAME (queuebox), QUEUEBOX_DATABASE_PASSWORD, QB_ADMIN_TOKEN, PARLEY_DELIVER_TOKEN,
+#   PARLEY_INGEST_TOKEN. QB_ADMIN_TOKEN equals PARLEY_QUEUEBOX_ADMIN_TOKEN, and both PARLEY_DELIVER_TOKEN values are equal.
+#
+# Start order: QueueBox migrates schema queuebox; the job `parley-migrate` retries until it can run; the parley pods wait
+# in their init container until the migrations are applied. Expose only port `http` of the Service `parley`.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: parley
+resources:
+  - parley.yaml
+  - queuebox.yaml
+  - migrate.yaml
+configMapGenerator:
+  - name: parley
+    literals:
+      - PARLEY_PUBLIC_URL=http://localhost:8080
+      # Several nodes share uploads only through S3: s3://bucket/prefix, with PARLEY_S3_ENDPOINT for an S3-compatible store.
+      - PARLEY_STORAGE=s3://parley/uploads
+      - PARLEY_S3_ENDPOINT=
+      - AWS_REGION=us-east-1
+      - PARLEY_QUEUEBOX_URL=http://queuebox:9090
+      - PARLEY_DISPATCH_PARTITIONS=8
+      - PARLEY_ROLE=all
+  - name: queuebox
+    files:
+      - queuebox.yml

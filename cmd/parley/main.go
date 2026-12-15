@@ -49,7 +49,7 @@ var commands = []command{
 	{"serve", "serve [--role api|worker|all]: run the server", serve},
 	{"migrate", "migrate: apply migrations with the owner connection (PARLEY_OWNER_DATABASE_URL)", migrate},
 	{"openapi", "openapi [--out dir]: write the OpenAPI document and JSON Schemas, with no database", openapi},
-	{"doctor", "doctor [--json]: run every check of the instance and print pass or fail with a reason", doctor},
+	{"doctor", "doctor [--json] [--check name,...]: run every check of the instance and print pass or fail with a reason", doctor},
 	{"admin", "admin create-user <email> | reset-password <email> | grant <email> <role> [--app <id>] | revoke <email> [--app <id>] | setup-link <email>: dashboard accounts", admin},
 	{"app", "app create <name> | list | rotate-secret <id>: apps", appCmd},
 	{"record", "record verify <cid> --app <id> | verify --export <dir> [--public-key <base64>] | public-key: check record chains", recordCmd},
@@ -196,6 +196,30 @@ func migrate(ctx context.Context, _ []string) error {
 	return nil
 }
 
+// keepChecks leaves only the named checks in d and sets d.Pass from them.
+func keepChecks(d *app.Diagnosis, names []string) error {
+	want := map[string]bool{}
+	for _, n := range names {
+		want[strings.TrimSpace(n)] = true
+	}
+	var kept []app.Check
+	for _, c := range d.Checks {
+		if want[c.Name] {
+			kept = append(kept, c)
+			delete(want, c.Name)
+		}
+	}
+	for n := range want {
+		return fmt.Errorf("unknown check %q", n)
+	}
+	d.Checks = kept
+	d.Pass = true
+	for _, c := range kept {
+		d.Pass = d.Pass && c.Pass
+	}
+	return nil
+}
+
 func openapi(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("openapi", flag.ContinueOnError)
 	out := fs.String("out", "", "directory for openapi.json and schemas/ (default: print the document)")
@@ -258,6 +282,7 @@ func openapi(ctx context.Context, args []string) error {
 func doctor(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
 	asJSON := fs.Bool("json", false, "print JSON")
+	only := fs.String("check", "", "report only these checks, by name, comma separated (for example migrations)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -285,6 +310,11 @@ func doctor(ctx context.Context, args []string) error {
 	}
 	in.Store, in.StoreErr = files.Open(ctx, cfg.Storage, cfg.S3Endpoint)
 	d := app.Diagnose(ctx, in)
+	if *only != "" {
+		if err := keepChecks(d, strings.Split(*only, ",")); err != nil {
+			return &exitError{code: 2, msg: err.Error()}
+		}
+	}
 	failed := !d.Pass
 	if *asJSON {
 		_ = json.NewEncoder(os.Stdout).Encode(d)

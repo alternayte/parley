@@ -77,6 +77,7 @@ lint: forbid typecheck
     golangci-lint run ./...
     cd sdk/go && go vet ./...
     go run ./tools/licensecheck
+    cmp -s deploy/queuebox.yml deploy/k8s/base/queuebox.yml || { echo "deploy/k8s/base/queuebox.yml must equal deploy/queuebox.yml: copy it" >&2; exit 1; }
 
 # Fails on placeholder markers and private words.
 forbid:
@@ -112,4 +113,8 @@ live:
     go test -tags live -count=1 -run '^TestLive$' -v ./internal/app/
 
 # The CI gate.
-ci: gen-check fmt-check lint test e2e smoke
+# Layer S from S8: the kustomize base on a kind cluster (SCN-OPS-002).
+release-smoke: image
+    PARLEY_REPORTS={{reports}} scripts/k8s-smoke.sh
+
+ci: gen-check fmt-check lint test e2e smoke release-smoke

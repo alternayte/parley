@@ -1,0 +1,103 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: parley
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: parley
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: parley
+    spec:
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 40
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # A node starts only against a migrated database (§17). The job parley-migrate applies the migrations.
+        - name: wait-for-migrations
+          image: ghcr.io/alternayte/parley:latest
+          command: ["sh", "-c", "until parley doctor --check migrations; do sleep 3; done"]
+          envFrom:
+            - configMapRef:
+                name: parley
+            - secretRef:
+                name: parley
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      containers:
+        - name: parley
+          image: ghcr.io/alternayte/parley:latest
+          args: ["serve"]
+          envFrom:
+            - configMapRef:
+                name: parley
+            - secretRef:
+                name: parley
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: internal
+              containerPort: 8081
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 2
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              memory: 2Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: parley
+spec:
+  selector:
+    app.kubernetes.io/name: parley
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+    # QueueBox calls /internal/deliver here. Never expose this port outside the cluster.
+    - name: internal
+      port: 8081
+      targetPort: internal
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: parley
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: parley

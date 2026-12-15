@@ -1,0 +1,33 @@
+# Applies the Parley migrations with the owner connection. It fails and retries until QueueBox has migrated its schema.
+# After an upgrade, delete the job and apply again so that it runs with the new image.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: parley-migrate
+spec:
+  backoffLimit: 30
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: parley-migrate
+    spec:
+      restartPolicy: OnFailure
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: ghcr.io/alternayte/parley:latest
+          args: ["migrate"]
+          envFrom:
+            - configMapRef:
+                name: parley
+            - secretRef:
+                name: parley-owner
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]

@@ -1,0 +1,118 @@
+# QueueBox 0.9.2 configuration for Parley.
+# The database URL, user and password come from QUEUEBOX_DATABASE_* variables.
+# Placeholder variables must not start with QUEUEBOX_.
+server:
+  httpPort: 8080            # inbox routes
+  managementPort: 9090      # /health, /metrics, /admin
+
+database:
+  type: postgresql
+  poolSize: 40              # above outbox.concurrency
+  migrate: true
+
+outbox:
+  pollIntervalMs: 100
+  batchSize: 100
+  concurrency: 32
+  retryBaseDelayMs: 1000    # 1 s * 2^attempt + 0..25 %, at most 60 s
+  maxAttempts: 5            # only for rows that QueueBox makes; Parley rows set max_attempts 1000
+  claimTimeoutMs: 300000
+  shutdownTimeoutMs: 30000
+
+inbox:
+  basePath: /inbox
+  maxBodyBytes: 1048576
+  relay:
+    enabled: true
+
+http:
+  maxErrorBodyBytes: 2048
+
+admin:
+  enabled: true
+  auth:
+    type: bearer
+    token: ${QB_ADMIN_TOKEN}
+
+destinations:
+  parley-deliver:
+    type: http
+    baseUrl: http://parley:8081
+    path: /internal/deliver
+    timeoutMs: 30000
+    auth:
+      type: header
+      headerName: Authorization
+      headerValue: "Bearer ${PARLEY_DELIVER_TOKEN}"
+
+  # Operator bridges (see "Operator bridges" in the docs). Parley writes one bridge.<event type> row for each event that
+  # matches the instance setting bridges.events, with the event at full and the key bridge:<app>:<cid>.
+  # Remove the comment marks of the destination you use and of its route below. One row reaches one destination.
+  # bridge-rabbitmq:
+  #   type: rabbitmq
+  #   url: ${BRIDGE_AMQP_URL}           # amqp://user:pass@host:5672/%2F for the default vhost; a bare trailing / names vhost ""
+  #   exchange: parley.events
+  #   exchangeType: topic
+  #   routingKeyTemplate: "{{ topic }}"
+  #   deliveryMode: persistent
+  #   transform:
+  #     expression: '{ "id": $messageId, "type": $substringAfter($topic, "bridge."), "occurredAt": $timestamp, "data": $ }'
+  #     onError: Dead
+  # bridge-kafka:
+  #   type: kafka
+  #   bootstrapServers: kafka:9092
+  #   topic: parley.events
+  #   keyTemplate: "{{ key }}"
+  #   timeoutMs: 30000
+  #   transform:
+  #     expression: '{ "id": $messageId, "type": $substringAfter($topic, "bridge."), "data": $ }'
+  # bridge-nats:
+  #   type: nats
+  #   servers: nats://nats:4222
+  #   subject: "parley.{{ topic }}"   # a JetStream stream must cover parley.>
+  #   jetStream: true
+  # bridge-http:
+  #   type: http
+  #   baseUrl: https://hooks.example.com
+  #   path: /parley
+  #   timeoutMs: 10000
+  #   auth:
+  #     type: header
+  #     headerName: X-Api-Key
+  #     headerValue: ${BRIDGE_HTTP_KEY}
+  #   transform:
+  #     expression: '{ "id": $messageId, "type": $substringAfter($topic, "bridge."), "data": $ }'
+
+routes:
+  - topicPattern: "deliver.**"
+    destination: parley-deliver
+  # Choose one destination for bridge.**. Without a bridge route, QueueBox marks bridge rows dead.
+  # - topicPattern: "bridge.**"
+  #   destination: bridge-rabbitmq
+
+sources:
+  parley-ingest:
+    type: http
+    path: /parley                      # POST /inbox/parley
+    # The command id (<app_id>:<key>) is the only idempotency key, so two apps never collide.
+    idempotencyKeyPath: $.id
+    # Commands of one app run one at a time, in order.
+    aggregateIdPath: $.app_id
+    eventTypePath: $.type
+    consumption: pull
+    auth:
+      type: bearer
+      token: ${PARLEY_INGEST_TOKEN}
+
+retention:
+  enabled: true
+  outbox:
+    policy: AGE
+    maxAge: 7d
+    cleanupInterval: 1h
+    batchSize: 1000
+  inbox:
+    policy: AGE
+    maxAge: 7d
+    cleanupInterval: 1h
+    batchSize: 1000
