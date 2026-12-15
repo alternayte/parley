@@ -106,6 +106,22 @@ func (h *Hub) Run(ctx context.Context) error {
 	}
 }
 
+// laneKey is the lane of an event that is not a barrier: its channel, or for a user event its subject. The NUL byte
+// keeps a subject apart from every cid.
+func laneKey(r events.Row) channelKey {
+	if r.CID != "" {
+		return channelKey{r.AppID, r.CID}
+	}
+	return channelKey{r.AppID, "\x00" + r.UserID}
+}
+
+func barrier(r events.Row) bool {
+	if r.CID != "" {
+		return false
+	}
+	return r.UserID == "" || (r.Kind != events.UserUpdated && r.Kind != events.UserPresenceChanged)
+}
+
 // dispatchLane sends the events of one channel in order, in one read-only transaction: each render joins it, so an
 // event costs its queries and not a transaction of its own. A failed event aborts that transaction; then the events
 // from the failed one on go out one by one, each in its own transaction, as before. The events before it are already
@@ -134,9 +150,11 @@ func (h *Hub) dispatchLane(ctx context.Context, lane []events.Row, one func(even
 }
 
 // dispatchAll sends a batch of events. Ordering is per channel (each channel event carries its seq, D-08), so the
-// events of different channels render in parallel, and the events of one channel go out in log order. An event
-// without a channel is a barrier: the events before it finish first, and the events after it wait. Every event of the
-// batch is handled when dispatchAll returns, so the tailer's delivered cursor stays exact.
+// events of different channels render in parallel, and the events of one channel go out in log order. A user event
+// (user.updated, presence) has a lane of its subject: a burst of connects must not hold up the messages behind it. An
+// app-wide ban, unban or user deletion, and any other event without a channel, is a barrier: the events before it
+// finish first, and the events after it wait. Every event of the batch is handled when dispatchAll returns, so the
+// tailer's delivered cursor stays exact.
 func (h *Hub) dispatchAll(ctx context.Context, rows []events.Row) {
 	workers := 2 * runtime.GOMAXPROCS(0)
 	one := func(r events.Row) {
@@ -151,7 +169,7 @@ func (h *Hub) dispatchAll(ctx context.Context, rows []events.Row) {
 		var order []channelKey
 		lanes := map[channelKey][]events.Row{}
 		for _, r := range segment {
-			k := channelKey{r.AppID, r.CID}
+			k := laneKey(r)
 			if _, ok := lanes[k]; !ok {
 				order = append(order, k)
 			}
@@ -178,7 +196,7 @@ func (h *Hub) dispatchAll(ctx context.Context, rows []events.Row) {
 	}
 	start := 0
 	for i, r := range rows {
-		if r.CID == "" {
+		if barrier(r) {
 			flush(rows[start:i])
 			one(r)
 			start = i + 1

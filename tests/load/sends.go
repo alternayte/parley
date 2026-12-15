@@ -112,6 +112,7 @@ func sends(ctx context.Context, e *env, args []string) error {
 	dur := fs.Duration("duration", time.Minute, "how long to send")
 	nch := fs.Int("channels", 600, "the number of channels")
 	members := fs.Int("members", 6, "members per channel")
+	settle := fs.Duration("settle", 10*time.Second, "the wait between the connects and the first measured send")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -138,6 +139,9 @@ func sends(ctx context.Context, e *env, args []string) error {
 		return err
 	}
 	defer closeAll(socks)
+	// NFR-004 measures steady sends: the presence events of the connects drain first. The failover scenario keeps
+	// its reconnect burst, because that burst is what NFR-010 measures.
+	time.Sleep(*settle)
 	// Round robin over channels, then over the members of a channel, so each user sends at an even, low rate.
 	n := pace(ctx, *rate, *dur, 512, func(ctx context.Context, n int) {
 		ch := n % *nch
