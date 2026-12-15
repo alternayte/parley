@@ -3,12 +3,14 @@ package testkit
 import (
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -90,6 +92,21 @@ func StartQueueBox(t testing.TB, d *dbtest.Database, deliverURL, deliverToken st
 		Started: true,
 	})
 	if err != nil {
+		// The causes in QueueBox's own log say why it is not ready, for example that it cannot reach PostgreSQL.
+		if c != nil {
+			if logs, lerr := c.Logs(context.Background()); lerr == nil {
+				raw, _ := io.ReadAll(io.LimitReader(logs, 1<<20))
+				var causes []string
+				for _, line := range strings.Split(string(raw), "\n") {
+					if (strings.Contains(line, "Caused by") || strings.Contains(line, "ERROR") || strings.Contains(line, "FATAL")) &&
+						!slices.Contains(causes, line) && len(causes) < 10 {
+						causes = append(causes, line)
+					}
+				}
+				t.Logf("queuebox did not start; its errors:\n%s", strings.Join(causes, "\n"))
+			}
+			_ = c.Terminate(context.Background())
+		}
 		t.Fatalf("start queuebox: %v", err)
 	}
 	t.Cleanup(func() {
