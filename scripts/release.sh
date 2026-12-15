@@ -38,6 +38,7 @@ builder="parley-release"
 cleanup() {
   git -C "$root" worktree remove --force "$src" >/dev/null 2>&1 || true
   [[ -n "$registry_ctr" ]] && docker rm -f "$registry_ctr" >/dev/null 2>&1 || true
+  [[ "$mode" == --dry-run ]] && docker buildx rm "$builder" >/dev/null 2>&1 || true
   rm -rf "$work"
 }
 trap cleanup EXIT
