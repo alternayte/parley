@@ -449,7 +449,7 @@
   "audit.more": "Older rows",
   "nav.usage": "Usage",
   "usage.title": "Usage",
-  "usage.intro": "Use per UTC day. A user is active in a month when one of their tokens signs in. The worker updates today every 10 minutes.",
+  "usage.intro": "Usage per UTC day. A user is active in a month when one of their tokens signs in. The worker updates today every 10 minutes.",
   "usage.from": "From",
   "usage.to": "To",
   "usage.show": "Show",

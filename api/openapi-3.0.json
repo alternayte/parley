@@ -794,6 +794,14 @@
           "cid": {
             "type": "string"
           },
+          "foreign_keys": {
+            "description": "Public keys (base64) of other instances that signed anchors of an imported app",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
+          },
           "head": {
             "description": "The hash of the last row, hex",
             "type": "string"

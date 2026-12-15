@@ -76,30 +76,32 @@ export function UsagePage({ app }: { app: AppView }) {
               </div>
             </dl>
           )}
-          <table className="usage" aria-label={t("usage.title")}>
-            <thead>
-              <tr>
-                <th>{t("usage.day")}</th>
-                <th>{t("usage.mau")}</th>
-                <th>{t("usage.mauNew")}</th>
-                <th>{t("usage.peak")}</th>
-                <th>{t("usage.messages")}</th>
-                <th>{t("usage.storage")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {days.map((d) => (
-                <tr key={d.day}>
-                  <td>{d.day}</td>
-                  <td>{d.mau.toLocaleString()}</td>
-                  <td>{d.mau_new.toLocaleString()}</td>
-                  <td>{d.peak_connections.toLocaleString()}</td>
-                  <td>{d.messages.toLocaleString()}</td>
-                  <td>{bytes(d.storage_bytes)}</td>
+          <div className="scroll-x">
+            <table className="usage" aria-label={t("usage.title")}>
+              <thead>
+                <tr>
+                  <th>{t("usage.day")}</th>
+                  <th>{t("usage.mau")}</th>
+                  <th>{t("usage.mauNew")}</th>
+                  <th>{t("usage.peak")}</th>
+                  <th>{t("usage.messages")}</th>
+                  <th>{t("usage.storage")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {days.map((d) => (
+                  <tr key={d.day}>
+                    <td>{d.day}</td>
+                    <td>{d.mau.toLocaleString()}</td>
+                    <td>{d.mau_new.toLocaleString()}</td>
+                    <td>{d.peak_connections.toLocaleString()}</td>
+                    <td>{d.messages.toLocaleString()}</td>
+                    <td>{bytes(d.storage_bytes)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
     </section>

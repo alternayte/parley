@@ -840,6 +840,16 @@
           "cid": {
             "type": "string"
           },
+          "foreign_keys": {
+            "description": "Public keys (base64) of other instances that signed anchors of an imported app",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "head": {
             "description": "The hash of the last row, hex",
             "type": "string"

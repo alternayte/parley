@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -27,6 +28,9 @@ type Anchor struct {
 	Hash      []byte    `json:"hash"`
 	SignedAt  time.Time `json:"signed_at"`
 	Signature []byte    `json:"signature"`
+	// PublicKey is the key of the instance that signed the anchor when it is not this instance: an anchor that
+	// came with an imported app (REQ-OPS-005). Empty for anchors of this instance.
+	PublicKey []byte `json:"public_key,omitempty"`
 }
 
 // anchorMessage is the byte string that an anchor signs.
@@ -41,7 +45,10 @@ type ChainReport struct {
 	Rows    int64  `json:"rows"`
 	Head    string `json:"head" doc:"The hash of the last row, hex"`
 	Anchors int    `json:"anchors" doc:"The number of anchors checked"`
-	Valid   bool   `json:"valid"`
+	// ForeignKeys lists the public keys (base64) of other instances that signed anchors of an imported app. Compare
+	// them with the output of parley record public-key on that instance.
+	ForeignKeys []string `json:"foreign_keys,omitempty" doc:"Public keys (base64) of other instances that signed anchors of an imported app"`
+	Valid       bool     `json:"valid"`
 	// BrokenRSeq is the first row whose link or hash is wrong, or the row of the first bad anchor.
 	BrokenRSeq int64  `json:"broken_rseq,omitempty"`
 	Reason     string `json:"reason,omitempty"`
@@ -76,7 +83,14 @@ func VerifyRows(cid string, rows []LogRow, anchors []Anchor, pub ed25519.PublicK
 		if h := byRSeq[a.RSeq]; h == nil || !bytes.Equal(h, a.Hash) {
 			return fail(a.RSeq, "an anchor does not match the chain")
 		}
-		if pub == nil || !ed25519.Verify(pub, anchorMessage(a), a.Signature) {
+		key := pub
+		if len(a.PublicKey) > 0 {
+			key = ed25519.PublicKey(a.PublicKey)
+			if k := base64.StdEncoding.EncodeToString(a.PublicKey); !slices.Contains(rep.ForeignKeys, k) {
+				rep.ForeignKeys = append(rep.ForeignKeys, k)
+			}
+		}
+		if len(key) != ed25519.PublicKeySize || !ed25519.Verify(key, anchorMessage(a), a.Signature) {
 			return fail(a.RSeq, "an anchor signature is not valid")
 		}
 	}
@@ -85,7 +99,7 @@ func VerifyRows(cid string, rows []LogRow, anchors []Anchor, pub ed25519.PublicK
 
 // Anchors returns the anchors of a channel in rseq order.
 func Anchors(ctx context.Context, appID uuid.UUID, cid string) ([]Anchor, error) {
-	rows, err := drel.MustFromContext(ctx).Query(ctx, `SELECT app_id, cid, rseq, hash, signed_at, signature FROM record_anchors
+	rows, err := drel.MustFromContext(ctx).Query(ctx, `SELECT app_id, cid, rseq, hash, signed_at, signature, public_key FROM record_anchors
 		WHERE app_id = $1 AND cid = $2 ORDER BY rseq, signed_at`, appID, cid)
 	if err != nil {
 		return nil, fmt.Errorf("read anchors: %w", err)
@@ -94,7 +108,7 @@ func Anchors(ctx context.Context, appID uuid.UUID, cid string) ([]Anchor, error)
 	var out []Anchor
 	for rows.Next() {
 		var a Anchor
-		if err := rows.Scan(&a.AppID, &a.CID, &a.RSeq, &a.Hash, &a.SignedAt, &a.Signature); err != nil {
+		if err := rows.Scan(&a.AppID, &a.CID, &a.RSeq, &a.Hash, &a.SignedAt, &a.Signature, &a.PublicKey); err != nil {
 			return nil, fmt.Errorf("read anchors: %w", err)
 		}
 		a.SignedAt = a.SignedAt.UTC()

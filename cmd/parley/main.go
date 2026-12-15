@@ -51,7 +51,7 @@ var commands = []command{
 	{"openapi", "openapi [--out dir]: write the OpenAPI document and JSON Schemas, with no database", openapi},
 	{"doctor", "doctor [--json] [--check name,...]: run every check of the instance and print pass or fail with a reason", doctor},
 	{"admin", "admin create-user <email> | reset-password <email> | grant <email> <role> [--app <id>] | revoke <email> [--app <id>] | setup-link <email>: dashboard accounts", admin},
-	{"app", "app create <name> | list | rotate-secret <id>: apps", appCmd},
+	{"app", "app create <name> | list | rotate-secret <id> | export <id|name> --out <dir> [--with-keys --key-file <path>] | import --from <dir> --key-file <path>: apps, and moving an app between instances", appCmd},
 	{"record", "record verify <cid> --app <id> | verify --export <dir> [--public-key <base64>] | public-key: check record chains", recordCmd},
 	{"backup", "backup --out <dir>: dump the database, the object store and the key files into a new folder (PARLEY_ADMIN_DATABASE_URL)", backupCmd},
 	{"restore", "restore --from <dir> [--verify]: load a backup into an empty database and store, then compare the content (PARLEY_ADMIN_DATABASE_URL)", restoreCmd},
@@ -495,7 +495,10 @@ func admin(ctx context.Context, args []string) error {
 
 func appCmd(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("use app create <name>, app list or app rotate-secret <id>")
+		return errors.New("use app create <name>, app list, app rotate-secret <id>, app export <id|name> --out <dir> or app import --from <dir>")
+	}
+	if args[0] == "export" || args[0] == "import" {
+		return appMove(ctx, args[0], args[1:])
 	}
 	_, d, svc, err := open(ctx)
 	if err != nil {
@@ -547,6 +550,113 @@ func appCmd(ctx context.Context, args []string) error {
 			"next": "move token signing to the new secret, then revoke the old one in the dashboard"})
 	}
 	return fmt.Errorf("unknown app command %q", args[0])
+}
+
+// appMove runs parley app export and parley app import (REQ-OPS-005).
+func appMove(ctx context.Context, verb string, args []string) error {
+	fs := flag.NewFlagSet("app "+verb, flag.ContinueOnError)
+	dir := fs.String("out", "", "export: a new folder for the export")
+	from := fs.String("from", "", "import: the export folder")
+	withKeys := fs.Bool("with-keys", false, "export: put the app's data key into the export, sealed with --key-file")
+	keyFile := fs.String("key-file", "", "a file with 32 random bytes as base64 that seals the data key in the export")
+	var target string
+	if verb == "export" && len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		target, args = args[0], args[1:]
+	}
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if target == "" && verb == "export" && fs.NArg() > 0 {
+		target = fs.Arg(0)
+	}
+	if verb == "export" && (target == "" || *dir == "") {
+		return errors.New("usage: parley app export <id|name> --out <dir> [--with-keys --key-file <path>]")
+	}
+	if verb == "import" {
+		*dir = *from
+		if *dir == "" || *keyFile == "" {
+			return errors.New("usage: parley app import --from <dir> --key-file <path>")
+		}
+	}
+	if *withKeys != (*keyFile != "") && verb == "export" {
+		return errors.New("--with-keys needs --key-file, and --key-file needs --with-keys")
+	}
+	cfg, d, svc, err := open(ctx)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	store, err := files.Open(ctx, cfg.Storage, cfg.S3Endpoint)
+	if err != nil {
+		return err
+	}
+	versions, err := migrations.Versions()
+	if err != nil {
+		return err
+	}
+	o := backup.AppOptions{DB: d, Keys: svc.Keys, Store: store, Dir: *dir, Version: app.Version, Migrations: versions, Log: os.Stderr}
+	if *keyFile != "" {
+		if o.WrapKey, err = backup.ParseWrapKey(*keyFile); err != nil {
+			return err
+		}
+	}
+	if verb == "import" {
+		pending, err := app.PendingMigrations(ctx, d)
+		if err != nil {
+			return err
+		}
+		if len(pending) > 0 {
+			return fmt.Errorf("the database lacks %d migrations of this version: run parley migrate first", len(pending))
+		}
+		res, err := backup.ImportApp(ctx, o)
+		if err != nil {
+			return err
+		}
+		_ = json.NewEncoder(os.Stdout).Encode(res)
+		if !res.Equal {
+			return errors.New("the imported content differs from the export")
+		}
+		return nil
+	}
+	key, err := records.LoadAnchorKey(cfg.AnchorKey, cfg.AnchorKeyFile)
+	if err != nil {
+		return err
+	}
+	if key != nil {
+		o.AnchorPublic = key.Public().(ed25519.PublicKey)
+	}
+	var id uuid.UUID
+	if err := d.InInstance(ctx, func(ctx context.Context) error {
+		if u, err := uuid.Parse(target); err == nil {
+			id = u
+			return nil
+		}
+		list, err := apps.List(ctx)
+		for _, a := range list {
+			if a.Name == target {
+				id = a.ID()
+			}
+		}
+		if err == nil && id == uuid.Nil {
+			err = fmt.Errorf("no app %q", target)
+		}
+		return err
+	}); err != nil {
+		return err
+	}
+	m, err := backup.ExportApp(ctx, o, id)
+	if err != nil {
+		return err
+	}
+	var rows int64
+	for _, t := range m.Tables {
+		rows += t.Rows
+	}
+	fmt.Printf("export of %s in %s: %d tables, %d rows, %d objects\n", m.AppName, *dir, len(m.Tables), rows, len(m.Objects))
+	if !m.WithKeys {
+		fmt.Println("the export holds no keys: secrets and record content stay sealed, and parley app import refuses it")
+	}
+	return nil
 }
 
 // anchorPublic returns the public anchor key: --public-key, else the one of PARLEY_ANCHOR_KEY(_FILE).

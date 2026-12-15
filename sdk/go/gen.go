@@ -931,6 +931,9 @@ type ChainReport struct {
 	BrokenRseq *int64 `json:"broken_rseq,omitempty"`
 	Cid        string `json:"cid"`
 
+	// ForeignKeys Public keys (base64) of other instances that signed anchors of an imported app
+	ForeignKeys *[]string `json:"foreign_keys"`
+
 	// Head The hash of the last row, hex
 	Head   string  `json:"head"`
 	Reason *string `json:"reason,omitempty"`

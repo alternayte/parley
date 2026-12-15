@@ -629,3 +629,6 @@ table.usage th:not(:first-child) {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+.scroll-x {
+  overflow-x: auto;
+}

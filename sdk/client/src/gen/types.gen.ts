@@ -319,6 +319,10 @@ export type ChainReport = {
     broken_rseq?: number;
     cid: string;
     /**
+     * Public keys (base64) of other instances that signed anchors of an imported app
+     */
+    foreign_keys?: Array<string> | null;
+    /**
      * The hash of the last row, hex
      */
     head: string;
@@ -3080,6 +3084,10 @@ export type ChainReportWritable = {
     anchors: number;
     broken_rseq?: number;
     cid: string;
+    /**
+     * Public keys (base64) of other instances that signed anchors of an imported app
+     */
+    foreign_keys?: Array<string> | null;
     /**
      * The hash of the last row, hex
      */

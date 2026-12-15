@@ -19351,6 +19351,12 @@ namespace Parley.Server.Sdk
         public string Cid { get; set; } = default!;
 
         /// <summary>
+        /// Public keys (base64) of other instances that signed anchors of an imported app
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("foreign_keys")]
+        public System.Collections.Generic.ICollection<string>? Foreign_keys { get; set; } = default!;
+
+        /// <summary>
         /// The hash of the last row, hex
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("head")]

@@ -232,3 +232,25 @@ func RotateMaster(ctx context.Context, d interface {
 	}
 	return n, nil
 }
+
+// ImportDataKey stores key as the data key of an app that moves in from another instance (REQ-OPS-005), wrapped
+// with this instance's master key. It runs in the app's transaction and fails when the app has a data key.
+func (k *Keyring) ImportDataKey(ctx context.Context, appID uuid.UUID, key []byte) error {
+	if len(key) != KeySize {
+		return errors.New("the data key must have 32 bytes")
+	}
+	ct, nonce, err := Seal(k.master, key, wrapAAD(appID))
+	if err != nil {
+		return err
+	}
+	id := appID
+	drel.NewTxRepository(drel.MustFromContext(ctx), DataKeyMeta).Add(&DataKey{AppID: &id, WrappedKey: b64.EncodeToString(ct),
+		Nonce: b64.EncodeToString(nonce), KeyVersion: 1})
+	if err := drel.MustFromContext(ctx).SaveChanges(ctx); err != nil {
+		return fmt.Errorf("store data key: %w", err)
+	}
+	k.mu.Lock()
+	k.cache[appID] = key
+	k.mu.Unlock()
+	return nil
+}

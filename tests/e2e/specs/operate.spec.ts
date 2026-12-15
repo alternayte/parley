@@ -3,7 +3,10 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cli, compose, createToken, node1, people, project, root, newAdminSession, server, state } from "../lib/stack";
+import { cli, compose, createToken, node1, people, project, root, newAdminSession, server, state, userToken } from "../lib/stack";
+
+// Both tests use the second stack: they run one after the other.
+test.describe.configure({ mode: "serial" });
 
 interface Check {
   name: string;
@@ -147,6 +150,102 @@ test("SCN-AGT-006 doctor --json and /v1/admin/status report every check; upgrade
     expect(after.checks.filter((c) => !c.pass)).toEqual([]);
   } finally {
     rmSync(host, { recursive: true, force: true });
+    if (process.env.PARLEY_E2E_KEEP !== "1") restoreStack(["down", "-v", "--remove-orphans"]);
+  }
+});
+
+test("SCN-OPS-005 app export with keys and import into an empty instance: equal content, record messages decrypt, chains verify", async () => {
+  test.setTimeout(600_000);
+  const created = JSON.parse(cli(["app", "create", `move-${Date.now().toString(36)}`])) as { id: string; api_key: string; secret: string };
+  const app = { id: created.id, api_key: created.api_key, secret: created.secret };
+  await server(app, "POST", "/v1/users", { users: [people.ana, people.ben] });
+  await server(app, "POST", "/v1/channel-types", { name: "ledger", record: true });
+  const members = [{ user_id: people.ana.id }, { user_id: people.ben.id }];
+  await server(app, "POST", "/v1/channels", { type: "messaging", id: "move", members });
+  await server(app, "POST", "/v1/channels", { type: "ledger", id: "move", members });
+  for (const type of ["messaging", "ledger"]) {
+    for (const text of [`${type} one`, `${type} two`]) {
+      await server(app, "POST", `/v1/channels/${type}/move/messages`, { user_id: people.ana.id, text });
+    }
+  }
+  const upload = await fetch(`${node1}/v1/channels/messaging/move/uploads?name=notes.txt`, {
+    method: "POST",
+    headers: { "Parley-Api-Key": app.api_key, Authorization: "Bearer " + userToken(app, people.ana.id), "Content-Type": "text/plain" },
+    body: "an upload that moves with the app",
+  });
+  expect(upload.status).toBe(200);
+  const uploadID = ((await upload.json()) as { id: string }).id;
+  await server(app, "POST", "/v1/notifications", { user_ids: [people.ben.id], category: "moves", title: "Moved", body: "The app moved." });
+
+  const dir = `/tmp/move-${Date.now().toString(36)}`;
+  compose(["exec", "-T", "parley", "sh", "-c", `mkdir -p ${dir} && head -c 32 /dev/urandom | base64 > ${dir}/key`]);
+  const made = cli(["app", "export", app.id, "--out", `${dir}/export`, "--with-keys", "--key-file", `${dir}/key`]);
+  expect(made).toMatch(/export of move-\w+ in .*: \d+ tables, \d+ rows, 1 objects/);
+  const host = mkdtempSync(join(tmpdir(), "parley-move-"));
+  try {
+    compose(["cp", `parley:${dir}`, host]);
+    const local = join(host, dir.slice("/tmp/".length));
+    restoreStack(["down", "-v", "--remove-orphans"]);
+    restoreStack(["up", "-d", "--no-build", "--wait"]);
+    const imported = JSON.parse(
+      restoreStack([
+        "run",
+        "--rm",
+        "--no-deps",
+        "-v",
+        `${local}:/move:ro`,
+        "parley",
+        "app",
+        "import",
+        "--from",
+        "/move/export",
+        "--key-file",
+        "/move/key",
+      ]),
+    ) as { equal: boolean; objects: number; rows: number };
+    expect(imported.equal).toBe(true);
+    expect(imported.objects).toBe(1);
+
+    // The app's own secret works on the new instance, and every read is the same.
+    const b = "http://localhost:18180";
+    // The keep-alive pool can hold a socket to the stack of the test before: the first call drops it.
+    for (let i = 0; ; i++) {
+      const ok = await fetch(b + "/healthz").then(
+        (r) => r.ok,
+        () => false,
+      );
+      if (ok) break;
+      expect(i).toBeLessThan(20);
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    const strip = (v: unknown) => JSON.stringify(v).replace(/"\$schema":"[^"]*"/g, "");
+    for (const path of ["/v1/channels/messaging/move/messages", "/v1/channels/ledger/move/messages", "/v1/channels?limit=50"]) {
+      const asAna = (base: string) =>
+        fetch(base + path, { headers: { "Parley-Api-Key": app.api_key, Authorization: "Bearer " + userToken(app, people.ana.id) } }).then(
+          (r) => r.json(),
+        );
+      expect(strip(await asAna(b))).toBe(strip(await asAna(node1)));
+    }
+    const ledger = (await server(app, "GET", "/v1/channels/ledger/move/messages", undefined, b)) as {
+      items: { message?: { text: string } }[];
+    };
+    expect(ledger.items.flatMap((i) => (i.message ? [i.message.text] : [])).sort()).toEqual(["ledger one", "ledger two"]);
+    const verify = (await server(app, "GET", "/v1/channels/ledger/move/record/verify", undefined, b)) as { valid: boolean };
+    expect(verify.valid).toBe(true);
+    const file = await fetch(`${b}/v1/uploads/${uploadID}`, {
+      headers: { "Parley-Api-Key": app.api_key, Authorization: "Bearer " + userToken(app, people.ana.id) },
+    });
+    expect(file.status).toBe(200);
+    expect(await file.text()).toBe("an upload that moves with the app");
+    const notes = (await (
+      await fetch(`${b}/v1/notifications`, {
+        headers: { "Parley-Api-Key": app.api_key, Authorization: "Bearer " + userToken(app, people.ben.id) },
+      })
+    ).json()) as { notifications: { title: string }[] };
+    expect(notes.notifications.map((n) => n.title)).toEqual(["Moved"]);
+  } finally {
+    rmSync(host, { recursive: true, force: true });
+    compose(["exec", "-T", "parley", "rm", "-rf", dir]);
     if (process.env.PARLEY_E2E_KEEP !== "1") restoreStack(["down", "-v", "--remove-orphans"]);
   }
 });
