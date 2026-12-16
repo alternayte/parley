@@ -249,6 +249,43 @@ func TestSCN_CHAT_014_SyncAndInbox(t *testing.T) {
 	if inbox.Unread != 1 || len(inbox.Channels) != 1 || inbox.Channels[0].Channel.CID != "messaging:t1" {
 		t.Fatalf("inbox %+v", inbox)
 	}
+
+	// A run of new messages renders in one batch: a message of a user whom the viewer blocks is a seq.skip in it,
+	// as it is when each event renders alone.
+	var fresh struct {
+		Cursor string `json:"cursor"`
+	}
+	ben.must(http.StatusOK, "POST", "/v1/sync", map[string]any{"channel_cids": []string{"messaging:t1"}, "cursor": res.Cursor}).Decode(t, &fresh)
+	ben.must(http.StatusNoContent, "POST", "/v1/blocks", map[string]any{"user_id": testkit.ID("rex")})
+	rex := n.user(t, f.Acme, testkit.ID("rex"))
+	ana.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": "a1"})
+	rex.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": "r1"})
+	ana.must(http.StatusOK, "POST", "/v1/channels/messaging/t1/messages", map[string]any{"text": "a2"})
+	var run struct {
+		Events []struct {
+			Type    string `json:"type"`
+			CID     string `json:"cid"`
+			Seq     int64  `json:"seq"`
+			Message *struct {
+				Text string `json:"text"`
+			} `json:"message"`
+		} `json:"events"`
+	}
+	ben.must(http.StatusOK, "POST", "/v1/sync", map[string]any{"channel_cids": []string{"messaging:t1"}, "cursor": fresh.Cursor}).Decode(t, &run)
+	var seen []string
+	for _, e := range run.Events {
+		if e.CID != "messaging:t1" {
+			continue
+		}
+		s := e.Type
+		if e.Message != nil {
+			s += " " + e.Message.Text
+		}
+		seen = append(seen, s)
+	}
+	if want := []string{"message.new a1", "seq.skip", "message.new a2"}; !slices.Equal(seen, want) {
+		t.Fatalf("sync of a run with a blocked author: %v, want %v", seen, want)
+	}
 }
 
 // connectionCursor opens a socket and returns the cursor of its connection.ok.

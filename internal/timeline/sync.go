@@ -68,9 +68,27 @@ func Sync(ctx context.Context, keys *apps.Keyring, appID uuid.UUID, v render.Vie
 		if read > MaxSyncEvents {
 			return nil, ErrResyncRequired
 		}
-		for _, r := range rows {
+		for i := 0; i < len(rows); i++ {
+			r := rows[i]
 			if r.Kind == events.UserPresenceChanged || r.Kind.BackendOnly() {
 				continue // the caller's own presence, and webhook-only events (the hub does not send them either)
+			}
+			// A run of new messages in one channel renders with one read of the channel, messages and people: a
+			// client back from a lost node syncs hundreds of them at once.
+			if r.Kind == events.MessageNew {
+				j := i + 1
+				for j < len(rows) && rows[j].Kind == events.MessageNew && rows[j].CID == r.CID && rows[j].AppID == r.AppID {
+					j++
+				}
+				if j-i > 1 {
+					got, err := render.NewMessages(ctx, keys, rows[i:j], v.UserID)
+					if err != nil {
+						return nil, err
+					}
+					out.Events = append(out.Events, got...)
+					i = j - 1
+					continue
+				}
 			}
 			got, err := render.Events(ctx, keys, r, []ids.UserID{v.UserID})
 			if err != nil {

@@ -40,6 +40,78 @@ func Events(ctx context.Context, keys *apps.Keyring, r events.Row, users []ids.U
 	return out, nil
 }
 
+// NewMessages renders message.new events of one channel for one member, in order, with one read of the channel,
+// the messages, the people and the blocks for all of them. Each event renders as Events renders it alone: a message
+// that is gone or that the viewer may not see is a seq.skip. Sync uses it for the runs of new messages it returns.
+func NewMessages(ctx context.Context, keys *apps.Keyring, rows []events.Row, viewer ids.UserID) ([]Event, error) {
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	app, cid := rows[0].AppID, rows[0].CID
+	idList := make([]uuid.UUID, len(rows))
+	for i, r := range rows {
+		if r.Kind != events.MessageNew || r.AppID != app || r.CID != cid {
+			return nil, fmt.Errorf("render new messages: event %d is not a message.new of %s", r.ID, cid)
+		}
+		id, err := uuid.Parse(r.Refs["message_id"])
+		if err != nil {
+			return nil, err
+		}
+		idList[i] = id
+	}
+	found, err := messages.GetMany(ctx, app, idList)
+	if err != nil {
+		return nil, err
+	}
+	var list []*messages.Message
+	var authors []ids.UserID
+	for _, id := range idList {
+		if m := found[id]; m != nil {
+			list = append(list, m)
+			if m.UserID != nil {
+				authors = append(authors, ids.UserID(*m.UserID))
+			}
+		}
+	}
+	out := make([]Event, 0, len(rows))
+	if len(list) == 0 {
+		for _, r := range rows {
+			out = append(out, Event{Type: "seq.skip", CID: r.CID, Seq: r.Seq})
+		}
+		return out, nil
+	}
+	ch, err := channels.Get(ctx, app, ids.CID(cid))
+	if err != nil {
+		return nil, err
+	}
+	set, err := Load(ctx, keys, app, ch, People(list...))
+	if err != nil {
+		return nil, err
+	}
+	if err := set.LoadNewMessages(ctx, list); err != nil {
+		return nil, err
+	}
+	blocks := users.Blocks{}
+	if len(authors) > 0 {
+		if blocks, err = users.LoadBlocks(ctx, app, []ids.UserID{viewer}, authors); err != nil {
+			return nil, err
+		}
+	}
+	v := Viewer{UserID: viewer}
+	for i, r := range rows {
+		m := found[idList[i]]
+		if m == nil || !set.Visible(v, blocks, m) {
+			out = append(out, Event{Type: "seq.skip", CID: r.CID, Seq: r.Seq})
+			continue
+		}
+		msg := set.Message(v, m)
+		e := Event{Type: string(r.Kind), CID: r.CID, Seq: r.Seq, CreatedAt: r.CreatedAt}
+		e.Message = &msg
+		out = append(out, e)
+	}
+	return out, nil
+}
+
 // Backend renders one event for the customer's backend (a webhook or a bridge): at full, or with handles when
 // handles is set (D-20, REQ-INT-007). ok is false when the event renders to nothing for the backend.
 func Backend(ctx context.Context, keys *apps.Keyring, r events.Row, handles bool) (e Event, ok bool, err error) {
