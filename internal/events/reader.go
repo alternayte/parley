@@ -138,19 +138,29 @@ func Read(ctx context.Context, c Cursor, f Filter, limit int) ([]Row, Cursor, er
 		args = append(args, f.AppID)
 		where = append(where, fmt.Sprintf("app_id = $%d", len(args)))
 	}
-	if f.CIDs != nil {
-		args = append(args, f.CIDs)
-		cond := fmt.Sprintf("cid = ANY($%d)", len(args))
-		if f.UserID != "" {
-			args = append(args, f.UserID)
-			cond = fmt.Sprintf("(%s OR (cid IS NULL AND user_id = $%d))", cond, len(args))
+	const cols = `SELECT id, app_id, coalesce(cid, '') AS cid, coalesce(user_id, '') AS user_id, coalesce(seq, 0) AS seq,
+	             kind, refs, audience, coalesce(members_version, 0) AS members_version, dispatch_partition, created_at,
+	             coalesce(trace, '') AS trace FROM event_log WHERE `
+	var q string
+	switch {
+	case f.CIDs != nil && f.UserID != "":
+		// The channels' events and the user's own events, each read through its own index with equality on its
+		// leading columns. One OR of both let the planner pick an index on the app and the range alone when its
+		// statistics did not cover the range yet; a reconnect burst then read every event of the app per sync.
+		args = append(args, f.CIDs, f.UserID, limit)
+		nc, nu, nl := len(args)-2, len(args)-1, len(args)
+		base := strings.Join(where, " AND ")
+		q = fmt.Sprintf(`(%s%s AND cid = ANY($%d) ORDER BY id LIMIT $%d) UNION ALL
+			(%s%s AND cid IS NULL AND user_id = $%d ORDER BY id LIMIT $%d) ORDER BY id LIMIT $%d`,
+			cols, base, nc, nl, cols, base, nu, nl, nl)
+	default:
+		if f.CIDs != nil {
+			args = append(args, f.CIDs)
+			where = append(where, fmt.Sprintf("cid = ANY($%d)", len(args)))
 		}
-		where = append(where, cond)
+		args = append(args, limit)
+		q = cols + strings.Join(where, " AND ") + fmt.Sprintf(` ORDER BY id LIMIT $%d`, len(args))
 	}
-	args = append(args, limit)
-	q := `SELECT id, app_id, coalesce(cid, ''), coalesce(user_id, ''), coalesce(seq, 0), kind, refs, audience,
-	             coalesce(members_version, 0), dispatch_partition, created_at, coalesce(trace, '')
-	      FROM event_log WHERE ` + strings.Join(where, " AND ") + fmt.Sprintf(` ORDER BY id LIMIT $%d`, len(args))
 	rows, err := tx.Query(ctx, q, args...)
 	if err != nil {
 		return nil, c, fmt.Errorf("read events: %w", err)
