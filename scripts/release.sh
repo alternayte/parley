@@ -84,7 +84,13 @@ check() { # scn pass [extra json]
 }
 
 # Images.
+# A real release uses the cosign binary of the runner (the workflow installs it): it reads the registry login as
+# docker does, credential helpers included, which a container cannot. The dry run uses the cosign image.
 cosign() {
+  if [[ "$mode" != --dry-run ]] && command -v cosign >/dev/null; then
+    COSIGN_YES=true command cosign "$@"
+    return
+  fi
   docker run --rm --network host -e COSIGN_PASSWORD -e COSIGN_YES=true \
     -e SIGSTORE_ID_TOKEN -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN \
     -v "$work:/work" -v "${DOCKER_CONFIG:-$HOME/.docker}:/root/.docker:ro" \
