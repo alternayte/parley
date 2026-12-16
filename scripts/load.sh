@@ -63,7 +63,11 @@ scenarios=("$@")
 [[ ${#scenarios[@]} -gt 0 ]] || scenarios=(idle sockets records oracle dataset sends failover)
 : > "$report"
 : > "$reports/hosts.jsonl"
-trap '[[ -n "${PARLEY_LOAD_KEEP:-}" ]] || down' EXIT
+# SSH keeps one connection per host open and runs each command in it (ControlMaster). A host under load can answer a
+# new connection too late (the failover kill timed out in its banner exchange); a command in an open connection does
+# not wait for that. The sockets live in a short path: a socket path has a limit of about 100 bytes.
+ctl=$(mktemp -d /tmp/parley-ssh.XXXXXX)
+trap 'rm -rf "$ctl"; [[ -n "${PARLEY_LOAD_KEEP:-}" ]] || down' EXIT
 
 # Build: the image and the load generator for linux/amd64. The build pulls only public images: an empty Docker
 # configuration and a credential helper that answers "not found" keep a desktop keychain out of it (as in release.sh).
@@ -86,7 +90,8 @@ master=$(head -c 32 /dev/urandom | base64) anchor=$(head -c 32 /dev/urandom | ba
 rm -f "$work/id" "$work/id.pub"
 ssh-keygen -q -t ed25519 -N "" -C parley-load -f "$work/id"
 sshx() { ssh -i "$work/id" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ServerAliveInterval=30 \
-  -o ConnectTimeout=15 -o ConnectionAttempts=5 "root@$1" "${@:2}"; }
+  -o ConnectTimeout=15 -o ConnectionAttempts=5 -o ControlMaster=auto -o "ControlPath=$ctl/%C" -o ControlPersist=15m \
+  "root@$1" "${@:2}"; }
 
 echo "load: creating the network, the firewall and the hosts in $location" >&2
 key_id=$(hc POST /ssh_keys "$(jq -nc --arg k "$(cat "$work/id.pub")" '{name:"parley-load",public_key:$k,labels:{"parley-load":"run"}}')" | jq -r .ssh_key.id)
@@ -287,11 +292,17 @@ for scn in "${scenarios[@]}"; do
       g=$!
       until grep -q holding "$work/sockets.err" 2>/dev/null || ! kill -0 $g 2>/dev/null; do sleep 2; done
       read -r rss cpu < <(sample node 120)
+      # Where the memory is while the sockets are still held: live heap, heap that Go holds but does not use, heap
+      # returned to the system, and goroutines.
+      mem=$(sshx "${pub[node]}" "curl -fsS -m 5 http://127.0.0.1:8080/metrics" | awk '
+        /^go_memstats_heap_inuse_bytes /{i=$2} /^go_memstats_heap_idle_bytes /{d=$2}
+        /^go_memstats_heap_released_bytes /{r=$2} /^go_goroutines /{g=$2}
+        END {printf "\"heap_inuse_mb\":%d,\"heap_idle_mb\":%d,\"heap_released_mb\":%d,\"goroutines\":%d", i/1048576, d/1048576, r/1048576, g}') || mem='"heap":"unread"'
       wait $g
       opened=$(jq -r .opened "$work/sockets.json")
       alive=$(jq -r .alive_after_hold "$work/sockets.json")
       pass=$( ((alive == 50000 && rss <= 2048 && cpu < 50)) && echo true || echo false)
-      line "{\"scn\":\"SCN-LOAD-002\",\"pass\":$pass,\"host\":\"$profile\",\"nfr\":\"NFR-003\",\"sockets\":50000,\"opened\":$opened,\"alive\":$alive,\"rss_mb\":$rss,\"cpu_pct\":$cpu}"
+      line "{\"scn\":\"SCN-LOAD-002\",\"pass\":$pass,\"host\":\"$profile\",\"nfr\":\"NFR-003\",\"sockets\":50000,\"opened\":$opened,\"alive\":$alive,\"rss_mb\":$rss,\"cpu_pct\":$cpu,$mem}"
       ;;
     records) gen records node -- -rate 1000 -duration 2m | tee -a "$report" ;;
     oracle) gen oracle node -- -n 200 | tee -a "$report" ;;

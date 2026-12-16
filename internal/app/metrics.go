@@ -8,6 +8,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"github.com/alternayte/parley/internal/disclosure"
@@ -66,6 +67,9 @@ func NewMetrics() *Metrics {
 		[]string{"method", "route", "status"})
 	m.DeadDeliveries = prometheus.NewGauge(prometheus.GaugeOpts{Name: "parley_dead_deliveries",
 		Help: "Dead deliver rows in the QueueBox outbox (§12.1)."})
+	// go_* and process_*: heap, goroutines and RSS, so an operator (and the sockets load check) sees where a node's
+	// memory goes.
+	m.reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	m.reg.MustRegister(m.Connections, m.EventsSent, m.SendLatency, m.FanoutLag, m.ResolverTime, m.OutboxRows,
 		m.DeliverResults, m.HookLatency, m.HookFailures, m.ScrubResults, m.JobRuns, m.DeadDeliveries, m.requests)
 	for _, k := range []string{"webhook", "push", "email"} {

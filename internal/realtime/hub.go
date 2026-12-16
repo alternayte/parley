@@ -65,8 +65,10 @@ type Hub struct {
 
 	mu      sync.RWMutex
 	sockets map[userKey]map[*Socket]struct{}
-	members map[channelKey]memberEntry
-	closed  bool
+	// appUsers counts the users with a socket on this node per app.
+	appUsers map[uuid.UUID]int
+	members  map[channelKey]memberEntry
+	closed   bool
 }
 
 func (h *Hub) log() *slog.Logger {
@@ -79,6 +81,7 @@ func (h *Hub) log() *slog.Logger {
 func (h *Hub) init() {
 	if h.sockets == nil {
 		h.sockets = map[userKey]map[*Socket]struct{}{}
+		h.appUsers = map[uuid.UUID]int{}
 		h.members = map[channelKey]memberEntry{}
 	}
 }
@@ -277,6 +280,7 @@ func (h *Hub) register(s *Socket, limit int) error {
 	if set == nil {
 		set = map[*Socket]struct{}{}
 		h.sockets[k] = set
+		h.appUsers[k.app]++
 	}
 	if len(set) >= limit {
 		return errTooMany
@@ -291,8 +295,11 @@ func (h *Hub) unregister(s *Socket) {
 	defer h.mu.Unlock()
 	k := userKey{s.app.ID(), s.user}
 	delete(h.sockets[k], s)
-	if len(h.sockets[k]) == 0 {
+	if set, ok := h.sockets[k]; ok && len(set) == 0 {
 		delete(h.sockets, k)
+		if h.appUsers[k.app]--; h.appUsers[k.app] <= 0 {
+			delete(h.appUsers, k.app)
+		}
 	}
 	h.markPresence(k)
 }
@@ -320,16 +327,18 @@ func (h *Hub) local(app uuid.UUID, list []ids.UserID) []ids.UserID {
 	return out
 }
 
-func (h *Hub) localUsers(app uuid.UUID) []ids.UserID {
+// hasUsers reports whether a user of app has a socket on this node.
+func (h *Hub) hasUsers(app uuid.UUID) bool {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
-	var out []ids.UserID
-	for k := range h.sockets {
-		if k.app == app {
-			out = append(out, k.user)
-		}
-	}
-	return out
+	return h.appUsers[app] > 0
+}
+
+// isLocal reports whether user has a socket on this node.
+func (h *Hub) isLocal(app uuid.UUID, user ids.UserID) bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return len(h.sockets[userKey{app, user}]) > 0
 }
 
 func (h *Hub) deliver(app uuid.UUID, user ids.UserID, frame []byte) {
@@ -420,20 +429,15 @@ func (h *Hub) recipients(ctx context.Context, r events.Row) ([]ids.UserID, error
 	switch r.Kind {
 	case events.UserUpdated, events.UserDeleted, events.UserPresenceChanged, events.UserBanned, events.UserUnbanned:
 		// §8.4: the subject, and viewers who share a channel without a policy with the subject.
-		candidates := h.localUsers(r.AppID)
-		if len(candidates) == 0 {
+		if !h.hasUsers(r.AppID) {
 			return nil, nil
 		}
 		var out []ids.UserID
-		local := make(map[ids.UserID]bool, len(candidates))
-		for _, c := range candidates {
-			local[c] = true
-		}
 		err := h.DB.InApp(ctx, r.AppID, func(ctx context.Context) error {
 			// §8.4: viewers who share a channel without a policy with the subject, or who see the subject at full in
 			// a shared policy channel (and, for presence, one whose policy renders presence, §9.6). The query reads the
-			// subject's co-members and the node keeps its own: a list of every local user as a query parameter made
-			// each event cost a scan of that list per row.
+			// subject's co-members and the node keeps those with a socket here; a list of the node's users per event
+			// costs time and memory in the number of sockets, for each connect.
 			rows, err := drel.MustFromContext(ctx).Query(ctx, `
 				SELECT DISTINCT o.user_id, c.cid, c.policy_version_id IS NOT NULL FROM channel_members s
 				JOIN channel_members o ON o.app_id = s.app_id AND o.cid = s.cid AND o.left_at IS NULL
@@ -451,7 +455,7 @@ func (h *Hub) recipients(ctx context.Context, r events.Row) ([]ids.UserID, error
 					rows.Close()
 					return err
 				}
-				if !local[ids.UserID(u)] {
+				if !h.isLocal(r.AppID, ids.UserID(u)) {
 					continue
 				}
 				if isPolicy {

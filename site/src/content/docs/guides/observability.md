@@ -48,6 +48,9 @@ the public internet.
 | `parley_dead_deliveries`       | gauge     |                             | Dead deliver rows in the QueueBox outbox.                    |
 | `parley_http_request_seconds`  | histogram | `method`, `route`, `status` | HTTP requests by route pattern.                              |
 
+The route also serves the standard `go_*` and `process_*` families of the Prometheus Go client: heap, garbage
+collection, goroutines, open files and resident memory of the node.
+
 Only nodes with the role `all` or `worker` set `parley_dead_deliveries`. An alert on a value above 0 catches deliveries
 that QueueBox gave up on. See [Dead deliveries](/guides/operate/#dead-deliveries).
 

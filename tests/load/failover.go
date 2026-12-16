@@ -73,6 +73,10 @@ func failover(ctx context.Context, e *env, args []string) error {
 	var attempts atomic.Int64
 	var failures []string
 	var wg sync.WaitGroup
+	// A socket of the killed node that has not closed by the end of the sends will not: the kill failed. Its wait
+	// ends then, so the run reports the failure instead of waiting forever.
+	waitCtx, stopWaiting := context.WithCancel(ctx)
+	defer stopWaiting()
 	for i, s := range socks {
 		if s.node != dead {
 			continue
@@ -82,7 +86,7 @@ func failover(ctx context.Context, e *env, args []string) error {
 			defer wg.Done()
 			select {
 			case <-old.closed:
-			case <-ctx.Done():
+			case <-waitCtx.Done():
 				return
 			}
 			lostAt := time.Now()
@@ -144,6 +148,7 @@ func failover(ctx context.Context, e *env, args []string) error {
 		d.send(ctx, e, node, fmt.Sprintf("messaging:k%05d", ch), users[u], *members, fmt.Sprintf("failover %d", n))
 	})
 	time.Sleep(15 * time.Second)
+	stopWaiting()
 	wg.Wait()
 	closeAll(socks)
 	_, _, lost, missing, _ := d.result()
@@ -155,6 +160,8 @@ func failover(ctx context.Context, e *env, args []string) error {
 	fields := map[string]any{"rate": *rate, "nodes": len(e.nodes), "sends": n, "send_errors": d.sendErrs.Load(),
 		"affected_clients": affected, "resynced": len(resync), "resync_max_s": worst.Seconds(), "lost_deliveries": lost,
 		"messages_with_loss": missing}
+	_, killed := down.Load(dead)
+	fields["node_killed"] = killed
 	fields["dial_attempts"] = attempts.Load()
 	for k, v := range summary("dial_wait_", dialWait.sorted()) {
 		fields[k] = v
