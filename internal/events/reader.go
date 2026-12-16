@@ -124,10 +124,16 @@ func Read(ctx context.Context, c Cursor, f Filter, limit int) ([]Row, Cursor, er
 		c.curAt = time.Now().Unix()
 	}
 	where := []string{
-		`xid >= pg_snapshot_xmin($1::pg_snapshot)`,
 		`pg_visible_in_snapshot(xid, $2::pg_snapshot)`,
 		`NOT pg_visible_in_snapshot(xid, $1::pg_snapshot)`,
 		`id > $3`,
+	}
+	// The two visibility tests decide the range; the xid bound only lets an index find it. The first page of a range
+	// reads by xid. A later page of a partition-wide read seeks by ID after the last row read: the rows of the range
+	// up to After are all read (ORDER BY id), and reading by xid again would scan the whole range for every page, so
+	// a reader far behind (after a bulk import) would catch up in quadratic time.
+	if c.After == 0 || f.CIDs != nil {
+		where = append(where, `xid >= pg_snapshot_xmin($1::pg_snapshot)`)
 	}
 	args := []any{c.Prev, c.Cur, c.After}
 	if f.Partition >= 0 {
