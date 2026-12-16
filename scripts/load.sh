@@ -142,7 +142,27 @@ for r in db node gen; do ready "$r"; done
 # PostgreSQL 17 and QueueBox on the database host. PostgreSQL listens on every address; the firewall keeps the public
 # one closed.
 echo "load: starting PostgreSQL and QueueBox" >&2
-scp_() { scp -q -i "$work/id" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR "$@"; }
+# Loads the Parley image on a host; a load is safe to repeat: up to 3 attempts.
+load_image() { # public address
+  local i
+  for i in 1 2 3; do
+    sshx "$1" 'gunzip | docker load >/dev/null' < "$work/parley.tar.gz" && return 0
+    echo "load: image upload failed (attempt $i)" >&2
+    sleep 5
+  done
+  return 1
+}
+# A copy is safe to repeat: up to 3 attempts, for a connection that drops.
+scp_() {
+  local i
+  for i in 1 2 3; do
+    scp -q -i "$work/id" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
+      -o ConnectTimeout=15 -o ConnectionAttempts=5 "$@" && return 0
+    echo "load: copy failed (attempt $i)" >&2
+    sleep 5
+  done
+  return 1
+}
 scp_ deploy/sql/roles.sql "root@${pub[db]}:/root/roles.sql"
 sed "s#baseUrl: http://parley:8081#baseUrl: http://${priv[node]}:8081#" deploy/queuebox.yml > "$work/queuebox.yml"
 scp_ "$work/queuebox.yml" "root@${pub[db]}:/root/queuebox.yml"
@@ -169,7 +189,7 @@ sshx "${pub[db]}" "set -e; docker run -d --name postgres --network host --shm-si
 db_url() { echo "postgres://$1:$2@${priv[db]}:5432/parley?sslmode=disable"; }
 start_node() { # role: loads the image and starts a node on the host of role
   local h=${pub[$1]}
-  sshx "$h" 'gunzip | docker load >/dev/null' < "$work/parley.tar.gz"
+  load_image "$h"
   sshx "$h" "mkdir -p /data && chown 10001 /data && docker run -d --name parley --network host --ulimit nofile=1048576:1048576 \
     -e PARLEY_DATABASE_URL='$(db_url parley_app "$app_pw")' -e PARLEY_OWNER_DATABASE_URL='$(db_url parley_owner "$owner_pw")' \
     -e PARLEY_MASTER_KEY='$master' -e PARLEY_ANCHOR_KEY='$anchor' -e PARLEY_DELIVER_TOKEN=$deliver \
@@ -181,7 +201,7 @@ start_node() { # role: loads the image and starts a node on the host of role
 p() { sshx "${pub[node]}" "docker exec -i parley parley $*"; }
 
 echo "load: migrating" >&2
-sshx "${pub[node]}" 'gunzip | docker load >/dev/null' < "$work/parley.tar.gz"
+load_image "${pub[node]}"
 sshx "${pub[node]}" "docker run --rm --network host -e PARLEY_OWNER_DATABASE_URL='$(db_url parley_owner "$owner_pw")' parley:load migrate"
 start_node node
 scp_ "$work/load" "root@${pub[gen]}:/root/load"
