@@ -160,8 +160,31 @@ func Handle(key []byte, appID string, cid ids.CID, u ids.UserID) string {
 	return "h_" + strings.ToLower(handleEncoding.EncodeToString(mac.Sum(nil)))[:20]
 }
 
+// observer receives the time of each resolve of one view: parley_resolver_seconds. One server runs in a process, so
+// one observer is enough.
+var observer atomic.Pointer[func(time.Duration)]
+
+// Observe sets the function that receives the time of each Resolve and ResolveHandles call, or clears it with nil.
+func Observe(f func(time.Duration)) {
+	if f == nil {
+		observer.Store(nil)
+		return
+	}
+	observer.Store(&f)
+}
+
 // Resolve renders subject for viewer in a channel (§9.5).
 func Resolve(viewer ids.UserID, subject Profile, view *ChannelView) ParticipantRef {
+	if o := observer.Load(); o != nil {
+		start := time.Now()
+		r := resolve(viewer, subject, view)
+		(*o)(time.Since(start))
+		return r
+	}
+	return resolve(viewer, subject, view)
+}
+
+func resolve(viewer ids.UserID, subject Profile, view *ChannelView) ParticipantRef {
 	if view == nil || view.Policy == nil {
 		return full(subject, "")
 	}
@@ -195,6 +218,16 @@ const HandlesLabel = "Member"
 // sees it above hidden at the current stage. In a channel without a policy every subject is an alias with the
 // label "Member". A subject without a party is hidden (SI-03).
 func ResolveHandles(subject Profile, view *ChannelView) ParticipantRef {
+	if o := observer.Load(); o != nil {
+		start := time.Now()
+		r := resolveHandles(subject, view)
+		(*o)(time.Since(start))
+		return r
+	}
+	return resolveHandles(subject, view)
+}
+
+func resolveHandles(subject Profile, view *ChannelView) ParticipantRef {
 	if view == nil {
 		return HiddenRef("")
 	}

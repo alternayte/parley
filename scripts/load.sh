@@ -8,7 +8,7 @@
 #
 # Scenarios: idle sockets records oracle dataset sends failover, and on request capacity (sends at the rates in
 # PARLEY_LOAD_RATES, default 1000 1250 1500 1750). PARLEY_LOAD_SEND_RATE (default 2000, NFR-004) sets the rate of
-# sends and failover.
+# sends, and of failover when PARLEY_LOAD_FAILOVER_RATE is not set.
 # One JSON line per check goes to
 # $PARLEY_REPORTS/load.jsonl. PARLEY_HCLOUD_LOCATION (default fsn1) and PARLEY_LOAD_KEEP=1 (keep the hosts, to
 # look at a failure; delete them with scripts/load.sh --down) change the run.
@@ -314,9 +314,15 @@ for scn in "${scenarios[@]}"; do
       create node3 ccx23
       ready node3
       start_node node3
-      # The generator asks for the kill on stderr; the last node of the list dies.
-      gen failover node node2 node3 -- -rate "${PARLEY_LOAD_SEND_RATE:-2000}" -duration 90s -kill-after 30s \
-        2> >(while read -r l; do echo "$l" >&2; [[ "$l" == "kill now" ]] && sshx "${pub[node3]}" 'docker kill parley >/dev/null'; done) |
+      # The generator asks for the kill on stderr; the last node of the list dies. A failed kill must not end the loop:
+      # the generator would then die of SIGPIPE on its next line of stderr. ssh reads /dev/null, not the generator's lines.
+      gen failover node node2 node3 -- -rate "${PARLEY_LOAD_FAILOVER_RATE:-${PARLEY_LOAD_SEND_RATE:-2000}}" -duration 90s -kill-after 30s \
+        2> >(while read -r l; do
+          echo "$l" >&2
+          if [[ "$l" == "kill now" ]]; then
+            sshx "${pub[node3]}" 'docker kill parley >/dev/null' </dev/null || echo "load: the kill of node3 failed" >&2
+          fi
+        done) |
         tee -a "$report"
       remove node3
       remove node2

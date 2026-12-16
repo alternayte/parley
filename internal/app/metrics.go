@@ -9,6 +9,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+
+	"github.com/alternayte/parley/internal/disclosure"
 )
 
 // Metrics are the Prometheus families of §17.
@@ -30,6 +32,15 @@ type Metrics struct {
 	connectionCount func() float64
 }
 
+// resolverTime is one histogram for the process: the resolver is a pure function with one observer, so every node in
+// a process (tests start several) reports the same series.
+var resolverTime = func() prometheus.Histogram {
+	h := prometheus.NewHistogram(prometheus.HistogramOpts{Name: "parley_resolver_seconds", Help: "Time to resolve one view.",
+		Buckets: []float64{1e-6, 5e-6, 1e-5, 5e-5, .0001, .0005, .001, .002, .005, .01}})
+	disclosure.Observe(func(d time.Duration) { h.Observe(d.Seconds()) })
+	return h
+}()
+
 // NewMetrics registers every family.
 func NewMetrics() *Metrics {
 	m := &Metrics{reg: prometheus.NewRegistry()}
@@ -44,8 +55,7 @@ func NewMetrics() *Metrics {
 	m.SendLatency = prometheus.NewHistogram(prometheus.HistogramOpts{Name: "parley_send_latency_seconds", Help: "Time of the send path.",
 		Buckets: prometheus.DefBuckets})
 	m.FanoutLag = prometheus.NewGauge(prometheus.GaugeOpts{Name: "parley_fanout_lag_seconds", Help: "Age of the newest event the tailer delivered."})
-	m.ResolverTime = prometheus.NewHistogram(prometheus.HistogramOpts{Name: "parley_resolver_seconds", Help: "Time to resolve one view.",
-		Buckets: []float64{.0001, .0005, .001, .002, .005, .01}})
+	m.ResolverTime = resolverTime
 	m.OutboxRows = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "parley_outbox_rows_total", Help: "Outbox rows written."}, []string{"topic"})
 	m.DeliverResults = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "parley_deliver_results_total", Help: "Deliver results."}, []string{"kind", "result"})
 	m.HookLatency = prometheus.NewHistogram(prometheus.HistogramOpts{Name: "parley_hook_latency_seconds", Help: "Before-send hook latency."})
